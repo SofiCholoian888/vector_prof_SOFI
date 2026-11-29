@@ -16,7 +16,7 @@ import { buildFreezeIndex,validateFreezeEmbeddingIndex } from '../lib/ai/freeze-
 import { educationRouteSchema,saveEducationRoute } from '../lib/education-route.ts';
 
 // Real PostgreSQL engine in WASM; no production connection or AI charges.
-test('PM features: migrations, owner isolation, retries, quotas, provider errors, PDF and feedback',async()=>{
+test('PM features: migrations, owner isolation, retries, quotas, provider errors, PDF and feedback',async(t)=>{
  const db=new PGlite();
  const q=async(sql:string,args?:unknown[])=>{const r=await db.query(sql,args);return {rows:r.rows as any[],rowCount:r.rows.length || r.affectedRows || 0};};
  (globalThis as any).pgPool={query:q,connect:async()=>({query:q,release(){}})};
@@ -38,10 +38,10 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
  const requestId=randomUUID();
  const cookie=`vector_auth_session=${token}; vector_csrf=${csrf}; ${sessionProofCookieName(session)}=${issueSessionProof(session)}`;
  const req=(body:any,opts:{cookie?:string;csrf?:string;url?:string;method?:string}={})=>new NextRequest(opts.url??'http://localhost/api/profession-assistant/message',{method:opts.method??'POST',headers:{cookie:opts.cookie??cookie,'x-csrf-token':opts.csrf??csrf,'x-session-id':session,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
- const body={profession_id:profession,session_id:session,request_id:requestId,question:'А сколько учиться?'};
+ const body={profession_id:profession,session_id:session,request_id:requestId,question:'Что делает специалист на работе?'};
  let calls=0;
  const original=OpenAICompatibleClient.prototype.chat;
- OpenAICompatibleClient.prototype.chat=async()=>{calls++;return {text:'Обучение зависит от выбранной программы. Посмотри варианты в каталоге.',latencyMs:1};};
+ OpenAICompatibleClient.prototype.chat=async()=>{calls++;return {text:JSON.stringify({profession_id:profession,status:'success',answer:'Инженер разбирается в механизмах и ищет причины поломок.',source_refs:['C1']}),latencyMs:1};};
  try{
   assert.equal((await assistantPost(req(body,{cookie:''}))).status,401);
   assert.equal((await assistantPost(req(body,{csrf:'wrong'}))).status,403);
@@ -56,6 +56,26 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   assert.equal((await assistantPost(req({...body,request_id:randomUUID()}))).status,429);await q('DELETE FROM assistant_leases');
   const ood=await assistantPost(req({...body,request_id:randomUUID(),question:'Напиши сочинение за меня'}));assert.equal((await ood.json()).status,'out_of_domain');assert.equal(calls,1);
   const insufficient=await assistantPost(req({...body,request_id:randomUUID(),question:'Какая зарплата сегодня?'}));assert.equal((await insufficient.json()).status,'insufficient_data');assert.equal(calls,1);
+  process.env.ASSISTANT_SEARCH_API_KEY='test-search';
+  process.env.ASSISTANT_SEARCH_ALLOWED_HOSTS='official.invalid';
+  let searches=0;
+  const searchMock=t.mock.method(globalThis,'fetch',async(input)=>{
+   searches++;
+   assert.equal(new URL(String(input)).hostname,'api.search.brave.com');
+   return Response.json({web:{results:[{url:'https://official.invalid/market',title:'Зарплата инженера-механика',description:'Статистика оплаты труда инженера-механика.',page_age:'2026-10-01'}]}});
+  });
+  try {
+   OpenAICompatibleClient.prototype.chat=async()=>({text:JSON.stringify({profession_id:profession,status:'success',answer:'',source_refs:['E1']}),latencyMs:1});
+   const searchBody={...body,request_id:randomUUID(),question:'Где смотреть статистику зарплат инженера-механика?'};
+   const searchResponse=await assistantPost(req(searchBody));assert.equal(searchResponse.status,200);
+   const found=await searchResponse.json();assert.equal(found.source_type,'external');assert.equal(found.sources[0].url,'https://official.invalid/market');
+   const replay=await assistantPost(req(searchBody));assert.equal(replay.status,200);
+   assert.equal((await replay.json()).source_type,'external');assert.equal(searches,1);
+  } finally {
+   searchMock.mock.restore();
+   delete process.env.ASSISTANT_SEARCH_API_KEY;
+   delete process.env.ASSISTANT_SEARCH_ALLOWED_HOSTS;
+  }
   OpenAICompatibleClient.prototype.chat=async()=>{throw new Error('provider down');};
   assert.equal((await assistantPost(req({...body,request_id:randomUUID()}))).status,502);
   assert.equal((await q('SELECT * FROM assistant_leases')).rowCount,0);
