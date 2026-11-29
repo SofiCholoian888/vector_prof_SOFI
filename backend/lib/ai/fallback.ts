@@ -1,5 +1,5 @@
 import agePolicy from "@/config/age_policy.json" with { type: "json" };
-import { careerAnswers, type Dossier } from "./dossier";
+import { retrievalAnswers, type Dossier } from "./dossier";
 import { evidenceReason, postprocess, type PostprocessContext } from "./postprocess";
 import type { RetrievalResult } from "./retrieval";
 
@@ -23,7 +23,7 @@ export async function buildFallbackResponse(opts: FallbackOptions) {
   if (retrievalUnavailable) warnings.add("retrieval_unavailable");
   if (retrieval.coverageGap || ctx.coverageGap) warnings.add("coverage_gap");
 
-  if (careerAnswers(dossier).length < agePolicy.min_signal_answers) {
+  if (retrievalAnswers(dossier).length < agePolicy.min_signal_answers) {
     return {
       status: "low_signal",
       generation: {

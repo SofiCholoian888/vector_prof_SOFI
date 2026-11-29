@@ -43,6 +43,7 @@ export interface ValidationContext {
   candidateTrialFitLevels?: Record<string, Record<string, string | null>>;
   candidateProgramFitLevels?: Record<string, Record<string, string | null>>;
   digitWhitelist?: string[];
+  selfReportOnly?: boolean;
 }
 
 export type ValidationResult =
@@ -126,6 +127,9 @@ export function validateResponse(rawText: string, ctx: ValidationContext): Valid
 
   function checkText(text: string, field: string) {
     const normalized = caseInsensitive ? text.toLocaleLowerCase("ru") : text;
+    if (ctx.selfReportOnly && /(?:ты|ученик|школьник)\s+(?:уже\s+)?(?:уме(?:ешь|ет)|разбирае(?:шься|тся)|владе(?:ешь|ет)|облада(?:ешь|ет))(?!\p{L})/iu.test(text)) {
+      errors.push(`${field}: самоотчёт и интерес не подтверждают уровень навыка`);
+    }
     for (const word of forbidden) {
       const forbiddenWord = caseInsensitive ? word.toLocaleLowerCase("ru") : word;
       if (normalized.includes(forbiddenWord)) {

@@ -2,7 +2,7 @@
 import { readEmbeddingBatch } from "./embedding-response";
 import fs from "node:fs/promises";
 import { validateFreezeEmbeddingIndex, type FreezeEmbeddingIndex } from "./freeze-embedding";
-import { careerAnswers, type Dossier } from "./dossier";
+import { retrievalAnswers, type Dossier } from "./dossier";
 import { isInformativeChoice, signalType } from "./signals";
 import ragConfig from "@/config/rag.config.json" with { type: "json" };
 import axios from "axios";
@@ -184,7 +184,7 @@ export function buildQueries(dossier: Dossier): QueryGroup[] {
   const direction: string[] = [];
   const directionRefs: string[] = [];
 
-  for (const ans of careerAnswers(dossier)) {
+  for (const ans of retrievalAnswers(dossier)) {
     const type = ans.signalType ?? signalType(ans.questionId);
     const selectedText = ans.selected.filter(isInformativeChoice).join(", ");
     if (!selectedText) continue;

@@ -1,0 +1,129 @@
+import { tierForGrade } from "../sofi-adapter";
+import { runRecommendationPipeline, type SofiAudit } from "../sofi-pipeline";
+import { clarificationRouteConstraints, clarificationSignalKinds, validateBvbClarifications, type BvbClarificationFact } from "./bvb-clarification";
+import { BVB_IMPORT_CONTRACT, bvbScaleGroups, readBvbScales, validateBvbImport, type BvbImport, type BvbScaleGroup } from "./bvb-import";
+import { interpretBvbProfile, type BvbInterpretationOptions } from "./bvb-interpretation";
+import type { BvbSignalKind } from "./bvb-interpretation-schema";
+import type { Dossier, DossierAnswer } from "./dossier";
+import { isCoveredMunicipality } from "./municipality";
+
+export type RecommendationReadiness = "ready" | "limited" | "needs_clarification" | "not_ready";
+
+export type BvbEvidence = { ref: string; allowedKinds: readonly BvbSignalKind[] } & (
+  | { source: "bvb_pdf"; label: string; value: number; group: BvbScaleGroup; highlighted: boolean }
+  | { source: "clarification"; answer: BvbClarificationFact }
+);
+
+export type PreparedBvbProfile = {
+  source: BvbImport;
+  readiness: Extract<RecommendationReadiness, "ready" | "limited">;
+  evidence: BvbEvidence[];
+  missingFields: string[];
+  completeScoreBlocks: number;
+  dossier: Dossier;
+  clarifications: BvbClarificationFact[];
+};
+
+const unmeasured = ["riasec", "student_skill_levels", "academic_performance_and_abilities"];
+
+export function prepareBvbProfile(input: unknown, municipality = "") {
+  const checked = validateBvbImport(input);
+  if (!checked.valid) return { valid: false as const, readiness: "not_ready" as const, reason: "invalid_import", errors: checked.errors };
+
+  const { source } = checked;
+  const { grade, grade_provenance } = source.student_context;
+  const confirmed = grade !== null && grade_provenance !== "unknown";
+  const scoreBlocks = bvbScaleGroups.map((group) => ({ group, fields: readBvbScales(source, group) }));
+  const clarification = validateBvbClarifications(source.clarification_answers);
+  const missingFields = [...new Set([
+    ...unmeasured,
+    ...source.missing_fields.filter((path) => path !== "clarification_answers" && /^[a-z][a-z0-9_.\[\]-]{0,99}$/.test(path)),
+    ...scoreBlocks.flatMap(({ fields }) => fields.flatMap(({ ref, value }) => value === null ? [ref.slice(4)] : [])),
+    ...(source.clarification_status === "completed" && clarification.status === "complete" ? [] : ["clarification_answers"]),
+    ...(confirmed ? [] : ["student_context.grade"]),
+  ])].sort();
+
+  const meta = { valid: true as const, source, missingFields };
+  if (source.extraction_status === "failed" || source.extraction_status === "manual_review_required") {
+    return { ...meta, readiness: "not_ready" as const, reason: source.extraction_status };
+  }
+  if (!confirmed) return { ...meta, readiness: "needs_clarification" as const, reason: "grade_unconfirmed" };
+  if (clarification.status === "invalid") {
+    return { ...meta, readiness: "not_ready" as const, reason: "invalid_clarification", errors: clarification.errors };
+  }
+  if (clarification.status === "incomplete" || source.clarification_status !== "completed") {
+    return { ...meta, readiness: "needs_clarification" as const, reason: "clarification_incomplete" };
+  }
+
+  const completeScoreBlocks = scoreBlocks.filter(({ fields }) => fields.every(({ value }) => value !== null)).length;
+  const evidence: BvbEvidence[] = [];
+  const answers: DossierAnswer[] = [];
+
+  for (const { group, fields } of scoreBlocks) {
+    const observed = fields.filter((field): field is typeof field & { value: number } => field.value !== null);
+    const ranked = [...observed].sort((a, b) => b.value - a.value);
+    const boundary = ranked[1]?.value;
+    const lowest = ranked.at(-1)?.value;
+    for (const { key, label, value, ref } of observed) {
+      const explicitlyRecommended = group === "environments" && source.environment_recommendation_status === "recommended" &&
+        source.recommended_environments.includes(key);
+      // A uniformly scored block carries no relative priority. Keep all scores in evidence.
+      const highlighted = explicitlyRecommended || (boundary !== undefined && lowest !== undefined && value >= boundary && value > lowest);
+      evidence.push({ ref, source: "bvb_pdf", group, label, value, highlighted,
+        allowedKinds: [group === "learning_profiles" ? "learning_preference" : "interest"] });
+      if (!highlighted) continue;
+      answers.push({
+        ref, source: "bvb_pdf", provenance: "bvb_pdf", question: label, questionId: `${group}.${key}`,
+        questionnaire: BVB_IMPORT_CONTRACT.id, selected: [label],
+        signalType: group === "learning_profiles" ? "education_context" : "interest",
+      });
+    }
+  }
+
+  for (const fact of clarification.facts) {
+    const allowedKinds = clarificationSignalKinds(fact);
+    const kind = allowedKinds[0];
+    if (!kind || kind === "learning_preference") continue;
+    const ref = `clarification:${fact.questionId}`;
+    evidence.push({ ref, source: "clarification", allowedKinds, answer: fact });
+    const selected = fact.selected.filter(({ value }) => value !== "other" && value !== "none").map(({ label }) => label);
+    if (fact.customText) selected.push(fact.customText);
+    answers.push({
+      ref, source: "agent", provenance: "clarification", question: fact.questionId, questionId: fact.questionId,
+      questionnaire: "agent_clarification", selected, signalType: kind,
+      ...(kind === "work_preference" || kind === "experience" ? { usage: "ranking" as const } : {}),
+    });
+  }
+
+  if (!evidence.length) return { ...meta, readiness: "not_ready" as const, reason: "insufficient_evidence" };
+
+  const querySignals = answers.filter(({ usage }) => usage !== "ranking").length;
+  // Keep reduced inputs research-only while minimum sufficiency is being agreed.
+  const readiness = source.extraction_status === "parsed" && completeScoreBlocks === 3 && querySignals >= 2
+    ? "ready" : "limited";
+  const warnings = [...(clarification.ignoredText ? ["untrusted_clarification_text_ignored"] : []),
+    ...(readiness === "limited" ? ["preliminary_bvb_profile"] : [])];
+  const dossier: Dossier = {
+    student: { tier: tierForGrade(grade), grade, municipality, in_region: isCoveredMunicipality(municipality) },
+    answers, constraints: clarificationRouteConstraints(clarification.facts), emptyShare: 0, warnings, origin: "bvb_pdf",
+  };
+  const profile: PreparedBvbProfile = {
+    source, readiness, evidence, missingFields, completeScoreBlocks, dossier, clarifications: clarification.facts,
+  };
+  return { ...meta, readiness, profile };
+}
+
+export async function runBvbAssessment(input: unknown, options: BvbInterpretationOptions & {
+  municipality?: string;
+  recommendationAudit?: SofiAudit;
+  allowPreliminary?: boolean;
+} = {}) {
+  const prepared = prepareBvbProfile(input, options.municipality);
+  if (!("profile" in prepared) || !prepared.profile) return { ...prepared, recommendation: null, interpretation: null };
+  const { profile } = prepared;
+  const interpretation = await interpretBvbProfile(profile, options);
+  const recommendation = profile.readiness === "ready" || options.allowPreliminary === true
+    ? await runRecommendationPipeline(profile.dossier, options.recommendationAudit)
+    : null;
+  return { ...prepared, interpretation, recommendation, preliminary: profile.readiness === "limited" };
+}

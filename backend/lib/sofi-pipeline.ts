@@ -7,7 +7,8 @@ import { estimateAgeFromGrade, isTrialEligibleForGrade } from "@/lib/ai/age";
 import { readChatGateway } from "@/lib/ai/gateway-env";
 import { getFromCache, makeCacheKey, setCache } from "@/lib/ai/cache";
 import { type NormalizedCatalog, type NormalizedProfession } from "@/lib/ai/catalog";
-import { buildDossier, careerAnswers } from "@/lib/ai/dossier";
+import { buildDossier, careerAnswers, retrievalAnswers, type Dossier } from "@/lib/ai/dossier";
+import { fitsBvbRoute } from "@/lib/ai/bvb-route-policy";
 import { buildFallbackResponse } from "@/lib/ai/fallback";
 import { buildElementaryTargets } from "@/lib/ai/elementary";
 import { EmbeddingQueryConfigError, embeddingQueryVersion, readEmbeddingQueryMode } from "@/lib/ai/embedding-query";
@@ -92,18 +93,30 @@ export async function runSofiPipeline(
   input: SofiPipelineInput,
   audit?: SofiAudit
 ): Promise<SofiModuleResult> {
-  assertNoMockEmbeddingsInProduction();
   const { prepared } = input;
-  const grade = prepared.student.school_grade;
-  const dossier = buildDossier(prepared.rawAnswers, prepared.student);
-  const tier = dossier.student.tier;
+  return runRecommendationPipeline(buildDossier(prepared.rawAnswers, prepared.student), audit);
+}
+
+export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAudit): Promise<SofiModuleResult> {
+  assertNoMockEmbeddingsInProduction();
+  const { grade, tier, municipality = "" } = dossier.student;
+  const external = dossier.origin === "bvb_pdf";
   const signalAnswers = careerAnswers(dossier);
+  const sufficientSearchSignals = retrievalAnswers(dossier).length >= agePolicy.min_signal_answers;
   const catalog = loadRuntimeCatalog().catalog;
   if (catalog.schema_version !== "hybrid_v2") {
     throw new Error(`Ожидалась схема каталога hybrid_v2, получена ${catalog.schema_version}`);
   }
 
   const candidates = buildCandidates(catalog, grade, tier);
+  if (external) {
+    for (const candidate of Object.values(candidates)) {
+      candidate.trials = candidate.trials.filter((trial) => fitsBvbRoute(trial, dossier.constraints, municipality));
+      candidate.trial_ids = candidate.trials.map(({ trial_id }) => trial_id);
+      candidate.programs = candidate.programs.filter((program) => fitsBvbRoute(program, dossier.constraints, municipality));
+      candidate.program_ids = candidate.programs.map(({ program_id }) => program_id);
+    }
+  }
   const elementary = tier === "1-5" ? buildElementaryTargets(dossier, catalog) : null;
   const elementaryActivityIds = new Set(elementary?.targets.flatMap(target=>target.activity_ids) ?? []);
   const industriesMap = Object.fromEntries(
@@ -177,8 +190,8 @@ export async function runSofiPipeline(
   let attempts = 0;
   const juniorWhy = new Map<string, string>();
 
-  if (audit?.retrievalOnly || signalAnswers.length < agePolicy.min_signal_answers) {
-    audit?.onGeneration?.({ status: signalAnswers.length < agePolicy.min_signal_answers ? "low_signal" : "retrieval_only_requested" });
+  if (audit?.retrievalOnly || !sufficientSearchSignals) {
+    audit?.onGeneration?.({ status: !sufficientSearchSignals ? "low_signal" : "retrieval_only_requested" });
     mode = "retrieval_only";
     result = await buildFallbackResponse({
       dossier,
@@ -215,13 +228,13 @@ export async function runSofiPipeline(
                 : candidate.description_9_11,
               key_skills: candidate.key_skills,
               evidence_refs: (retrieval.evidence[id] ?? []).filter((ref) => postprocessContext.dossierRefs.has(ref)),
-              trials: candidate.trials.slice(0, 2).map((trial) => ({
+              trials: (external ? [] : candidate.trials.slice(0, 2)).map((trial) => ({
                 trial_id: trial.trial_id,
                 title: trial.title,
                 trial_type: trial.trial_type,
                 fit_level: trial.fit_level,
               })),
-              programs: tier === "9-11" ? candidate.programs.slice(0, 2).map((program) => ({
+              programs: !external && tier === "9-11" ? candidate.programs.slice(0, 2).map((program) => ({
                 program_id: program.program_id, title: program.name, fit_level: program.fit_level,
               })) : [],
             }];
@@ -229,7 +242,7 @@ export async function runSofiPipeline(
       const supportingRefs = new Set(tierCandidates.flatMap((candidate) => candidate.evidence_refs));
       const promptAnswers = elementary
         ? signalAnswers
-        : signalAnswers.filter((answer) => supportingRefs.has(answer.ref) || answer.signalType === "interest");
+        : signalAnswers.filter((answer) => supportingRefs.has(answer.ref) || answer.signalType === "interest" || answer.usage === "ranking");
       const juniorActivities = tier === "1-5"
         ? catalog.trials.filter((trial) => elementaryActivityIds.has(trial.trial_id) && isTrialEligibleForGrade({ ...trial, trial_type: trial.trial_type ?? null }, grade))
         : [];
@@ -278,11 +291,14 @@ export async function runSofiPipeline(
           ])
         ),
         digitWhitelist: extractDigitWhitelist(tierCandidates),
+        ...(external && { selfReportOnly: true }),
       };
       const generated = await generateValidatedResponse(
         audit?.client ?? new OpenAICompatibleClient(),
         [
-          { role: "system", content: await buildPrompt(tier) },
+          { role: "system", content: (await buildPrompt(tier)) + (external
+            ? "\nПрофиль из БвБ. Используй стиль работы и самоотчёт об опыте только как контекст. Сошлись хотя бы на одном поисковом доказательстве самой профессии. Говори о том, что ученику интересно или что он пробовал, и не утверждай, что он уже умеет это делать. Оставь trial_ids и program_ids пустыми. Маршрут подбирает отдельный этап."
+            : "") },
           {
             role: "user",
             content: JSON.stringify({
@@ -292,12 +308,11 @@ export async function runSofiPipeline(
                 in_region: dossier.student.in_region,
                 estimated_age: estimateAgeFromGrade(grade),
               },
-              answers: promptAnswers.map(({ ref, signalType, selected }) => ({
-                ref,
-                signal_type: signalType,
-                selected,
+              answers: promptAnswers.map(({ ref, signalType, selected, provenance, usage }) => ({
+                ref, signal_type: signalType, selected,
+                ...(external && { provenance, usage: usage ?? "retrieval" }),
               })),
-              constraints: dossier.constraints,
+              constraints: external ? {} : dossier.constraints,
               industries: industryCandidateIds.map((industryId) => ({
                 industry_id: industryId,
                 name: industriesMap[industryId] ?? industryId,
@@ -351,7 +366,15 @@ export async function runSofiPipeline(
         };
       } else if ("hypotheses" in data && "industries" in data) {
         const supported = data.hypotheses.filter((hypothesis) => hypothesis.match_strength !== "weak");
-        const processed = await postprocess(supported, postprocessContext);
+        const routed = external ? supported.map((hypothesis) => {
+          const candidate = candidates[hypothesis.profession_id];
+          return {
+            ...hypothesis,
+            trial_ids: candidate.trial_ids.slice(0, 2),
+            ...(tier === "9-11" ? { program_ids: candidate.program_ids.slice(0, 2) } : {}),
+          };
+        }) : supported;
+        const processed = await postprocess(routed, postprocessContext);
         const nextStep = "path_note" in data
           ? `${data.path_note} ${data.next_step}`.trim()
           : data.next_step;
@@ -412,6 +435,9 @@ export async function runSofiPipeline(
     result.activity_ids = selectedIds;
     result.warnings = [...new Set([...(result.warnings ?? []),...elementary.warnings])];
     if (!mappedTags.length) result.status = "no_match";
+  }
+  if (external && dossier.constraints.needs_helper === true && result.hypotheses?.length) {
+    result.next_step = [result.next_step, "Попроси взрослого помочь выбрать занятие или записаться."].filter(Boolean).join(" ");
   }
   result.generation = {
     retrievalMode: retrieval.mode,

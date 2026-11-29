@@ -10,7 +10,9 @@ import primaryClarificationMaster from "@/data/agent_clarification_1-4.json" wit
 // ---------- Типы (из задания) ----------
 export type DossierAnswer = {
   ref: string;                 // "A1"
-  source: "bilet" | "agent";
+  source: "bilet" | "agent" | "bvb_pdf";
+  provenance?: "internal_diagnostic" | "bvb_pdf" | "clarification";
+  usage?: "ranking";
   question: string;
   questionId: string;
   questionnaire: string;
@@ -19,6 +21,7 @@ export type DossierAnswer = {
 };
 
 export type Dossier = {
+  origin?: "bvb_pdf";
   student: { tier: AgeTier; grade: number; in_region: boolean; municipality?: string };
   answers: DossierAnswer[];
   constraints: Record<string, string | boolean>;
@@ -87,7 +90,7 @@ function extractConstraints(answer: unknown): Record<string, string | boolean> |
 }
 
 // 5. Фильтр свободного текста (prompt injection, ПД, длина > 200)
-function sanitizeFreeText(text: string): string | null {
+export function sanitizeFreeText(text: string): string | null {
   if (typeof text !== "string") return null;
 
   // Обрезаем до 200 символов
@@ -259,6 +262,7 @@ export function buildDossier(
     answers.push({
       ref: `A${refCounter++}`,
       source: questionnaire.toLowerCase().includes("билет") || questionnaire.startsWith("mock_") || questionnaire.startsWith("bilet_") ? "bilet" : "agent",
+      provenance: questionnaire === "agent_clarification" ? "clarification" : "internal_diagnostic",
       question: qText,
       questionId,
       questionnaire,
@@ -280,4 +284,8 @@ export function buildDossier(
 
 export function careerAnswers(dossier: Dossier): DossierAnswer[] {
   return dossier.answers.filter((answer) => isCareerSignal(answer.signalType ?? signalType(answer.questionId)));
+}
+
+export function retrievalAnswers(dossier: Dossier): DossierAnswer[] {
+  return careerAnswers(dossier).filter(({ usage }) => usage !== "ranking");
 }
