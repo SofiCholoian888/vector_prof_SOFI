@@ -86,7 +86,7 @@ export default function PrimaryExperience({result, grade, scope, notice, onResta
   }
   const stages:[Stage,string][]=[["interests","Мои интересы"],["activities","Что попробовать"],["route","Мой маршрут"],["reflection","Дневник открытий"]];
   return <section className="primary-world">
-    <div className="primary-world-head"><span className="primary-chip">1–4 классы · {grade} класс</span><span className="primary-chip secondary">✦ Моё путешествие открытий</span></div>
+    <div className="primary-world-head"><span className="primary-chip">1–5 классы · {grade} класс</span><span className="primary-chip secondary">✦ Моё путешествие открытий</span></div>
     <div className="primary-world-steps" aria-label="Этапы путешествия">{stages.map(([id,title],index)=><button key={id} type="button" className={stage===id?"active":""} onClick={()=>go(id)}><span>{index+1}</span>{title}</button>)}</div>
     {stage==="interests"&&<><div className="primary-world-hero">
       <img src="/assets/mascots/snegurochka/snegurochka_celebrate.png" alt="Снегурочка радуется" />

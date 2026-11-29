@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { abuseGuard } from "@/lib/abuse-guard";
 import { isMissingSchemaError, query } from "@/lib/db";
-import { parseIdempotencyKey, publicErrorCode, publicJobAccess, READ_JOB_SQL, recoverInactiveGenerationJob, type GenerationJob } from "@/lib/generation-jobs";
+import { loadOwnedRecommendation, parseIdempotencyKey, publicErrorCode, publicJobAccess, READ_JOB_SQL, recoverInactiveGenerationJob, type GenerationJob } from "@/lib/generation-jobs";
 import { LINKED_RECOMMENDATION_SQL } from "@/lib/sofi-generate";
 import { handleError, jsonError, rateLimited } from "@/lib/http";
 import { savedRecommendationBody } from "@/lib/recommendation-view";
@@ -89,14 +89,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
         errorCode: "incomplete_result",
       });
     }
-    const saved = await query(
-      `SELECT id, session_id, summary, hypotheses, trial_ids, next_step, pathways, model_name, created_at,
-              ai_payload, generation_mode, prompt_version, catalog_version, config_version
-       FROM recommendations
-       WHERE id = $1 AND session_id = $2`,
-      [recommendationId, session.sessionId]
-    );
-    if (!saved.rows[0]) return jsonError("Generation job not found", 404);
+    const saved = await loadOwnedRecommendation(query, recommendationId, session.sessionId);
+    if (!saved) return jsonError("Generation job not found", 404);
     if (job.status !== "completed") {
       await recoverInactiveGenerationJob(query, {
         jobId: job.id,
@@ -107,14 +101,14 @@ export async function GET(request: NextRequest, context: RouteContext) {
         console.error("generation job completion was not recorded", error instanceof Error ? error.name : "unknown");
       });
     }
-    const trialIds = Array.isArray(saved.rows[0].trial_ids) ? saved.rows[0].trial_ids : [];
+    const trialIds = Array.isArray(saved.trial_ids) ? saved.trial_ids : [];
     const trials = trialIds.length === 0 ? [] : (await query(
       `SELECT id, title, LEFT(COALESCE(description, ''), 220) AS description,
               format, duration_minutes, municipality, cost, profession_id, source_url
        FROM professional_trials WHERE id = ANY($1::uuid[])`,
       [trialIds]
     )).rows;
-    return NextResponse.json(completedBody(saved.rows[0], { ...job, status: "completed", recommendationId }, trials));
+    return NextResponse.json(completedBody(saved, { ...job, status: "completed", recommendationId }, trials));
   } catch (error) {
     if (isMissingSchemaError(error)) {
       return jsonError("Database schema is outdated. Run npm run db:migrate", 503);

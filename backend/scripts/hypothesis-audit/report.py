@@ -116,7 +116,7 @@ for stage, mode, pipeline, rows in groups:
             subset = [r for r in rows if not r.get("technicalFailure") and r["retrieval"].get("mode")==actual
                       and (r.get("generation") or {}).get("mode") == generation]
             key = dict(stage=stage,requested=mode,pipeline=pipeline,retrieval=actual,generation=generation)
-            for tier in ("1-4","5-8","9-11","all"):
+            for tier in ("1-4", "1-5", "5-8", "6-8", "9-11", "all"):
                 batch = [r for r in subset if tier=="all" or r.get("tier")==tier]
                 base = [r for r in batch if r["variant"]=="base"]
                 mocks = [r for r in base if r["profile"].startswith("mock-")]

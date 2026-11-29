@@ -5,8 +5,8 @@
   "top_p": 1,
   "candidate_limit": 8,
   "max_tokens_by_tier": {
-    "1-4": 1000,
-    "5-8": 1500,
+    "1-5": 1000,
+    "6-8": 1500,
     "9-11": 1500
   },
   "total_deadline_ms": 45000,

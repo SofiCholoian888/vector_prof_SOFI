@@ -145,7 +145,7 @@ function createHarness(sessions: Record<string, SessionFixture>, options: { empt
 function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
   const grade = input.prepared.student.school_grade;
   const tier = input.prepared.tier;
-  if (grade === 3) {
+  if (grade <= 5) {
     return {
       status: "ok",
       summary: "Есть интерес к энергии.",
@@ -165,7 +165,7 @@ function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
       generation: {
         mode: "llm",
         tier,
-        promptVersion: "nav-1-4@1.0.2",
+        promptVersion: "nav-1-5@1.0.0",
         catalogVersion: "hybrid_v2",
         configVersion: "age-1",
         attempts: 1,
@@ -195,7 +195,7 @@ function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
       },
     };
   }
-  if (grade === 7) {
+  if (grade === 6 || grade === 7) {
     return {
       status: "ok",
       summary: "Интерес к алгоритмам.",
@@ -215,7 +215,7 @@ function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
       generation: {
         mode: "llm",
         tier,
-        promptVersion: "nav-5-8@1.0.2",
+        promptVersion: "nav-6-8@1.0.0",
         catalogVersion: "hybrid_v2",
         configVersion: "age-1",
         attempts: 1,
@@ -273,7 +273,7 @@ function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
     generation: {
       mode: "llm",
       tier,
-      promptVersion: "nav-5-8@1.0.2",
+      promptVersion: "nav-6-8@1.0.0",
       catalogVersion: "hybrid_v2",
       configVersion: "age-1",
       attempts: 1,
@@ -304,7 +304,7 @@ test("missing school grade returns 409 and does not call the model", async () =>
   assert.equal(harness.inserts.length, 0);
 });
 
-test("grades 1-4 save interest tags without professions or colleges", async () => {
+test("grades 1–5 save interest tags without professions or colleges", async () => {
   const harness = createHarness({
     [SESSION_A]: {
       grade: 3,
@@ -329,9 +329,7 @@ test("grades 1-4 save interest tags without professions or colleges", async () =
     why: "Тебе интересны машины и свет.",
   }]);
   const options = outcome.body.nextStepOptions as Array<{ available: boolean; title?: string }>;
-  assert.equal(options.length, 3);
-  assert.equal(options.every((item) => item.available === false), true);
-  assert.equal(options.some((item) => item.title), false);
+  assert.deepEqual(options, []);
   assert.equal(
     harness.calls.some((call) => call.sql.includes("FROM education_programs")),
     false
@@ -345,7 +343,7 @@ test("grades 1-4 save interest tags without professions or colleges", async () =
   assert.equal(harness.pipelineInput()?.prepared.normalizedAnswers[0]?.original, false);
 });
 
-test("grades 5-8 map prof_004 to the energy engineer and keep original answers", async () => {
+test("grades 6–8 map prof_004 to the energy engineer and keep original answers", async () => {
   const custom = { values: ["data", "Другое"], customText: "свой текст" };
   const harness = createHarness({
     [SESSION_A]: {
@@ -423,17 +421,17 @@ test("grades 9-11 keep unmapped hypotheses in payload and ignore string trial id
   assert.equal(options.find((item) => item.type === "college")?.available, true);
 });
 
-test("grades 3, 7 and 10 save and reread age-specific nextStepOptions", async () => {
+test("grades 5, 6 and 10 save and reread age-specific nextStepOptions", async () => {
   const cases = [
     {
-      grade: 3,
+      grade: 5,
       expectProgramsQuery: false,
       expectHypotheses: 0,
       expectTrials: 0,
       collegeAvailable: false,
     },
     {
-      grade: 7,
+      grade: 6,
       expectProgramsQuery: false,
       expectHypotheses: 1,
       expectTrials: 1,
@@ -478,7 +476,7 @@ test("grades 3, 7 and 10 save and reread age-specific nextStepOptions", async ()
       item.expectTrials,
       `grade ${item.grade} trials`
     );
-    if (item.grade === 7) {
+    if (item.grade === 6) {
       const hypotheses = outcome.body.hypotheses as Array<{ professionId: string }>;
       assert.equal(hypotheses[0]?.professionId, ENERGY_ID);
       assert.deepEqual(outcome.body.interestTags, [{
@@ -495,9 +493,9 @@ test("grades 3, 7 and 10 save and reread age-specific nextStepOptions", async ()
       title?: string;
       id?: string;
     }>;
-    assert.deepEqual(options.map((option) => option.type), ["club", "college", "online_course"]);
+    assert.deepEqual(options.map((option) => option.type), item.collegeAvailable ? ["club", "college", "online_course"] : []);
     const college = options.find((option) => option.type === "college");
-    assert.equal(college?.available, item.collegeAvailable, `grade ${item.grade} college`);
+    assert.equal(college?.available ?? false, item.collegeAvailable, `grade ${item.grade} college`);
     if (!item.collegeAvailable) {
       assert.equal(options.every((option) => option.available === false && !option.title && !option.id), true);
       assert.equal(JSON.stringify(options).includes("Колледж"), false);

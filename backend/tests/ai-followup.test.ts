@@ -35,7 +35,7 @@ const payload = {
 };
 
 test("prompt hashes validate with platform-specific line endings", async () => {
-  for (const tier of ["1-4", "5-8", "9-11"] as const) {
+  for (const tier of ["1-5", "6-8", "9-11"] as const) {
     assert.ok((await buildPrompt(tier)).length > 0);
   }
 });
@@ -99,4 +99,38 @@ test("lexical fallback ranks a changed interest above the repeated generic answe
     const hypothesis = result.hypotheses?.[0] as { industry_id: string } | undefined;
     assert.equal(hypothesis?.industry_id, expected);
   }
+});
+
+test("age-specific schemas reject professions in grade five and education routes or salary in grades six to eight", async () => {
+  const { validateResponse } = await import("../lib/ai/validate.ts");
+  const { getRecommendationResponseFormat } = await import("../lib/ai/output-json-schema.ts");
+  const middle = { ...context, tier: "6-8" as const };
+  const { program_ids, watch_out, ...hypothesis } = payload.hypotheses[0];
+  const { path_note, ...base } = payload;
+  const valid = { ...base, industries: [], hypotheses: [{ ...hypothesis, trial_ids: [], activity_links: [] }] };
+  assert.equal(validateResponse(JSON.stringify(valid), middle).success, true);
+  assert.equal(validateResponse(JSON.stringify({ ...valid, hypotheses: [...valid.hypotheses, ...valid.hypotheses] }), middle).success, false);
+  assert.equal(validateResponse(JSON.stringify({ ...valid, hypotheses: [{ ...valid.hypotheses[0], program_ids: [] }] }), middle).success, false);
+  assert.equal(validateResponse(JSON.stringify({ ...valid, next_step: "Узнай об университете и заработке." }), middle).success, false);
+  const junior = { ...context, tier: "1-5" as const };
+  const { hypotheses, industries, ...common } = valid;
+  const interests = { ...common, status: "no_match", interest_tags: [], activity_ids: [] };
+  assert.equal(validateResponse(JSON.stringify(interests), junior).success, true);
+  assert.equal(validateResponse(JSON.stringify({ ...interests, hypotheses }), junior).success, false);
+  const middleFormat = getRecommendationResponseFormat("6-8").json_schema.schema.properties as Record<string, { maxItems?: number }>;
+  assert.equal(middleFormat.hypotheses.maxItems, 5);
+});
+
+test("duplicate LLM entries are collapsed without fabricating a replacement", async () => {
+  const clean = { ...payload, path_note: "", industries: [] };
+  const generated = await generateValidatedResponse({
+    async chat() {
+      return { text: JSON.stringify({ ...clean, hypotheses: Array(6).fill(clean.hypotheses[0]) }), latencyMs: 1 };
+    },
+  }, [], context, Date.now() + 10000);
+  const data = generated.validation.data;
+  assert.ok("hypotheses" in data);
+  assert.equal(generated.attempts, 1);
+  assert.equal(data.hypotheses.length, 1);
+  assert.equal(data.hypotheses[0].why, why);
 });

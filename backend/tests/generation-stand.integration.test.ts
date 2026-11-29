@@ -553,7 +553,7 @@ test("session proof, expiry and reflection handlers stay on the stand", async ()
     const body = await saved.json();
     assert.equal(body.journeyStep, 4);
     assert.equal(body.stage, "final");
-    assert.equal(body.ageTier, "1-4");
+    assert.equal(body.ageTier, "1-5");
     const listed = await reflectionRoute.GET(call(owner, "/api/reflection"));
     const listedBody = await listed.json();
     assert.equal(listedBody.data[0].journeyStep, 4);
@@ -869,7 +869,7 @@ test("a real database client commits one keyed recommendation and replays it", a
         next_step: "Посмотри каталог стенда",
         hypotheses: [],
         warnings: [],
-        generation: { mode: "retrieval_only", tier: "5-8", promptVersion: null, catalogVersion: "stand", configVersion: "stand", attempts: 0 },
+        generation: { mode: "retrieval_only", tier: "6-8", promptVersion: null, catalogVersion: "stand", configVersion: "stand", attempts: 0 },
       };
     },
     modelName: "stub",

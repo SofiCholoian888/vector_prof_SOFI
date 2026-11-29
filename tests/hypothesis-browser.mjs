@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 
 const reason = "Если тебе интересно разбирать механизмы, попробуй разобраться, как движение передаётся между деталями машины.";
+const titles = ["Инженер-механик", "Инженер-электроник", "Инженер-робототехник", "Инженер по автоматизации", "Инженер-технолог машиностроения"];
 const summary = "Тебе интересно разбираться в устройстве машин и проверять свои идеи на практике.";
 const sessionId = "11111111-1111-4111-8111-111111111111";
 const requestId = "55555555-5555-4555-8555-555555555555";
@@ -23,7 +24,9 @@ try {
         ? { recommendation:null, activeJob:{ requestId, jobStatus:"running", retryAfterMs:1 } }
         : url.pathname.endsWith(requestId)
           ? { status:"generated", summary, recommendationId:requestId, generation:{ mode },
-              hypotheses:[{ professionId:"prof_001", title:"Инженер-механик", reason }] }
+              hypotheses: titles.slice(0, mode === "llm" ? 5 : 1).map((title, index) => ({
+                professionId: `prof_${index + 1}`, title, reason: index === 0 ? reason : "Описание для проверки отображения.",
+              })) }
           : {};
       return route.fulfill({ json });
     });
@@ -34,6 +37,8 @@ try {
     await page.getByRole("button", { name:/Посмотреть профессиональные гипотезы/ }).click();
     await page.getByText(reason, { exact:true }).waitFor();
     assert.equal(await page.getByText(reason, { exact:true }).count(), 1);
+    assert.equal(await page.getByText("Основная гипотеза", { exact: true }).count(), mode === "llm" ? 3 : 1);
+    assert.equal(await page.getByText("Альтернативная гипотеза", { exact: true }).count(), mode === "llm" ? 2 : 0);
     await page.close();
   }
   console.log("PASS: stored summary and exact reason render on fresh pages in llm and retrieval_only modes");

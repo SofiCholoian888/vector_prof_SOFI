@@ -5,7 +5,7 @@ import json
 import sys
 from pairs import load_records, verify_pairs
 
-TIER_KEYS = ("1-4", "5-8", "9-11")
+TIER_KEYS = ("1-4", "1-5", "5-8", "6-8", "9-11")
 
 
 def load(path):
@@ -14,7 +14,7 @@ def load(path):
 
 def base_mocks(records):
     return [r for r in records
-            if r["profile"].startswith("mock") and r["variant"] == "base" and r.get("tier") in ("5-8", "9-11")]
+            if r["profile"].startswith("mock") and r["variant"] == "base" and r.get("tier") in ("5-8", "6-8", "9-11")]
 
 
 def probes(records):

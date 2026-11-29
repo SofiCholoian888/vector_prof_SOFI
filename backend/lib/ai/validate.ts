@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Schema14, Schema58, Schema911 } from "./schemas";
+import { Schema15, Schema68, Schema911 } from "./schemas";
 import validationPatterns from "@/config/validation_patterns.json" with { type: "json" };
 import agePolicy from "@/config/age_policy.json" with { type: "json" };
 import promptManifest from "@/prompts/manifest.json" with { type: "json" };
@@ -17,8 +17,8 @@ export function extractJson(raw: string): string {
 }
 
 function getSchemaForTier(tier: ValidationContext["tier"]) {
-  if (tier === "1-4") return Schema14;
-  if (tier === "5-8") return Schema58;
+  if (tier === "1-5") return Schema15;
+  if (tier === "6-8") return Schema68;
   return Schema911;
 }
 
@@ -30,7 +30,7 @@ function getSchemaVersion(tier: ValidationContext["tier"]): string {
 }
 
 export interface ValidationContext {
-  tier: "1-4" | "5-8" | "9-11";
+  tier: "1-5" | "6-8" | "9-11";
   catalogProfessionIds: Set<string>;
   candidateProfessionIds: Set<string>;
   industryIds: Set<string>;
@@ -46,7 +46,7 @@ export interface ValidationContext {
 }
 
 export type ValidationResult =
-  | { success: true; data: z.infer<typeof Schema14> | z.infer<typeof Schema58> | z.infer<typeof Schema911> }
+  | { success: true; data: z.infer<typeof Schema15> | z.infer<typeof Schema68> | z.infer<typeof Schema911> }
   | { success: false; errors: string[] };
 
 export function extractDigitWhitelist(candidates: unknown[]): string[] {
@@ -190,8 +190,13 @@ export function validateResponse(rawText: string, ctx: ValidationContext): Valid
 
   if ("hypotheses" in data) {
     let relatedPathSelected = false;
+    const seenProfessions = new Set<string>();
     data.hypotheses.forEach((hypothesis, index) => {
       const field = `hypotheses[${index}]`;
+      if (seenProfessions.has(hypothesis.profession_id)) {
+        errors.push(`${field}: профессия уже есть среди гипотез`);
+      }
+      seenProfessions.add(hypothesis.profession_id);
       if (!ctx.catalogProfessionIds.has(hypothesis.profession_id)) {
         errors.push(`${field}: профессии ${hypothesis.profession_id} нет в каталоге`);
       }

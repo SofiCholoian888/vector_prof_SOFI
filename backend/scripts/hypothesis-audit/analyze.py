@@ -86,7 +86,7 @@ def summarize(records, title):
         print(f"  {count:2d}  {industry_id} {name}")
 
     print("\nby age tier (top-1):")
-    for tier in ("5-8", "9-11"):
+    for tier in ("5-8", "6-8", "9-11"):
         subset = [r for r in senior if r.get("tier") == tier]
         counter = collections.Counter(f'{top1(r)} {r["hypotheses"][0]["name"]}' if r["hypotheses"] else f'[empty: {r["status"]}]' for r in subset)
         print(f"  {tier} (n={len(subset)}): {counter.most_common(4)}")

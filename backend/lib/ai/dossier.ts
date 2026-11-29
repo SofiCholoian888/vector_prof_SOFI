@@ -2,7 +2,7 @@ import { isCoveredMunicipality } from "./municipality";
 import { isCareerSignal, isInformativeChoice, signalType, type SignalType } from "./signals";
 // lib/ai/dossier.ts
 import patterns from "@/config/validation_patterns.json" with { type: "json" };
-import agePolicy from "@/config/age_policy.json" with { type: "json" };
+import { tierForGrade, type AgeTier } from "../sofi-adapter.ts";
 import questionMaster from "@/data/bilet_questions_master.json" with { type: "json" };
 import clarificationMaster from "@/data/agent_clarification.json" with { type: "json" };
 import primaryClarificationMaster from "@/data/agent_clarification_1-4.json" with { type: "json" };
@@ -19,7 +19,7 @@ export type DossierAnswer = {
 };
 
 export type Dossier = {
-  student: { tier: "1-4" | "5-8" | "9-11"; grade: number; in_region: boolean; municipality?: string };
+  student: { tier: AgeTier; grade: number; in_region: boolean; municipality?: string };
   answers: DossierAnswer[];
   constraints: Record<string, string | boolean>;
   emptyShare: number;
@@ -130,7 +130,7 @@ function makeQuestionKey(questionnaire: string, questionId: string): string {
 
 function getQuestionText(questionnaire: string, questionId: string, grade: number): string {
   if (questionnaire === "agent_clarification") {
-    const master = grade <= 4 ? primaryClarificationMaster : clarificationMaster;
+    const master = tierForGrade(grade) === "1-5" ? primaryClarificationMaster : clarificationMaster;
     return master.agent_clarification_questions.find((q) => q.question_id === questionId)?.text ?? questionId;
   }
   const configured = questionMaster.questionnaires.find(
@@ -152,7 +152,7 @@ export function buildDossier(
   questionsDict: Record<string, Record<string, { text: string }>> = {}
 ): Dossier {
   // 1. Определяем tier
-  const tier = determineTier(student.school_grade);
+  const tier = tierForGrade(student.school_grade);
   const in_region = isCoveredMunicipality(student.municipality);
 
   const answers: DossierAnswer[] = [];
@@ -222,7 +222,7 @@ export function buildDossier(
     if (selectedStrings.length === 0) continue;
 
     if (questionnaire === "agent_clarification") {
-      const master = student.school_grade <= 4 ? primaryClarificationMaster : clarificationMaster;
+      const master = tier === "1-5" ? primaryClarificationMaster : clarificationMaster;
       const question = master.agent_clarification_questions.find((q) => q.question_id === questionId);
       if (question) {
         selectedStrings = selectedStrings.map((value) => question.options.find((option) => option.value === value)?.label ?? value);
@@ -278,15 +278,6 @@ export function buildDossier(
 
 // ---------- Вспомогательные ----------
 
-function determineTier(grade: number): "1-4" | "5-8" | "9-11" {
-  for (const t of agePolicy.tiers) {
-    if (grade >= t.grade[0] && grade <= t.grade[1]) {
-      return t.id as "1-4" | "5-8" | "9-11";
-    }
-  }
-  // fallback для 1-11
-  return "5-8";
-}
 export function careerAnswers(dossier: Dossier): DossierAnswer[] {
   return dossier.answers.filter((answer) => isCareerSignal(answer.signalType ?? signalType(answer.questionId)));
 }

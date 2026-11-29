@@ -227,9 +227,9 @@ async function runProfile(profile, variant) {
     catalogVersion: catalog.version,
   };
   const response = fullResponse ?? await buildFallbackResponse({ dossier, retrieval, ctx, catalogVersion: catalog.version });
-  // The pipeline replaces the fallback tags for grades 1-4 with the deterministic
+  // The pipeline replaces the fallback tags for grades 1–5 with the deterministic
   // ZIP mapping, so measure that mapping instead of the retrieval industries.
-  const elementary = !fullResponse && response.status !== "low_signal" && dossier.student.tier === "1-4" ? buildElementaryTargets(dossier, catalog) : null;
+  const elementary = !fullResponse && response.status !== "low_signal" && dossier.student.tier === "1-5" ? buildElementaryTargets(dossier, catalog) : null;
   return {
     catalog: runtime.origin,
     requestedMode:modeFlag,
@@ -274,7 +274,7 @@ async function runProfile(profile, variant) {
     warnings: elementary
       ? [...new Set([...response.warnings, ...elementary.warnings])]
       : response.warnings,
-    // Grades 1-4 answer with directions and activities instead of hypotheses.
+    // Grades 1–5 answer with directions and activities instead of hypotheses.
     interestTags: (elementary ? elementary.targets : response.interest_tags ?? []).map((tag) => ({
       industry_id: tag.industry_id,
       tag: tag.tag,
@@ -324,7 +324,7 @@ for (const profile of profiles) {
       record = await runProfile(job.profile, job.variant);
     } catch (error) {
       record = { profile:job.profile.id, grade:job.profile.grade, variant:job.variant,
-        tier:job.profile.grade <= 4 ? "1-4" : job.profile.grade <= 8 ? "5-8" : "9-11",
+        tier:job.profile.grade <= 5 ? "1-5" : job.profile.grade <= 8 ? "6-8" : "9-11",
         expected:job.profile.expected, relevant:job.profile.relevant ?? [],
         inputHash:createHash("sha256").update(JSON.stringify(job.profile.answers)).digest("hex"),
         requestedMode:modeFlag, pipeline, catalogVersion:catalog.version, technicalFailure:true,

@@ -301,3 +301,26 @@ test("POST and GET JSON omit an undefined whatToTry and keep a real one", () => 
   assert.equal(items[1].whatToTry, "Посмотреть одну пробу");
   assert.equal(JSON.stringify(items).includes('"whatToTry":null'), false);
 });
+
+test("old saved results honor the confirmed grade without rewriting the stored row", () => {
+  const row = {
+    school_grade: 5,
+    summary: "Подходит инженер-механик.",
+    next_step: "Посмотри профессию.",
+    hypotheses: [{ title: "Инженер-механик", salaryMedianRub: 100000, programs: [{}], opportunities: [{}] }],
+    pathways: [{ type: "college", available: true }],
+    ai_payload: {
+      generation: { tier: "5-8", mode: "llm" },
+      hypotheses: [{ mapping: "unmapped", catalogProfessionId: "prof_001" }],
+    },
+  };
+  const forFive = savedRecommendationBody(row, [{ id: "trial_123" }]);
+  assert.deepEqual(forFive.hypotheses, []);
+  assert.deepEqual(forFive.trials, []);
+  assert.deepEqual(forFive.nextStepOptions, []);
+  assert.doesNotMatch(JSON.stringify(sessionRecommendationBody(row)), /инженер|prof_001/iu);
+  const forSix = sessionRecommendationBody({ ...row, school_grade: 6 });
+  assert.deepEqual(forSix.hypotheses, [{ title: "Инженер-механик", programs: [], opportunities: [] }]);
+  assert.deepEqual(forSix.nextStepOptions, []);
+  assert.equal(row.hypotheses[0].salaryMedianRub, 100000);
+});

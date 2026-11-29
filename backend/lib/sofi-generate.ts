@@ -31,7 +31,6 @@ import {
   buildPathwayOptions,
   type CatalogOpportunity,
   type PathwayOption,
-  type PathwayType,
 } from "./pathways.ts";
 import { generateRecommendationsSchema } from "./schemas.ts";
 import {
@@ -75,22 +74,6 @@ export type GenerateDeps = {
 export type GenerateOutcome =
   | { ok: true; status: 201 | 202; body: Record<string, unknown> }
   | { ok: false; status: number; error: string; details?: unknown };
-
-const JUNIOR_PATHWAYS: PathwayOption[] = (
-  ["club", "college", "online_course"] as PathwayType[]
-).map((type) => ({
-  type,
-  available: false,
-  note: "Для 1–4 классов показываем направления интересов, без профессий, колледжей и курсов.",
-}));
-
-const MIDDLE_PATHWAYS: PathwayOption[] = (
-  ["club", "college", "online_course"] as PathwayType[]
-).map((type) => ({
-  type,
-  available: false,
-  note: "Для 5–8 классов показываем профессии без колледжей, вузов и образовательных программ.",
-}));
 
 function stampForSnapshot(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
@@ -713,7 +696,7 @@ async function finishOwnedGeneration(source: {
   const adapted = adaptSofiResult(sofiResult, mappingRows);
   console.log("[Sofi mapping] result:",JSON.stringify({rawHypotheses:sofiResult.hypotheses?.length??0,mapped:adapted.hypotheses.length,unmapped:adapted.unmapped.length,unmappedIds:adapted.unmapped.slice(0,5).map(item=>item.catalogProfessionId),generationMode:sofiResult.generation?.mode??null}));
   console.log(JSON.stringify({ event: "sofi_mapping", rawHypotheses: sofiResult.hypotheses?.length ?? 0, mapped: adapted.hypotheses.length, unmapped: adapted.unmapped.length, generationMode: sofiResult.generation?.mode ?? null }));
-  const junior = tier === "1-4";
+  const junior = tier === "1-5";
   // Keep catalog-backed recommendations visible even when the legacy SQL
   // professions table has no graph_profession_id mapping. Do not invent UUIDs.
   const catalogProfessionNames = new Map<string, string>();
@@ -746,13 +729,9 @@ async function finishOwnedGeneration(source: {
     ? { ...adapted.aiPayload, hypotheses: [] }
     : adapted.aiPayload;
 
-  let nextStepOptions: PathwayOption[];
+  let nextStepOptions: PathwayOption[] = [];
   const professionOpportunities = new Map<string, PathwayOption[]>();
-  if (junior) {
-    nextStepOptions = JUNIOR_PATHWAYS;
-  } else if (tier === "5-8") {
-    nextStepOptions = MIDDLE_PATHWAYS;
-  } else {
+  if (programsVisibleForTier(tier)) {
     const programsResult = await input.deps.query(
       `SELECT
          ep.id,
@@ -860,7 +839,7 @@ async function finishOwnedGeneration(source: {
     if (dbTrialIds.has(id)) continue;
     trials.push({
       id, title: trial.title ?? "",
-      description: (tier === "5-8" ? trial.description_5_8 : trial.description_9_11) ?? "",
+      description: (tier === "6-8" ? trial.description_5_8 : trial.description_9_11) ?? "",
       format: trial.format ?? null,
       duration_minutes: trial.duration_minutes ?? null,
       municipality: trial.municipality ?? null,
@@ -882,7 +861,7 @@ async function finishOwnedGeneration(source: {
       return trial ? [trial] : [];
     });
     const profession = details?.catalogProfessionId ? graphProfessionsById.get(details.catalogProfessionId) : undefined;
-    const description = tier === "5-8" ? profession?.description_5_8 : profession?.description_9_11;
+    const description = tier === "6-8" ? profession?.description_5_8 : profession?.description_9_11;
     const skills = Array.isArray(profession?.key_skills) ? profession.key_skills.map(publicSkill).filter((name): name is string => Boolean(name)) : [];
     const programs = Array.isArray(profession?.programs) ? profession.programs.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object") : [];
     return {

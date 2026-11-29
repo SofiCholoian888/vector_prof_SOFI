@@ -20,7 +20,8 @@ export const LATEST_RECOMMENDATION_SQL = `SELECT
   generation_mode,
   prompt_version,
   catalog_version,
-  config_version
+  config_version,
+  (SELECT school_grade FROM profiles WHERE profiles.session_id = recommendations.session_id) AS school_grade
 FROM recommendations
 WHERE session_id = $1
 ORDER BY created_at DESC
@@ -115,17 +116,48 @@ export function sofiPublicFields(row: Record<string, unknown>): Record<string, u
   return fields;
 }
 
+// Old grade-five sessions may contain hypotheses from the previous age policy.
+function applyReadAgePolicy(row: Record<string, unknown>): Record<string, unknown> {
+  const grade = row.school_grade;
+  if (typeof grade !== "number" || grade >= 9) return row;
+  if (grade >= 6) {
+    const hypotheses = Array.isArray(row.hypotheses) ? row.hypotheses.map((item: unknown) => {
+      if (!isRecord(item)) return item;
+      const hypothesis: Record<string, unknown> = { ...item, programs: [], opportunities: [] };
+      for (const field of ["salary", "salary_median_rub", "salaryMedianRub", "programIds", "program_ids", "catalogRefs"]) {
+        delete hypothesis[field];
+      }
+      return hypothesis;
+    }) : row.hypotheses;
+    return { ...row, hypotheses, pathways: [] };
+  }
+
+  const payload = readPayload(row.ai_payload);
+  const legacyGradeFive = grade === 5 && (!isRecord(payload.generation) || payload.generation.tier !== "1-5");
+  return {
+    ...row,
+    hypotheses: [],
+    pathways: [],
+    ai_payload: Object.keys(payload).length ? { ...payload, hypotheses: [] } : row.ai_payload,
+    ...(legacyGradeFive && {
+      summary: "Продолжи исследовать свои интересы и знакомиться с занятиями.",
+      next_step: "Пройди диагностику заново, чтобы получить направления и занятия для своего класса.",
+    }),
+  };
+}
+
 export function savedRecommendationBody(
-  row: Record<string, unknown>,
+  savedRow: Record<string, unknown>,
   trials: unknown[]
 ) {
+  const row = applyReadAgePolicy(savedRow);
   return {
     status: "saved" as const,
     recommendationId: row.id,
     sessionId: row.session_id,
     summary: row.summary,
     hypotheses: row.hypotheses,
-    trials,
+    trials: typeof row.school_grade === "number" && row.school_grade <= 5 ? [] : trials,
     nextStep: row.next_step,
     nextStepOptions: row.pathways,
     model: row.model_name,
@@ -134,7 +166,8 @@ export function savedRecommendationBody(
   };
 }
 
-export function sessionRecommendationBody(row: Record<string, unknown>) {
+export function sessionRecommendationBody(savedRow: Record<string, unknown>) {
+  const row = applyReadAgePolicy(savedRow);
   return {
     recommendationId: row.id,
     summary: row.summary,

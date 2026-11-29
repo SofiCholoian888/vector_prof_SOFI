@@ -18,14 +18,14 @@ function memoryStorage() {
   };
 }
 
-test("grades 2, 7 and 10 follow the age policy", () => {
-  assert.equal(gradeBand(2), "1-4");
-  assert.equal(showsProfessions(2), false);
-  assert.equal(showsEducationPrograms(2), false);
+test("grades 5, 6 and 10 follow the age policy", () => {
+  assert.equal(gradeBand(5), "1-5");
+  assert.equal(showsProfessions(5), false);
+  assert.equal(showsEducationPrograms(5), false);
 
-  assert.equal(gradeBand(7), "5-8");
-  assert.equal(showsProfessions(7), true);
-  assert.equal(showsEducationPrograms(7), false);
+  assert.equal(gradeBand(6), "6-8");
+  assert.equal(showsProfessions(6), true);
+  assert.equal(showsEducationPrograms(6), false);
 
   assert.equal(gradeBand(10), "9-11");
   assert.equal(showsProfessions(10), true);

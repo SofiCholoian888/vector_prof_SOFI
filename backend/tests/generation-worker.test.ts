@@ -458,7 +458,7 @@ test("a request without an idempotency key does not take a worker lock", async (
         throw new Error(`Unexpected SQL: ${sql}`);
       },
       connect: async () => ({ query: async () => empty(), release() {} }),
-      pipeline: async () => ({ summary: "Без ключа", next_step: "Дальше", hypotheses: [], warnings: [], generation: { mode: "retrieval_only", tier: "5-8", promptVersion: null, catalogVersion: "hybrid_v2", configVersion: "age-1", attempts: 0 } }),
+      pipeline: async () => ({ summary: "Без ключа", next_step: "Дальше", hypotheses: [], warnings: [], generation: { mode: "retrieval_only", tier: "6-8", promptVersion: null, catalogVersion: "hybrid_v2", configVersion: "age-1", attempts: 0 } }),
       modelName: "test-model",
     },
   });

@@ -21,7 +21,7 @@ import { loadRuntimeCatalog } from "@/lib/runtime-catalog";
 import { extractDigitWhitelist, type ValidationContext } from "@/lib/ai/validate";
 
 import type { LLMClient } from "./ai/llm/client";
-import type { PreparedSofiInput, SofiModuleResult } from "./sofi-adapter.ts";
+import type { AgeTier, PreparedSofiInput, SofiModuleResult } from "./sofi-adapter.ts";
 
 export type SofiPipelineInput = {
   prepared: PreparedSofiInput;
@@ -30,12 +30,17 @@ export type SofiPipelineInput = {
 
 function buildCandidates(
   catalog: NormalizedCatalog,
-  grade: number
+  grade: number,
+  tier: AgeTier
 ): Record<string, NormalizedProfession> {
+  const institutionIds = new Set(catalog.organizations
+    .filter(({ org_type }) => /^(вуз|колледж)$/iu.test(org_type?.trim() ?? ""))
+    .map(({ organization_id }) => organization_id));
   return Object.fromEntries(
     catalog.professions.map((profession) => {
       const trials = profession.trials.filter((trial) =>
-        isTrialEligibleForGrade(trial, grade)
+        isTrialEligibleForGrade(trial, grade) && (tier !== "6-8" ||
+          !institutionIds.has(String(trial.organization_id ?? trial.organization?.organization_id ?? "")))
       );
       return [
         profession.profession_id,
@@ -98,8 +103,8 @@ export async function runSofiPipeline(
     throw new Error(`Ожидалась схема каталога hybrid_v2, получена ${catalog.schema_version}`);
   }
 
-  const candidates = buildCandidates(catalog, grade);
-  const elementary = tier === "1-4" ? buildElementaryTargets(dossier, catalog) : null;
+  const candidates = buildCandidates(catalog, grade, tier);
+  const elementary = tier === "1-5" ? buildElementaryTargets(dossier, catalog) : null;
   const elementaryActivityIds = new Set(elementary?.targets.flatMap(target=>target.activity_ids) ?? []);
   const industriesMap = Object.fromEntries(
     catalog.industries.map((industry) => [industry.slug, industry.name])
@@ -184,7 +189,7 @@ export async function runSofiPipeline(
   } else {
     try {
       const fullCatalog = catalog.professions.length <= ragConfig.full_catalog_threshold;
-      const candidateIds = fullCatalog
+      const candidateIds = elementary ? [] : fullCatalog
         ? catalog.professions.map((profession) => profession.profession_id)
         : retrieval.professionIds.slice(0, llmConfig.candidate_limit);
       const industryCandidateIds = elementary
@@ -196,7 +201,7 @@ export async function runSofiPipeline(
             ...candidateIds.map((id) => candidates[id].industry_id),
           ])];
       const candidateSet = new Set(candidateIds);
-      const tierCandidates = tier === "1-4"
+      const tierCandidates = tier === "1-5"
         ? []
         : candidateIds.flatMap((id) => {
             const candidate = candidates[id];
@@ -205,7 +210,7 @@ export async function runSofiPipeline(
               profession_id: candidate.profession_id,
               industry_id: candidate.industry_id,
               name: candidate.name,
-              description: tier === "5-8"
+              description: tier === "6-8"
                 ? candidate.description_5_8
                 : candidate.description_9_11,
               key_skills: candidate.key_skills,
@@ -225,10 +230,10 @@ export async function runSofiPipeline(
       const promptAnswers = elementary
         ? signalAnswers
         : signalAnswers.filter((answer) => supportingRefs.has(answer.ref) || answer.signalType === "interest");
-      const juniorActivities = tier === "1-4"
+      const juniorActivities = tier === "1-5"
         ? catalog.trials.filter((trial) => elementaryActivityIds.has(trial.trial_id) && isTrialEligibleForGrade({ ...trial, trial_type: trial.trial_type ?? null }, grade))
         : [];
-      const activityOptions = tier === "1-4" ? juniorActivities : [];
+      const activityOptions = tier === "1-5" ? juniorActivities : [];
       const validationContext: ValidationContext = {
         tier,
         catalogProfessionIds: new Set(Object.keys(candidates)),
@@ -303,7 +308,7 @@ export async function runSofiPipeline(
               activity_types: activityOptions.map((trial) => ({
                 activity_id: trial.trial_id,
                 title: trial.title,
-                description: tier === "1-4" ? trial.description_1_4 : tier === "5-8" ? trial.description_5_8 : trial.description_9_11,
+                description: tier === "1-5" ? trial.description_1_4 : tier === "6-8" ? trial.description_5_8 : trial.description_9_11,
                 format: trial.format,
                 municipality: trial.municipality,
                 cost: trial.cost,
@@ -320,7 +325,7 @@ export async function runSofiPipeline(
       const data = generated.validation.data;
       audit?.onGeneration?.({ status: "validated", data });
 
-      if (tier === "1-4" && "interest_tags" in data) {
+      if (tier === "1-5" && "interest_tags" in data) {
         for (const tag of data.interest_tags) {
           const target = elementary?.targets.find((item) => item.industry_id === tag.industry_id);
           if (tag.why.trim() && target && tag.evidence_refs.every((ref) => target.evidence_refs.includes(ref))) {
@@ -345,7 +350,8 @@ export async function runSofiPipeline(
           disclaimer: "Это предварительная подсказка, а не диагностика.",
         };
       } else if ("hypotheses" in data && "industries" in data) {
-        const processed = await postprocess(data.hypotheses, postprocessContext);
+        const supported = data.hypotheses.filter((hypothesis) => hypothesis.match_strength !== "weak");
+        const processed = await postprocess(supported, postprocessContext);
         const nextStep = "path_note" in data
           ? `${data.path_note} ${data.next_step}`.trim()
           : data.next_step;
@@ -367,6 +373,7 @@ export async function runSofiPipeline(
             ...retrieval.warnings,
             ...data.warnings,
             ...processed.warnings,
+            ...(supported.length < data.hypotheses.length ? ["weak_hypotheses_omitted"] : []),
             ...(retrieval.coverageGap ? ["coverage_gap"] : []),
           ])],
           disclaimer: "Это предварительная подсказка, а не диагностика.",

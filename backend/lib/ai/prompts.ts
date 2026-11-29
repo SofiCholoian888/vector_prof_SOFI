@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import agePolicy from "@/config/age_policy.json" with { type: "json" };
 import promptManifest from "@/prompts/manifest.json" with { type: "json" };
 
-export async function buildPrompt(tierId: "1-4" | "5-8" | "9-11"): Promise<string> {
+export async function buildPrompt(tierId: "1-5" | "6-8" | "9-11"): Promise<string> {
   const tierConfig = agePolicy.tiers.find(t => t.id === tierId);
   if (!tierConfig) throw new Error(`Тир ${tierId} не найден в age_policy.json`);
 

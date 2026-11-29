@@ -140,7 +140,8 @@ export const OWNED_RECOMMENDATION_SQL = `SELECT
   generation_mode,
   prompt_version,
   catalog_version,
-  config_version
+  config_version,
+  (SELECT school_grade FROM profiles WHERE profiles.session_id = recommendations.session_id) AS school_grade
 FROM recommendations
 WHERE id = $1 AND session_id = $2`;
 

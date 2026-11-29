@@ -1,3 +1,4 @@
+import agePolicy from "@/config/age_policy.json" with { type: "json" };
 import { normalizeMunicipality } from "./municipality";
 import childQuestions from "@/data/agent_clarification_1-4.json" with { type: "json" };
 import type { Dossier } from "./dossier";
@@ -11,6 +12,8 @@ import { isTrialEligibleForGrade } from "./age";
  * Keep the source mapping IDs and evidence threshold, never invent trials.
  * The source mapping's agent-category associations need analyst verification.
  */
+const maxDirections = agePolicy.tiers.find(({ id }) => id === "1-5")?.max_items ?? 3;
+
 const directions = [
   ["tech","ind_001","Техника и машины","007 026 027 040 042 099 110"],
   ["digital","ind_003","Компьютеры и программы","010 012 013 015 025 041 047 057 098 100 101 103 104"],
@@ -82,6 +85,6 @@ export function buildElementaryTargets(dossier:Dossier,catalog:NormalizedCatalog
    }).slice(0,3);
    if(!activity_ids.length)warnings.add("activity_mapping_missing");
    return [{industry_id:industryId,tag,evidence_refs:refs.slice(0,3),activity_ids}];
- }).sort((a,b)=>b.evidence_refs.length-a.evidence_refs.length).slice(0,5);
+ }).sort((a,b)=>b.evidence_refs.length-a.evidence_refs.length).slice(0,maxDirections);
  return {targets,warnings:[...warnings]};
 }

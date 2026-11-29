@@ -1,17 +1,17 @@
 {
-  "1-4": {
-    "prompt": "nav-1-4@1.0.12",
-    "schema": "tier-1-4@1.0.0",
-    "sha256": "43ecfcd83376ae2d5e3eb18fe31e2f962c0329196c8feb580a386938a0f25978"
+  "1-5": {
+    "prompt": "nav-1-5@1.0.0",
+    "schema": "tier-1-5@1.0.0",
+    "sha256": "2ac405ea271e5fb1bab63f9ed05220ad43dfe2d2249e5428327d8409e49bf4d8"
   },
-  "5-8": {
-    "prompt": "nav-5-8@1.0.5",
-    "schema": "tier-5-8@1.0.0",
-    "sha256": "78711e1572c4b40a9c98caff69ca2837fe6249bec5e5efac0a2fb0c127b8b6c9"
+  "6-8": {
+    "prompt": "nav-6-8@1.0.0",
+    "schema": "tier-6-8@1.0.0",
+    "sha256": "8c4ef151a6e878dd998e9dafd6be7035a0ee3db6e4d35a5602e334eb49167765"
   },
   "9-11": {
-    "prompt": "nav-9-11@1.0.5",
+    "prompt": "nav-9-11@1.0.6",
     "schema": "tier-9-11@1.0.0",
-    "sha256": "1684bb4ef22705280aca2ef3e6e6466aea3a354db0d14bf80d158a0a0506fcd4"
+    "sha256": "d706aaeb6f5b543dc59713fe5fb894b9960c163ce1865858c41f8dec3ef78fbc"
   }
 }

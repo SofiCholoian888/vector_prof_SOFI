@@ -38,7 +38,7 @@ export interface PostprocessResult {
 }
 
 export interface PostprocessContext {
-  tier: "1-4" | "5-8" | "9-11";
+  tier: "1-5" | "6-8" | "9-11";
   dossierRefs: Set<string>;
   answersMap: Record<string, {
     question: string;
@@ -57,7 +57,7 @@ export interface PostprocessContext {
   inRegion: boolean;
   catalogVersion?: string | null;
   diversify?: boolean;
-  auditDiversification?: "mmr" | "soft";
+  auditDiversification?: "mmr" | "soft" | "hard";
 }
 
 interface CandidateRecord {
@@ -189,11 +189,14 @@ export async function postprocess(
 
   const warnings = new Set<string>();
   const enriched: CleanHypothesis[] = [];
+  const seenProfessions = new Set<string>();
 
   for (const hypothesis of rawHypotheses) {
     const candidate = ctx.candidatesMap[hypothesis.profession_id];
     if (
       !candidate ||
+      seenProfessions.has(hypothesis.profession_id) ||
+      !hypothesis.evidence_refs.length ||
       candidate.industry_id !== hypothesis.industry_id ||
       !ctx.industryIds.has(hypothesis.industry_id) ||
       !hypothesis.evidence_refs.every((ref) => ctx.dossierRefs.has(ref))
@@ -201,6 +204,8 @@ export async function postprocess(
       continue;
     }
 
+    seenProfessions.add(hypothesis.profession_id);
+    const { program_ids, watch_out, ...baseHypothesis } = hypothesis;
     const showSalary = tierConfig.show.salary === true;
     const showPrograms = tierConfig.show.programs === true;
     const allowedTrialIds = new Set(
@@ -215,7 +220,7 @@ export async function postprocess(
     );
     const trialIds = hypothesis.trial_ids.filter((id) => allowedTrialIds.has(id));
     const programIds = showPrograms
-      ? (hypothesis.program_ids ?? []).filter((id) => allowedProgramIds.has(id))
+      ? (program_ids ?? []).filter((id) => allowedProgramIds.has(id))
       : [];
     const trials = asRecords(candidate.trials ?? candidate.trial_ids)
       .filter((trial) => trialIds.includes(String(trial.trial_id)));
@@ -277,9 +282,9 @@ export async function postprocess(
     ];
 
     enriched.push({
-      ...hypothesis,
+      ...baseHypothesis,
       trial_ids: trialIds,
-      ...(showPrograms ? { program_ids: programIds } : {}),
+      ...(showPrograms ? { program_ids: programIds, watch_out } : {}),
       rank: 0,
       name: candidate.name,
       industry_name: candidate.industry_name ?? ctx.industriesMap?.[candidate.industry_id] ?? candidate.industry_id,
@@ -307,16 +312,18 @@ export async function postprocess(
 
   enriched.sort((a, b) => compareProfessionRank(a.profession_id, b.profession_id, ctx));
 
-  const maxPerIndustry = 2;
-  const ranked = ctx.auditDiversification === "soft" ? enriched
-    : (ctx.auditDiversification === "mmr" || ragConfig.enable_riasec_mmr) && ctx.diversify !== false
-    ? diversifyWithMmr(enriched, tierConfig.max_items, ctx.candidatesMap)
-    : enriched.filter((hypothesis, index, list) =>
-        list
-          .slice(0, index + 1)
-          .filter((prior) => prior.industry_id === hypothesis.industry_id)
-          .length <= maxPerIndustry
-      );
+  let ranked = enriched;
+  if (ctx.auditDiversification === "hard") {
+    const industryCounts = new Map<string, number>();
+    ranked = enriched.filter(({ industry_id }) => {
+      const count = (industryCounts.get(industry_id) ?? 0) + 1;
+      industryCounts.set(industry_id, count);
+      return count <= 2;
+    });
+  } else if (ctx.diversify !== false && (ctx.auditDiversification === "mmr" ||
+    (ctx.auditDiversification !== "soft" && ragConfig.enable_riasec_mmr))) {
+    ranked = diversifyWithMmr(enriched, tierConfig.max_items, ctx.candidatesMap);
+  }
   const hypotheses = ranked.slice(0, tierConfig.max_items);
   hypotheses.forEach((hypothesis, index) => {
     hypothesis.rank = index + 1;

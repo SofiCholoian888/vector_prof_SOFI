@@ -158,7 +158,7 @@ test("equal RRF prefers the higher raw similarity even when the ID sorts later",
   }) < 0);
 });
 
-test("fallback considers candidates after the first five before capping each industry", async () => {
+test("fallback considers later candidates and drops single generic hits", async () => {
   const { buildFallbackResponse } = await import("../lib/ai/fallback.ts");
   const ctx = context({
     industryIds: new Set(["ind_001", "ind_002"]),
@@ -180,9 +180,36 @@ test("fallback considers candidates after the first five before capping each ind
       industryIds:[], industryScores:{}, professionIds:ids,
       professionScores:Object.fromEntries(ids.map((id,index) => [id, 1/(index+1)])),
       professionSources:{}, professionRawScores:{}, coverageGap:false, uncoveredAnswerRefs:[],
-      mode:"lexical", warnings:[], evidence:Object.fromEntries(ids.map((id) => [id, ["A1","A2"]])),
+      mode:"lexical", warnings:[], evidence:Object.fromEntries(ids.map((id) => [id, id === "p5" ? ["A2"] : ["A1","A2"]])),
     },
   });
-  assert.deepEqual(result.hypotheses.map((item) => item.profession_id), ["p1","p2","p6"]);
+  assert.deepEqual(result.hypotheses.map((item) => item.profession_id), ["p1","p2","p3","p4","p6"]);
   assert.ok(result.hypotheses.every((item) => item.confidence?.level === "low"));
+});
+
+test("five supported professions are retained, even in one industry, without filling from other candidates", async () => {
+  const ids = ["prof_001", "prof_002", "prof_003", "prof_004", "prof_005", "prof_006"];
+  const sharedContext = context({
+    tier: "6-8",
+    candidatesMap: Object.fromEntries(ids.map((id) => [id, {
+      ...candidate(id, id),
+      salary_median_rub: 100000,
+      program_ids: ["program_001"],
+    }])),
+  });
+  const raw = ids.slice(0, 5).reverse().map((id) => ({
+    ...hypothesis(id),
+    program_ids: ["program_001"],
+    watch_out: "Проверь требования для поступления.",
+  }));
+  const full = await postprocess([...raw, raw[0]], sharedContext);
+  assert.deepEqual(full.hypotheses.map(({ profession_id, rank }) => [profession_id, rank]), ids.slice(0, 5).map((id, index) => [id, index + 1]));
+  assert.ok(full.hypotheses.every((item) =>
+    !("program_ids" in item) && !("watch_out" in item) &&
+    item.catalogRefs.salary_median_rub === null && item.catalogRefs.programs.length === 0
+  ));
+  const noEvidence = { ...hypothesis("prof_006"), evidence_refs: [] };
+  const short = await postprocess([raw[0], noEvidence], sharedContext);
+  assert.deepEqual(short.hypotheses.map(({ profession_id }) => profession_id), ["prof_005"]);
+  assert.deepEqual((await postprocess(raw, { ...sharedContext, tier: "1-5" })).hypotheses, []);
 });

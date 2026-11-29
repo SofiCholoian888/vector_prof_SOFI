@@ -22,8 +22,9 @@ const professions = [
 ];
 
 test("tier follows age policy and does not invent grade 9", () => {
-  assert.equal(tierForGrade(4), "1-4");
-  assert.equal(tierForGrade(8), "5-8");
+  assert.equal(tierForGrade(5), "1-5");
+  assert.equal(tierForGrade(6), "6-8");
+  assert.equal(tierForGrade(8), "6-8");
   assert.equal(tierForGrade(11), "9-11");
 
   const prepared = prepareSofiInput({
@@ -37,7 +38,7 @@ test("tier follows age policy and does not invent grade 9", () => {
     ],
   });
 
-  assert.equal(prepared.tier, "5-8");
+  assert.equal(prepared.tier, "6-8");
   assert.equal(prepared.student.school_grade, 8);
   assert.notEqual(prepared.student.school_grade, 9);
 });
@@ -314,7 +315,7 @@ test("retrieval-only fallback keeps mode and moderate rank", () => {
       warnings: ["llm_fallback_used"],
       generation: {
         mode: "retrieval_only",
-        tier: "5-8",
+        tier: "6-8",
         promptVersion: null,
         catalogVersion: "sha256:catalog",
         attempts: 0,

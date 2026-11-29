@@ -5,7 +5,7 @@ const root=process.cwd();
 const manifestPath=path.join(root,"prompts/manifest.json");
 const manifest=JSON.parse(await fs.readFile(manifestPath,"utf8"));
 const common=await fs.readFile(path.join(root,"prompts/common/1.0.3.md"),"utf8");
-for(const tier of ["1-4","5-8","9-11"]){
+for(const tier of ["1-5","6-8","9-11"]){
  const entry=manifest[tier];
  const [name,version]=entry.prompt.split("@");
  const specific=await fs.readFile(path.join(root,"prompts",name,version+".md"),"utf8");

@@ -67,7 +67,7 @@ test("final reflection for grades 1-4 does not require a recommendation", () => 
   assert.equal(junior.ok, true);
   if (!junior.ok) return;
   assert.equal(junior.journeyStep, 4);
-  assert.equal(junior.ageTier, "1-4");
+  assert.equal(junior.ageTier, "1-5");
   assert.equal(junior.params[1], null);
 
   const legacy = reflectionWrite({

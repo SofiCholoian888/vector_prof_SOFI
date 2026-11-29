@@ -15,10 +15,10 @@ function guardLocal(page: Page) {
 async function answerOwnJourney(page: Page, grade: number) {
   guardLocal(page);
   await page.goto("/");
-  const card = grade <= 4 ? /1–4 классы/ : grade <= 8 ? /5–8 классы/ : /9–11 классы/;
+  const card = grade <= 5 ? /1–5 классы/ : grade <= 8 ? /6–8 классы/ : /9–11 классы/;
   await page.getByRole("button", { name: card }).click();
   await page.locator("#grade").selectOption(String(grade));
-  if (grade > 4) await page.getByRole("button", { name: "Не знаю, с чего начать" }).click();
+  if (grade > 5) await page.getByRole("button", { name: "Не знаю, с чего начать" }).click();
   await page.getByRole("button", { name: "Продолжить" }).click();
   for (let step = 0; step < 40; step += 1) {
     const panel = page.locator(".diagnostic-panel");
@@ -45,17 +45,17 @@ async function answerOwnJourney(page: Page, grade: number) {
 }
 
 async function expectResult(page: Page, grade: number) {
-  if (grade <= 4) await expect(page.getByRole("heading", { name: "Тебе интересно многое!" })).toBeVisible({ timeout: 90_000 });
+  if (grade <= 5) await expect(page.getByRole("heading", { name: "Тебе интересно многое!" })).toBeVisible({ timeout: 90_000 });
   else await expect(page.getByRole("heading", { name: "Мой профиль интересов" })).toBeVisible({ timeout: 90_000 });
 }
 
-test("grades 1–4 save a catalog result, reflection and cookie without a second generation", async ({ page }) => {
+test("grades 1–5 save a catalog result, reflection and cookie without a second generation", async ({ page }) => {
   let generations = 0;
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().includes("/api/recommendations/generate")) generations += 1;
   });
-  await answerOwnJourney(page, 2);
-  await expectResult(page, 2);
+  await answerOwnJourney(page, 5);
+  await expectResult(page, 5);
   await expect(page.getByText("Рекомендации собраны по каталогу")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Мои профессиональные гипотезы" })).toHaveCount(0);
   const steps = page.locator(".primary-world-steps");
@@ -92,7 +92,7 @@ test("grades 1–4 save a catalog result, reflection and cookie without a second
   expect(withCookie).toBe(200);
 });
 
-test("grades 5–8 recover a 202 result after reload without another generation", async ({ page }) => {
+test("grades 6–8 recover a 202 result after reload without another generation", async ({ page }) => {
   let generations = 0;
   const jobGate: { release: () => void } = { release() {} };
   const jobHeld = new Promise<void>((resolve) => {
@@ -125,12 +125,12 @@ test("grades 5–8 recover a 202 result after reload without another generation"
     }
     await route.continue();
   });
-  await answerOwnJourney(page, 7);
+  await answerOwnJourney(page, 6);
   await expect.poll(() => serverAccepted, { timeout: 90_000 }).toBe(true);
   await expect(page.getByText("Формируем рекомендации по твоим ответам…")).toBeVisible();
   await page.reload({ waitUntil: "domcontentloaded" });
   jobGate.release();
-  await expectResult(page, 7);
+  await expectResult(page, 6);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Мой профиль интересов" })).toBeVisible();
   expect(generations).toBe(1);

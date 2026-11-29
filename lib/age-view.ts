@@ -1,16 +1,16 @@
-export type GradeBand = "1-4" | "5-8" | "9-11";
+export type GradeBand = "1-5" | "6-8" | "9-11";
 
 export function gradeBand(grade: number): GradeBand {
   if (!Number.isInteger(grade) || grade < 1 || grade > 11) {
     throw new Error("grade must be an integer from 1 to 11");
   }
-  if (grade <= 4) return "1-4";
-  if (grade <= 8) return "5-8";
+  if (grade <= 5) return "1-5";
+  if (grade <= 8) return "6-8";
   return "9-11";
 }
 
 export function showsProfessions(grade: number): boolean {
-  return gradeBand(grade) !== "1-4";
+  return gradeBand(grade) !== "1-5";
 }
 
 export function showsEducationPrograms(grade: number): boolean {

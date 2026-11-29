@@ -11,7 +11,7 @@ export const MATCH_STRENGTH_RANK = {
 } as const;
 
 export type MatchStrength = keyof typeof MATCH_STRENGTH_RANK;
-export type AgeTier = "1-4" | "5-8" | "9-11";
+export type AgeTier = "1-5" | "6-8" | "9-11";
 
 const legacyHypothesisSchema = aiResponseSchema.shape.hypotheses.element;
 
@@ -184,11 +184,11 @@ export function tierForGrade(grade: number): AgeTier {
       return tier.id;
     }
   }
-  return "5-8";
+  return "6-8";
 }
 
 function isAgeTier(value: string): value is AgeTier {
-  return value === "1-4" || value === "5-8" || value === "9-11";
+  return value === "1-5" || value === "6-8" || value === "9-11";
 }
 
 export function requireSchoolGrade(

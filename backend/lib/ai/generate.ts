@@ -1,3 +1,4 @@
+import agePolicy from "@/config/age_policy.json" with { type: "json" };
 import llmConfig from "@/config/llm.config.json" with { type: "json" };
 import type { ChatMessage, LLMClient } from "./llm/client";
 import { extractJson, type ValidationContext, type ValidationResult, validateResponse } from "./validate";
@@ -11,16 +12,25 @@ export interface GenerationCall {
   providerCostUsd?: number;
 }
 
-// Optional links are rendered from the catalog. Drop links the model attached
-// to the wrong profession before checking the substantive recommendation.
-function cleanOptionalLinks(raw: string, context: ValidationContext): string {
+// Normalize duplicate or excess entries and drop optional links to the wrong profession.
+function normalizeModelResponse(raw: string, context: ValidationContext): string {
   let data;
   try {
     data = JSON.parse(extractJson(raw));
   } catch {
     return raw;
   }
-  if (!Array.isArray(data?.hypotheses)) return raw;
+  if (!Array.isArray(data?.hypotheses) || context.tier === "1-5") return raw;
+  const maxItems = agePolicy.tiers.find(({ id }) => id === context.tier)?.max_items ?? 5;
+  const seen = new Set<string>();
+  data.hypotheses = data.hypotheses.filter((item: { profession_id?: string } | null) => {
+    const id = item?.profession_id;
+    if (typeof id !== "string") return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  }).slice(0, maxItems);
+
   for (const item of data.hypotheses) {
     if (!item || typeof item.profession_id !== "string") continue;
     const trials = context.candidateTrialIds?.[item.profession_id];
@@ -112,7 +122,7 @@ export async function generateValidatedResponse(
         ? {}
         : { providerCostUsd: response.providerCostUsd }),
     });
-    const cleaned = cleanOptionalLinks(response.text, context);
+    const cleaned = normalizeModelResponse(response.text, context);
     const validation = validateResponse(cleaned, context);
     observe?.({ status: "response", attempt, latencyMs: response.latencyMs, usage: response.usage,
       finishReason: response.finishReason, errors: validation.success ? [] : validation.errors });

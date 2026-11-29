@@ -480,7 +480,7 @@ export async function retrieve(
       }
     }
 
-    if (dossier.student.tier !== "1-4" && query.groupName === "direction") {
+    if (dossier.student.tier !== "1-5" && query.groupName === "direction") {
       const catalogText = entries
         .filter((entry) => entry.type === "profession_core")
         .map((entry) => entry.metadata.text_preview ?? "")

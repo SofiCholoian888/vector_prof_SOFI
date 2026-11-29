@@ -63,8 +63,8 @@ function createWorld() {
   let releasePipeline: (() => void) | null = null;
   let pipelineMode: SofiModuleResult["generation"] = {
     mode: "llm",
-    tier: "5-8",
-    promptVersion: "nav-5-8@test",
+    tier: "6-8",
+    promptVersion: "nav-6-8@test",
     catalogVersion: "hybrid_v2",
     configVersion: "age-1",
     attempts: 1,
@@ -287,7 +287,7 @@ function createWorld() {
     useRetrievalOnly() {
       pipelineMode = {
         mode: "retrieval_only",
-        tier: "5-8",
+        tier: "6-8",
         promptVersion: null,
         catalogVersion: "hybrid_v2",
         configVersion: "age-1",

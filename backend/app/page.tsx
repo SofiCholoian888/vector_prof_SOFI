@@ -377,8 +377,8 @@ export default function Home() {
                     onChange={(e) => setTrackType(e.target.value)}
                     style={{ width: '100%', padding: '10px', border: '1px solid #d1d5db', borderRadius: '6px', backgroundColor: '#fff' }}
                   >
-                    <option value="explore">🧭 Свободное исследование новых сфер (1-4 класс)</option>
-                    <option value="interests">❤️ Определение по интересам и хобби (5-8 класс)</option>
+                    <option value="explore">🧭 Свободное исследование новых сфер (1–5 классы)</option>
+                    <option value="interests">❤️ Определение по интересам и хобби (6–8 классы)</option>
                     <option value="known_direction">🎯 Развитие конкретного направления (9-11 класс)</option>
                   </select>
                 </div>
@@ -523,7 +523,7 @@ export default function Home() {
                   </section>
 
                   {/* Гипотезы профессий */}
-                  {schoolGrade >= 5 ? (
+                  {schoolGrade >= 6 ? (
                     <section style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
                       <h2 style={{ fontSize: '20px', fontWeight: 'bold', color: '#111827', marginBottom: '8px' }}>🔮 Рекомендованные ИИ профессии</h2>
                       <p style={{ color: '#6b7280', marginBottom: '16px', fontSize: '13px' }}>Выберите профессию, чтобы увидеть подробную карту и шаги развития.</p>
@@ -545,7 +545,7 @@ export default function Home() {
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                               <h4 style={{ fontWeight: 'bold', fontSize: '16px', color: '#1e3a8a', margin: 0 }}>{hyp.title || hyp.name}</h4>
                               <span style={{ fontSize: '12px', background: '#3b82f6', color: '#fff', padding: '2px 8px', borderRadius: '10px' }}>
-                                Ранг: {hyp.fitScore}
+                                {index < 3 ? "Основная гипотеза" : "Альтернативная гипотеза"}
                               </span>
                             </div>
                             <p style={{ fontSize: '13px', color: '#4b5563', margin: '8px 0 0 0' }}>{hyp.reason}</p>
@@ -556,7 +556,7 @@ export default function Home() {
                   ) : (
                     <section style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
                       <p style={{ color: '#4b5563', fontStyle: 'italic', textAlign: 'center' }}>
-                        👶 Для учеников 1–4 классов детальные гипотезы профессий скрыты. Ориентируйтесь на ваши интересы.
+                        👶 Для учеников 1–5 классов детальные гипотезы профессий скрыты. Ориентируйтесь на ваши интересы.
                       </p>
                     </section>
                   )}
@@ -569,7 +569,7 @@ export default function Home() {
                   <section style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', marginTop: '24px' }}>
                     <h2 style={{ fontSize: '20px', fontWeight: 'bold', color: '#111827', marginBottom: '16px' }}>🚀 Траектории образования и кружки</h2>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      {recommendations.nextStepOptions?.map((opt: any, index: number) => (
+                      {recommendations.nextStepOptions?.filter((opt: { type: string }) => schoolGrade >= 9 || opt.type !== "college").map((opt: any, index: number) => (
                         <div key={index} style={{ padding: '16px', border: '1px solid #e5e7eb', borderRadius: '8px', backgroundColor: opt.available ? '#fdfdfd' : '#f3f4f6' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                             <strong style={{ fontSize: '15px', color: '#111827' }}>

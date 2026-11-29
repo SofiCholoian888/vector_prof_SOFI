@@ -44,7 +44,7 @@ export async function buildFallbackResponse(opts: FallbackOptions) {
     };
   }
 
-  if (dossier.student.tier === "1-4") {
+  if (dossier.student.tier === "1-5") {
     const interestTags = retrieval.industryIds.slice(0, 3).flatMap((industryId) => {
       const refs = retrieval.evidence[industryId] ?? [];
       const answer = firstEvidence(refs, ctx);
@@ -85,6 +85,10 @@ export async function buildFallbackResponse(opts: FallbackOptions) {
     const candidate = ctx.candidatesMap[professionId];
     const refs = (retrieval.evidence[professionId] ?? []).filter(ref => ctx.dossierRefs.has(ref) && (ctx.answersMap[ref]?.selected?.length ?? 0) > 0);
     if (!candidate || refs.length === 0) return [];
+    const evidence = retrieval.professionEvidence?.[professionId] ?? [];
+    // A repeated retrieval hit on the same generic answer is not independent support.
+    const directInterest = evidence.some(({ answerRef, queryGroup }) => queryGroup === "direction" && refs.includes(answerRef));
+    if (new Set(refs).size < 2 && !directInterest) return [];
 
     return [{
       profession_id: professionId,
