@@ -324,3 +324,16 @@ test("old saved results honor the confirmed grade without rewriting the stored r
   assert.deepEqual(forSix.nextStepOptions, []);
   assert.equal(row.hypotheses[0].salaryMedianRub, 100000);
 });
+
+test("restoring middle-school recommendations also filters unmapped payload cards", () => {
+  const item = { mapping: "unmapped", catalogProfessionId: "prof_001", title: "Инженер",
+    programIds: ["prog_001"], salary_median_region: 100000, trialIds: ["trial_024"] };
+  const row = baseRow({ school_grade: 8, ai_payload: { hypotheses: [item] } });
+  for (const restored of [savedRecommendationBody(row, []), sessionRecommendationBody(row)]) {
+    const [card] = (restored as Record<string, unknown>).unmappedHypotheses as Array<Record<string, unknown>>;
+    assert.deepEqual(card.trialIds, item.trialIds);
+    assert.equal(Object.hasOwn(card, "programIds"), false);
+    assert.equal(Object.hasOwn(card, "salary_median_region"), false);
+  }
+  assert.equal(item.programIds.length, 1);
+});

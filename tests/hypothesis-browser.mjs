@@ -11,20 +11,21 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ?? "/usr/bin/chromium",
 });
 try {
-  for (const mode of ["llm", "retrieval_only"]) {
+  for (const [grade, mode] of [[8, "llm"], [8, "retrieval_only"], [5, "llm"]]) {
     const page = await browser.newPage();
-    await page.addInitScript(({ sessionId, requestId }) => {
-      sessionStorage.setItem("vector-active-context", JSON.stringify({ mode:"own", grade:8, studentId:4 }));
+    await page.addInitScript(({ sessionId, requestId, grade }) => {
+      sessionStorage.setItem("vector-active-context", JSON.stringify({ mode:"own", grade, studentId:4 }));
       localStorage.setItem("X-Session-ID", sessionId);
       localStorage.setItem("vector-generation-request-own", JSON.stringify({ requestId, state:"open" }));
-    }, { sessionId, requestId });
+    }, { sessionId, requestId, grade });
     await page.route("**/api/**", (route) => {
       const url = new URL(route.request().url());
       const json = url.pathname === "/api/session"
         ? { recommendation:null, activeJob:{ requestId, jobStatus:"running", retryAfterMs:1 } }
         : url.pathname.endsWith(requestId)
           ? { status:"generated", summary, recommendationId:requestId, generation:{ mode },
-              hypotheses: titles.slice(0, mode === "llm" ? 5 : 1).map((title, index) => ({
+              interestTags: grade === 5 ? [{ tag: "Техника", why: "Тебе нравится собирать модели машин." }] : [],
+              hypotheses: grade === 5 ? [] : titles.slice(0, mode === "llm" ? 5 : 1).map((title, index) => ({
                 professionId: `prof_${index + 1}`, title, reason: index === 0 ? reason : "Описание для проверки отображения.",
               })) }
           : {};
@@ -34,6 +35,12 @@ try {
     await page.getByText(summary, { exact:true }).waitFor();
     const notice = page.getByText(/ответ модели сейчас не использован/i);
     assert.equal(await notice.count(), mode === "llm" ? 0 : 1);
+    if (grade === 5) {
+      await page.getByText("Тебе нравится собирать модели машин.", { exact: true }).waitFor();
+      assert.equal(await page.getByText("Основная гипотеза", { exact: true }).count(), 0);
+      await page.close();
+      continue;
+    }
     await page.getByRole("button", { name:/Посмотреть профессиональные гипотезы/ }).click();
     await page.getByText(reason, { exact:true }).waitFor();
     assert.equal(await page.getByText(reason, { exact:true }).count(), 1);

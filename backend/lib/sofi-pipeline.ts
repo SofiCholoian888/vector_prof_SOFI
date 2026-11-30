@@ -319,6 +319,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
               industries: industryCandidateIds.map((industryId) => ({
                 industry_id: industryId,
                 name: industriesMap[industryId] ?? industryId,
+                ...(elementary && { evidence_refs: elementary.targets.find((target) => target.industry_id === industryId)?.evidence_refs }),
                 hit_strength: retrieval.industryScores[industryId] ?? 0,
               })),
               candidates: tierCandidates,

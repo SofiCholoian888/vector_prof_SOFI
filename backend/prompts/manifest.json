@@ -1,8 +1,8 @@
 {
   "1-5": {
-    "prompt": "nav-1-5@1.0.1",
+    "prompt": "nav-1-5@1.0.2",
     "schema": "tier-1-5@1.0.0",
-    "sha256": "b2a10f6b833f4b5c43579c82928952ac7ce2e91eac8af4cdc5033a6bced9182a"
+    "sha256": "2e6ae3af656f3a6350eb05f0f5e998f8ea9f9b320ec106db0f08268e6a6853a7"
   },
   "6-8": {
     "prompt": "nav-6-8@1.0.0",

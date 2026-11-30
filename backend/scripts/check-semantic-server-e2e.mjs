@@ -10,6 +10,7 @@
 //
 // Скрипт не отключает проверку владения сессией: cookie выдаёт сервер.
 import fs from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -121,18 +122,23 @@ try {
     .filter(([questionId]) => allowed.has(questionId))
     .map(([questionId, answer]) => {
       const options = allowed.get(questionId);
-      const values = (Array.isArray(answer) ? answer : [answer]).filter((value) => options.has(value));
+      const values = Array.isArray(answer) ? answer : [answer];
+      if (values.some((value) => typeof value !== "string" || !value.trim() || options.size && !options.has(value))) {
+        throw new Error(`Ответ профиля отсутствует в действующей анкете: ${questionId}`);
+      }
       return values.length ? { questionId, answer: values } : null;
     })
     .filter(Boolean);
-  if (answers.length === 0) throw new Error("Ни один ответ профиля не подошёл к анкете сервера");
+  if (!questions.length || answers.length !== questions.length || answers.length !== Object.keys(student.answers).length) {
+    throw new Error("Не все вопросы анкеты совпали с тестовым профилем");
+  }
   evidence.answersSent = answers.length;
 
   await call("track_select", "POST", "/api/track/select", {
-    body: { trackType: "interests", schoolGrade: grade },
+    body: { trackType: grade <= 5 ? "explore" : "interests", schoolGrade: grade },
     headers: { "X-Session-ID": sessionId },
   });
-  evidence.proofCookieIssued = [...jar.keys()].length > 0;
+  evidence.proofCookieIssued = jar.has("vector_session_proof_" + sessionId.replaceAll("-", ""));
 
   await call("diagnostic_submit", "POST", "/api/diagnostic/submit", {
     body: { answers },
@@ -140,13 +146,35 @@ try {
     expectStatus: [200, 201],
   });
 
+  const clarification = await call("clarification_questions", "GET", `/api/clarification/questions?grade=${grade}`);
+  // Fixed synthetic choices for the six school questions, independent of their display order.
+  const choices = { agent_q1_likes: "tech", agent_q2_work_style: "team", agent_q3_tasks: "hands_on",
+    agent_q4_experience: "prog", agent_q5_format: "offline", agent_q6_constraints: "free_only" };
+  const clarifications = clarification.json.data.map((question) => {
+    const value = choices[question.question_id];
+    if (!question.options.some((option) => option.value === value)) throw new Error("Unrecognized clarification option");
+    return { questionId: question.question_id, answer: [value] };
+  });
+  if (new Set(clarifications.map((item) => item.questionId)).size !== 6 || clarifications.length !== 6) {
+    throw new Error("Expected six distinct clarification questions");
+  }
+  await call("clarification_submit", "POST", "/api/clarification/submit", {
+    body: { answers: clarifications }, headers: { "X-Session-ID": sessionId }, expectStatus: [201],
+  });
   const latest = await call("diagnostic_latest", "GET", "/api/diagnostic/latest", {
     headers: { "X-Session-ID": sessionId },
-    expectStatus: [200, 404],
+    expectStatus: [200],
   });
   evidence.answersStored = latest.status === 200
     ? (latest.json?.answers?.length ?? latest.json?.data?.answers?.length ?? null)
     : null;
+
+  const sortedAnswers = (items) => [...items].sort((a, b) => a.questionId.localeCompare(b.questionId));
+  evidence.clarificationsStored = latest.json?.clarification?.answers?.length ?? 0;
+  if (!isDeepStrictEqual(sortedAnswers(answers), sortedAnswers(latest.json?.answers ?? [])) ||
+      !isDeepStrictEqual(sortedAnswers(clarifications), sortedAnswers(latest.json?.clarification?.answers ?? []))) {
+    throw new Error("Stored diagnostic or clarification answers differ from submitted input");
+  }
 
   const generateStarted = Date.now();
   const generate = await call("generate", "POST", "/api/recommendations/generate", {
@@ -168,10 +196,10 @@ try {
       headers: { "X-Session-ID": sessionId },
       expectStatus: [200, 202, 404],
     });
-    if (job.status === 404) break;
+    if (job.status === 404) throw new Error("Generation job not found");
     final = job.json;
     evidence.jobStatus = job.json?.jobStatus ?? evidence.jobStatus;
-    if (job.json?.jobStatus === "completed" || job.json?.jobStatus === "failed") break;
+    if (job.status === 200 || job.json?.jobStatus === "completed" || job.json?.jobStatus === "failed") break;
     if (Date.now() - generateStarted > waitTimeoutMs) break;
   }
   evidence.generationDurationMs = Date.now() - generateStarted;
@@ -179,9 +207,9 @@ try {
 
   const saved = await call("recommendations_get", "GET", "/api/recommendations", {
     headers: { "X-Session-ID": sessionId },
-    expectStatus: [200, 404],
+    expectStatus: [200],
   });
-  const savedBody = saved.status === 200 ? saved.json : null;
+  const savedBody = saved.json;
 
   const hypotheses = (savedBody?.hypotheses ?? final?.hypotheses ?? []).map((item) => ({
     professionId: item.profession_id ?? item.professionId ?? null,
@@ -200,13 +228,19 @@ try {
   evidence.status = savedBody?.status ?? final?.status ?? null;
 
   const problems = [];
+  if (evidence.serverHealth.sessionProofEnforced && !evidence.proofCookieIssued) problems.push("no_proof_cookie");
   if (evidence.retrievalMode !== (expectRetrieval ?? "semantic")) problems.push(`retrieval_mode=${evidence.retrievalMode}`);
   if (evidence.catalogVersion !== (catalogVersion ?? "data_freeze_1_json_v1")) {
     problems.push(`catalog_version=${evidence.catalogVersion}`);
   }
+  if (!final?.recommendationId || !savedBody?.recommendationId || !isDeepStrictEqual(
+    (final.hypotheses ?? []).map((item) => [item.catalogProfessionId, item.reason]),
+    (savedBody.hypotheses ?? []).map((item) => [item.catalogProfessionId, item.reason])
+  ) || final.summary !== savedBody.summary) problems.push("persistence_mismatch");
   if (!evidence.recommendationId) problems.push("no_recommendation_id");
-  if (hypotheses.length === 0) problems.push("empty_hypotheses");
-  const unknown = evidence.catalogProfessionIds.filter((id) => id && !catalogIds.has(id));
+  if (grade <= 5 && hypotheses.length) problems.push("elementary_professions");
+  if (grade > 5 && hypotheses.length === 0) problems.push("empty_hypotheses");
+  const unknown = evidence.catalogProfessionIds.filter((id) => !catalogIds.has(id));
   if (unknown.length) problems.push(`unknown_profession_ids=${unknown.join(",")}`);
   if (new Set(evidence.catalogProfessionIds).size !== evidence.catalogProfessionIds.length) {
     problems.push("duplicate_professions");

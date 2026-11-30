@@ -121,15 +121,22 @@ function applyReadAgePolicy(row: Record<string, unknown>): Record<string, unknow
   const grade = row.school_grade;
   if (typeof grade !== "number" || grade >= 9) return row;
   if (grade >= 6) {
-    const hypotheses = Array.isArray(row.hypotheses) ? row.hypotheses.map((item: unknown) => {
+    function withoutSeniorFields(item: unknown) {
       if (!isRecord(item)) return item;
-      const hypothesis: Record<string, unknown> = { ...item, programs: [], opportunities: [] };
-      for (const field of ["salary", "salary_median_rub", "salaryMedianRub", "programIds", "program_ids", "catalogRefs"]) {
-        delete hypothesis[field];
+      const safe = { ...item };
+      for (const field of ["salary", "salary_median_rub", "salaryMedianRub", "salary_median_region", "programIds", "program_ids", "catalogRefs"]) {
+        delete safe[field];
       }
-      return hypothesis;
-    }) : row.hypotheses;
-    return { ...row, hypotheses, pathways: [] };
+      if ("programs" in safe) safe.programs = [];
+      if ("opportunities" in safe) safe.opportunities = [];
+      return safe;
+    }
+    const payload = readPayload(row.ai_payload);
+    return { ...row, pathways: [],
+      hypotheses: Array.isArray(row.hypotheses) ? row.hypotheses.map(withoutSeniorFields) : row.hypotheses,
+      ai_payload: Array.isArray(payload.hypotheses)
+        ? { ...payload, hypotheses: payload.hypotheses.map(withoutSeniorFields) } : row.ai_payload,
+    };
   }
 
   const payload = readPayload(row.ai_payload);

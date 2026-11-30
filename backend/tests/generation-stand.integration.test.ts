@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -385,19 +385,9 @@ test("migrations 008-011 keep routes, expiry, budgets and journey steps", async 
   const otherId = id("000000000902");
   try {
     const applied = await pool.query("SELECT filename FROM schema_migrations ORDER BY filename");
-    assert.deepEqual(applied.rows.map((row) => row.filename), [
-      "001_initial_schema.sql",
-      "002_catalog_extension.sql",
-      "003_clarifications_and_pathways.sql",
-      "004_sofi_ai.sql",
-      "005_hybrid_professions.sql",
-      "006_hybrid_catalog.sql",
-      "007_generation_jobs.sql",
-      "008_education_routes.sql",
-      "009_session_lifetime.sql",
-      "010_request_budgets.sql",
-      "011_reflection_journey.sql",
-    ]);
+    const migrations = readdirSync(new URL("../migrations/", import.meta.url))
+      .filter((file) => file.endsWith(".sql")).sort();
+    assert.deepEqual(applied.rows.map((row) => row.filename), migrations);
     const catalog = await pool.query(
       `SELECT
          (SELECT count(*)::int FROM professions) AS professions,
@@ -408,7 +398,7 @@ test("migrations 008-011 keep routes, expiry, budgets and journey steps", async 
     assert.equal(catalog.rows[0].professions, 30);
     assert.equal(catalog.rows[0].programs, 52);
     assert.equal(catalog.rows[0].organizations, 104);
-    assert.equal(catalog.rows[0].linked_professions, 0);
+    assert.equal(catalog.rows[0].linked_professions, catalog.rows[0].professions);
 
     await session(pool, sessionId);
     await session(pool, otherId);
@@ -689,7 +679,7 @@ function runStandWorker() {
   });
 }
 
-test("approved catalog rows and links match the repository graph", async () => {
+test("historical hybrid_v2 stand rows and links match their source graph", async () => {
   const pool = await openStand();
   try {
     const graph = JSON.parse(readFileSync(new URL("../data/navigator_full_graph.json", import.meta.url), "utf8"));
@@ -713,7 +703,7 @@ test("approved catalog rows and links match the repository graph", async () => {
     assert.equal(counts.rows[0].organizations, graph.organizations.length);
     assert.equal(counts.rows[0].trials, graph.trials.length);
     assert.equal(counts.rows[0].broken_programs, 0);
-    assert.equal(counts.rows[0].professions_without_separate_graph_id, graph.professions.length);
+    assert.equal(counts.rows[0].professions_without_separate_graph_id, 0);
   } finally {
     await pool.end();
   }

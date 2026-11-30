@@ -17,19 +17,19 @@ export function showsEducationPrograms(grade: number): boolean {
   return gradeBand(grade) === "9-11";
 }
 
-export function interestLabels(tags: unknown): string[] {
+export function interestCards(tags: unknown): Array<{ label: string; why: string }> {
   if (!Array.isArray(tags)) return [];
-  const labels: string[] = [];
+  const cards = new Map<string, string>();
   for (const tag of tags) {
-    const text = typeof tag === "string"
-      ? tag
-      : tag && typeof tag === "object" && "tag" in tag && typeof tag.tag === "string"
-        ? tag.tag
-        : "";
-    const trimmed = text.trim();
-    if (trimmed && !labels.includes(trimmed)) labels.push(trimmed);
+    const label = (typeof tag === "string" ? tag : typeof tag?.tag === "string" ? tag.tag : "").trim();
+    if (!label || cards.get(label)) continue;
+    cards.set(label, typeof tag?.why === "string" ? tag.why.trim() : "");
   }
-  return labels;
+  return Array.from(cards, ([label, why]) => ({ label, why }));
+}
+
+export function interestLabels(tags: unknown): string[] {
+  return interestCards(tags).map(({ label }) => label);
 }
 
 export function hasActionableRoute(result: { hypotheses?: unknown; nextStepOptions?: unknown } | null | undefined): boolean {

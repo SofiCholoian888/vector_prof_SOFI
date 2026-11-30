@@ -123,3 +123,10 @@ test("GET /api/professions returns the freeze when PostgreSQL is unavailable", a
     else process.env.DATABASE_URL = previous;
   }
 });
+
+test("152 matching IDs alone cannot give an unversioned candidate a freeze identity", () => {
+  const raw = JSON.parse(fs.readFileSync(new URL("../data/export/navigator.json", import.meta.url), "utf8"));
+  for (const meta of [{ ...raw.meta, version: "  " }, { ...raw.meta, export_date: null }]) {
+    assert.equal(adaptFreezeExport({ ...raw, meta }), null);
+  }
+});
