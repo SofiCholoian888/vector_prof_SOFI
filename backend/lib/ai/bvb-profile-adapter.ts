@@ -27,12 +27,13 @@ export type PreparedBvbProfile = {
 
 const unmeasured = ["riasec", "student_skill_levels", "academic_performance_and_abilities"];
 
-export function prepareBvbProfile(input: unknown, municipality = "", options: { useV31Review?: boolean } = {}) {
+export function prepareBvbProfile(input: unknown, municipality?: string, options: { useV31Review?: boolean } = {}) {
   const checked = validateBvbImport(input, options);
   if (!checked.valid) return { valid: false as const, readiness: "not_ready" as const, reason: "invalid_import", errors: checked.errors };
 
   const { source } = checked;
   const { grade, grade_provenance } = source.student_context;
+  const routeMunicipality = municipality?.trim() || source.student_context.municipality?.trim() || "";
   const confirmed = grade !== null && grade_provenance !== "unknown";
   const scoreBlocks = bvbScaleGroups.map((group) => ({ group, fields: readBvbScales(source, group) }));
   const clarification = validateBvbClarifications(source.clarification_answers);
@@ -119,7 +120,7 @@ export function prepareBvbProfile(input: unknown, municipality = "", options: { 
   const warnings = [...(clarification.ignoredText ? ["untrusted_clarification_text_ignored"] : []),
     ...(readiness === "limited" ? ["preliminary_bvb_profile"] : [])];
   const dossier: Dossier = {
-    student: { tier: tierForGrade(grade), grade, municipality, in_region: isCoveredMunicipality(municipality) },
+    student: { tier: tierForGrade(grade), grade, municipality: routeMunicipality, in_region: isCoveredMunicipality(routeMunicipality) },
     answers, constraints: clarificationRouteConstraints(clarification.facts), emptyShare: 0, warnings, origin: "bvb_pdf",
   };
   const profile: PreparedBvbProfile = {

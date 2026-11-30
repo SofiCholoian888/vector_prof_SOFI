@@ -160,3 +160,24 @@ test("a near-flat PDF block preserves numbers without promoting a category to re
   assert.deepEqual(prepared.source.interests, interests);
   assert.equal(prepared.evidence.some((item) => item.source === "bvb_pdf" && item.group === "interests" && item.highlighted), false);
 });
+
+test("SA-02 V3.1 uses imported municipality for local opportunities without changing retrieval", () => {
+  const options = { useV31Review: true };
+  const base = completeGolden(10);
+  const source = { ...base, schema_version: "0.3.1", profile_readiness: "ready",
+    student_context: { ...base.student_context, municipality: " Нижний Тагил " },
+    clarification_answers: base.clarification_answers.map((entry) =>
+      entry.question_id === "agent_q6_constraints" ? { ...entry, values: ["location"] } : entry),
+  };
+  const imported = prepareBvbProfile(source, undefined, options).profile!;
+  const overridden = prepareBvbProfile(source, "Пермь", options).profile!;
+  assert.equal(imported.source.student_context.municipality, " Нижний Тагил ");
+  assert.equal(imported.dossier.student.municipality, "Нижний Тагил");
+  assert.equal(imported.dossier.student.in_region, true);
+  assert.equal(overridden.dossier.student.municipality, "Пермь");
+  assert.equal(overridden.dossier.student.in_region, false);
+  assert.deepEqual(buildQueries(imported.dossier), buildQueries(overridden.dossier));
+  const trial = { format: "очно", municipality: "Нижний Тагил" };
+  assert.equal(fitsBvbRoute(trial, imported.dossier.constraints, imported.dossier.student.municipality), true);
+  assert.equal(fitsBvbRoute(trial, overridden.dossier.constraints, overridden.dossier.student.municipality), false);
+});

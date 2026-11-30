@@ -1,5 +1,5 @@
 import { API_BASE } from "./api";
-import { generationConflictKind, presentGeneration } from "./generation-result";
+import { generationConflictKind, presentGeneration, recommendationNotice } from "./generation-result";
 import {
   browserSessionId,
   browserStorage,
@@ -229,7 +229,7 @@ export async function resumeStoredGeneration(
     }
   }
   if (body.recommendation && typeof body.recommendation === "object") {
-    return { result: body.recommendation, notice: null };
+    return { result: body.recommendation, notice: recommendationNotice(body.recommendation) };
   }
   return null;
 }

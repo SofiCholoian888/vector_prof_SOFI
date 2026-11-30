@@ -368,6 +368,34 @@ test("a missing generation schema does not look like a finished recommendation",
   assert.equal(calls.some((path) => path.endsWith("/api/recommendations/generate")), false);
 });
 
+test("a lexical fallback is visible even when the model succeeded, including after restore", async () => {
+  const stored = storage([["X-Session-ID", OWN]]);
+  const recommendation = {
+    recommendationId: "saved",
+    generation: { mode: "llm", retrievalMode: "lexical" },
+    warnings: ["embedding_unavailable_lexical_fallback"],
+  };
+  const presented = presentGeneration(201, recommendation, true);
+  assert.ok(presented.ok && !presented.pending);
+  assert.equal(presented.fallback, false);
+  assert.match(presented.notice ?? "", /поиск по тексту ответов/);
+  assert.doesNotMatch(presented.notice ?? "", /ответ модели сейчас не использован/);
+  const restored = await resumeStoredGeneration({ mode: "own" }, {
+    storage: stored,
+    fetchImpl: async () => Response.json({ recommendation }),
+  });
+  assert.ok(restored && "result" in restored);
+  assert.equal(restored.notice, presented.notice);
+
+  const withoutFallbackWarning = presentGeneration(201, { ...recommendation, warnings: [] }, true);
+  assert.ok(withoutFallbackWarning.ok && !withoutFallbackWarning.pending);
+  assert.equal(withoutFallbackWarning.notice, null);
+  const both = presentGeneration(201, { ...recommendation, generation: { mode: "retrieval_only", retrievalMode: "lexical" } }, true);
+  assert.ok(both.ok && !both.pending);
+  assert.match(both.notice ?? "", /поиск по тексту ответов/);
+  assert.match(both.notice ?? "", /ответ модели сейчас не использован/);
+});
+
 test("retrying an open generation restores it without submitting another diagnostic", async () => {
   const requestId = '77777777-7777-4777-8777-777777777777';
   const store = storage([['X-Session-ID', OWN], ['vector-generation-request-own', JSON.stringify({requestId,state:'open'})]]);
