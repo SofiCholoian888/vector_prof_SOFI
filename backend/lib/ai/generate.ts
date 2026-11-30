@@ -52,11 +52,19 @@ function normalizeModelResponse(raw: string, context: ValidationContext): string
   return JSON.stringify(data);
 }
 
-function dropInvalidOptionalSections(raw: string, errors: string[]): string {
+function dropInvalidOptionalSections(raw: string, errors: string[], tier: ValidationContext["tier"]): string {
   const invalidIndustries = new Set<number>();
+  const invalidInterests = new Set<number>();
+  const invalidActivities = new Set<number>();
   for (const error of errors) {
     const match = /^(?:industries\[(\d+)\]|industries\.(\d+))[.:]/.exec(error);
     if (match) invalidIndustries.add(Number(match[1] ?? match[2]));
+    if (tier === "1-5") {
+      const interest = /^interest_tags\[(\d+)\](?:: отрасли .* нет в реестре|\.why: предложение превышает \d+ слов)$/u.exec(error);
+      if (interest) invalidInterests.add(Number(interest[1]));
+      const activity = /^activity_ids\[(\d+)\]: активность .* отсутствует в каталоге$/u.exec(error);
+      if (activity) invalidActivities.add(Number(activity[1]));
+    }
   }
   const invalidPathNote = errors.some((error) => error.startsWith("path_note:"));
   const nextStepErrors = errors.filter((error) => error.startsWith("next_step:"));
@@ -66,7 +74,8 @@ function dropInvalidOptionalSections(raw: string, errors: string[]): string {
     const match = /^hypotheses\[(\d+)\]\.why: не показывай в объяснении техническую ссылку на ответ$/u.exec(error);
     return match ? [Number(match[1])] : [];
   });
-  if (!invalidPathNote && !invalidIndustries.size && !trimStep && !visibleRefs.length) return raw;
+  if (!invalidPathNote && !invalidIndustries.size && !trimStep && !visibleRefs.length &&
+      !invalidInterests.size && !invalidActivities.size) return raw;
   const data = JSON.parse(extractJson(raw));
   for (const index of visibleRefs) {
     const item = data.hypotheses?.[index];
@@ -85,6 +94,12 @@ function dropInvalidOptionalSections(raw: string, errors: string[]): string {
   if (invalidPathNote && typeof data.path_note === "string") data.path_note = "";
   if (invalidIndustries.size && Array.isArray(data.industries)) {
     data.industries = data.industries.filter((_: unknown, index: number) => !invalidIndustries.has(index));
+  }
+  if (invalidInterests.size && Array.isArray(data.interest_tags)) {
+    data.interest_tags = data.interest_tags.filter((_: unknown, index: number) => !invalidInterests.has(index));
+  }
+  if (invalidActivities.size && Array.isArray(data.activity_ids)) {
+    data.activity_ids = data.activity_ids.filter((_: unknown, index: number) => !invalidActivities.has(index));
   }
   return JSON.stringify(data);
 }
@@ -155,7 +170,7 @@ export async function generateValidatedResponse(
     // A schema error in an optional section can hide later text-validation
     // errors. Check once more after those structural errors are removed.
     for (let pass = 0; pass < 2; pass++) {
-      const repairedText = dropInvalidOptionalSections(responseTextForCorrection, errorsForCorrection);
+      const repairedText = dropInvalidOptionalSections(responseTextForCorrection, errorsForCorrection, context.tier);
       if (repairedText === responseTextForCorrection) break;
       responseTextForCorrection = repairedText;
       const repaired = validateResponse(repairedText, context);

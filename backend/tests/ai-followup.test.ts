@@ -149,6 +149,28 @@ test("an overlong optional next step keeps supported hypotheses in the first LLM
   assert.deepEqual(data.hypotheses[0].evidence_refs, ["A1"]);
 });
 
+test("elementary answers retain supported prose when the model adds unknown catalog IDs", async () => {
+  const junior: ValidationContext = { ...context, tier: "1-5", activityTypes: new Set(["trial_024"]) };
+  const supported = { industry_id: "ind_001", tag: "Механизмы", why: "Тебе интересно собирать модели.", evidence_refs: ["A1"] };
+  const unknown = { ...supported, industry_id: "ind_017" };
+  const raw = {
+    schema_version: "1.0.0", status: "ok", summary: "Тебе нравится собирать модели.",
+    interest_tags: [supported, unknown], activity_ids: ["trial_024", "trial_100"],
+    next_step: "Собери модель вместе со взрослым.", warnings: [],
+  };
+  const generate = (value: typeof raw) => generateValidatedResponse({
+    async chat() { return { text: JSON.stringify(value), latencyMs: 1 }; },
+  }, [], junior, Date.now() + 10000);
+  const result = await generate(raw);
+  assert.equal(result.attempts, 1);
+  assert.deepEqual(result.validation.data, { ...raw, interest_tags: [supported], activity_ids: ["trial_024"] });
+  const tooLong = { ...supported, why: "Дома можно попробовать построить мост из бумаги, карандашей, картона и деревянных палочек." };
+  const repaired = await generate({ ...raw, interest_tags: [supported, tooLong, unknown] });
+  assert.deepEqual(repaired.validation.data, result.validation.data);
+  await assert.rejects(generate({ ...raw, interest_tags: [unknown] }), /LLM_VALIDATION_FAILED/);
+  await assert.rejects(generate({ ...raw, interest_tags: [{ ...supported, evidence_refs: ["A99"] }, unknown] }), /A99/);
+});
+
 test("explanations reject visible evidence aliases and unsupported occupational AI claims", async () => {
   const { validateResponse } = await import("../lib/ai/validate.ts");
   const clean = { ...payload, path_note: "", industries: [], hypotheses: [{ ...payload.hypotheses[0], activity_links: [], trial_ids: [], program_ids: [] }] };
