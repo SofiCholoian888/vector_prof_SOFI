@@ -105,3 +105,58 @@ test("route and experience answers preserve provenance without expanding retriev
     second.recommendation?.hypotheses?.map(({ profession_id }) => profession_id));
   assert.ok(second.recommendation?.hypotheses?.flatMap(({ evidence_refs }) => evidence_refs ?? []).some((ref) => ref.startsWith("bvb:")));
 });
+
+test("SA-02 V3.1 review separates extraction from readiness and rejects inconsistent statuses", async () => {
+  const options = { useV31Review: true };
+  const full = { ...completeGolden(6), schema_version: "0.3.1", profile_readiness: "ready" };
+  assert.equal(validateBvbImport(full).valid, false);
+  assert.equal(prepareBvbProfile(full, "", options).profileReadiness, "ready");
+  const gradeUnknown = { ...full, student_context: { grade: null, grade_provenance: "unknown" }, profile_readiness: "needs_grade" };
+  assert.equal(validateBvbImport(gradeUnknown, options).valid, true);
+  assert.equal(prepareBvbProfile(gradeUnknown, "", options).profileReadiness, "needs_grade");
+  assert.equal((await runBvbAssessment(gradeUnknown, options)).recommendation, null);
+  assert.equal(validateBvbImport({ ...full, student_context: { grade: 5, grade_provenance: "confirmed_by_user" } }, options).valid, false);
+
+  const partial = { ...maskProfile(completeGolden(6), "B1"), schema_version: "0.3.1", profile_readiness: "ready_limited" };
+  assert.equal(prepareBvbProfile(partial, "", options).profileReadiness, "ready_limited");
+  assert.equal(validateBvbImport({ ...partial, extraction_status: "parsed" }, options).valid, false);
+  assert.equal(validateBvbImport({ ...full, profile_readiness: "ready_limited" }, options).valid, false);
+  const failed = { ...partial, extraction_status: "failed", profile_readiness: "insufficient_data" };
+  assert.equal((await runBvbAssessment(failed, { ...options, allowPreliminary: true })).recommendation, null);
+  const manual = { ...partial, extraction_status: "manual_review_required" };
+  assert.equal(prepareBvbProfile(manual, "", options).reason, "profile_readiness_mismatch");
+  const mismatch = { ...full, profile_readiness: "needs_clarification" };
+  assert.equal(prepareBvbProfile(mismatch, "", options).reason, "profile_readiness_mismatch");
+  const pending = { ...full, clarification_status: "pending", profile_readiness: "needs_clarification",
+    clarification_answers: full.clarification_answers.slice(0, 5) };
+  assert.equal(prepareBvbProfile(pending, "", options).profileReadiness, "needs_clarification");
+  assert.equal((await runBvbAssessment(pending, options)).recommendation, null);
+});
+
+test("SA-02 V3.1 accepts only exclusive no_constraints and excludes logistics from retrieval", () => {
+  const options = { useV31Review: true };
+  const base = completeGolden(10);
+  const source = { ...base, schema_version: "0.3.1", profile_readiness: "ready",
+    ugsn_recommendations: [{ code: "99.00.00" }] };
+  function withQ6(values: string[]) {
+    return { ...source, clarification_answers: source.clarification_answers.map((entry) =>
+      entry.question_id === "agent_q6_constraints" ? { ...entry, values } : entry) };
+  }
+  const noConstraints = prepareBvbProfile(withQ6(["no_constraints"]), "", options).profile!;
+  const limitedBudget = prepareBvbProfile(withQ6(["free_only"]), "", options).profile!;
+  assert.ok(noConstraints && limitedBudget);
+  assert.equal(noConstraints.dossier.constraints.free_only, undefined);
+  assert.equal(noConstraints.dossier.constraints.no_constraints, undefined);
+  assert.equal(limitedBudget.dossier.constraints.free_only, true);
+  assert.deepEqual(buildQueries(noConstraints.dossier), buildQueries(limitedBudget.dossier));
+  assert.equal(validateBvbImport(withQ6(["no_constraints", "time_limit"]), options).valid, false);
+  assert.equal(validateBvbImport(withQ6(["free_only", "can_pay"]), options).valid, false);
+});
+
+test("a near-flat PDF block preserves numbers without promoting a category to retrieval", () => {
+  const source = completeGolden(6);
+  const interests = Object.fromEntries(Object.keys(source.interests).map((key, index) => [key, 5 + index / 20]));
+  const prepared = prepareBvbProfile({ ...source, interests }).profile!;
+  assert.deepEqual(prepared.source.interests, interests);
+  assert.equal(prepared.evidence.some((item) => item.source === "bvb_pdf" && item.group === "interests" && item.highlighted), false);
+});

@@ -22,7 +22,7 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
  (globalThis as any).pgPool={query:q,connect:async()=>({query:q,release(){}})};
  process.env.SESSION_PROOF_SECRET='local-test-only-'.repeat(4);
  process.env.SESSION_PROOF_ENFORCED='true';
- process.env.ASSISTANT_ENABLED='true';process.env.ASSISTANT_DAILY_LIMIT='30';process.env.ASSISTANT_RETENTION_DAYS='30';
+ process.env.ASSISTANT_ENABLED='true';process.env.ASSISTANT_DAILY_LIMIT='60';process.env.ASSISTANT_RETENTION_DAYS='30';
  process.env.LLM_BASE_URL='https://example.invalid/v1';process.env.LLM_API_KEY='test';process.env.LLM_MODEL='test';
  for(const name of (await fs.readdir('migrations')).filter(x=>x.endsWith('.sql')).sort()){
   const sql=(await fs.readFile(`migrations/${name}`,'utf8')).replace('CREATE EXTENSION IF NOT EXISTS pgcrypto;','');
@@ -48,14 +48,19 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   const foreign=randomUUID();await q("INSERT INTO sessions(id,track_type,account_id) VALUES($1,'explore',$2)",[foreign,other]);await q('INSERT INTO profiles(session_id,school_grade) VALUES($1,9)',[foreign]);
   assert.equal((await assistantPost(req({...body,session_id:foreign}))).status,404);
   assert.equal((await assistantPost(req({...body,profession_id:'prof_9999'}))).status,404);
+  await q('UPDATE profiles SET school_grade=5 WHERE session_id=$1',[session]);
+  assert.equal((await assistantPost(req(body))).status,403);
+  assert.equal(calls,0,'grade restriction must run before provider');
+  await q('UPDATE profiles SET school_grade=9 WHERE session_id=$1',[session]);
   const response=await assistantPost(req(body));assert.equal(response.status,200);const answer=await response.json();assert.equal(answer.conversation_id,requestId);assert.equal(answer.sources[0].id,profession);
   assert.equal((await assistantPost(req(body))).status,200);assert.equal(calls,1,'retry must not call provider');
   assert.equal((await assistantPost(req({...body,question:'Другая работа?'}))).status,409);
   assert.equal((await assistantPost(req({...body,conversation_id:requestId,profession_id:loadRuntimeCatalog().catalog.professions[1].profession_id}))).status,404);
-  await q("INSERT INTO assistant_leases(account_id,request_id,expires_at) VALUES($1,$2,now()+interval '1 minute')",[account,randomUUID()]);
-  assert.equal((await assistantPost(req({...body,request_id:randomUUID()}))).status,429);await q('DELETE FROM assistant_leases');
+  await q("INSERT INTO assistant_request_leases(owner_key,request_id,expires_at) VALUES($1,$2,now()+interval '1 minute')",[`account:${account}`,randomUUID()]);
+  assert.equal((await assistantPost(req({...body,request_id:randomUUID()}))).status,429);await q('DELETE FROM assistant_request_leases');
   const ood=await assistantPost(req({...body,request_id:randomUUID(),question:'Напиши сочинение за меня'}));assert.equal((await ood.json()).status,'out_of_domain');assert.equal(calls,1);
   const insufficient=await assistantPost(req({...body,request_id:randomUUID(),question:'Какая зарплата сегодня?'}));assert.equal((await insufficient.json()).status,'insufficient_data');assert.equal(calls,1);
+  process.env.ASSISTANT_EXTERNAL_SEARCH='true';
   process.env.ASSISTANT_SEARCH_API_KEY='test-search';
   process.env.ASSISTANT_SEARCH_ALLOWED_HOSTS='official.invalid';
   let searches=0;
@@ -73,12 +78,28 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
    assert.equal((await replay.json()).source_type,'external');assert.equal(searches,1);
   } finally {
    searchMock.mock.restore();
+   delete process.env.ASSISTANT_EXTERNAL_SEARCH;
    delete process.env.ASSISTANT_SEARCH_API_KEY;
    delete process.env.ASSISTANT_SEARCH_ALLOWED_HOSTS;
   }
   OpenAICompatibleClient.prototype.chat=async()=>{throw new Error('provider down');};
   assert.equal((await assistantPost(req({...body,request_id:randomUUID()}))).status,502);
-  assert.equal((await q('SELECT * FROM assistant_leases')).rowCount,0);
+  assert.equal((await q('SELECT * FROM assistant_request_leases')).rowCount,0);
+  assert.equal((await q('SELECT used FROM assistant_profession_usage WHERE session_id=$1 AND profession_id=$2',[session,profession])).rows[0].used,4,'provider failure refunded; returned answers count');
+  await q('UPDATE assistant_profession_usage SET used=15 WHERE session_id=$1 AND profession_id=$2',[session,profession]);
+  assert.equal((await assistantPost(req({...body,request_id:randomUUID()}))).status,429);
+  const anon=randomUUID();await q("INSERT INTO sessions(id,track_type) VALUES($1,'explore')",[anon]);await q('INSERT INTO profiles(session_id,school_grade) VALUES($1,9)',[anon]);
+  const anonCookie=`${sessionProofCookieName(anon)}=${issueSessionProof(anon)}`;
+  const anonReq=(requestId:string)=>new NextRequest('http://localhost/api/profession-assistant/message',{method:'POST',headers:{cookie:anonCookie,'x-session-id':anon,'content-type':'application/json'},body:JSON.stringify({...body,session_id:anon,request_id:requestId,question:'Напиши сочинение за меня'})});
+  const anonId=randomUUID();assert.equal((await assistantPost(anonReq(anonId))).status,200);
+  assert.equal((await assistantPost(anonReq(anonId))).status,200);
+  assert.equal((await assistantPost(anonReq(randomUUID()))).status,200);
+  assert.equal((await assistantPost(anonReq(randomUUID()))).status,200);
+  assert.equal((await assistantPost(anonReq(randomUUID()))).status,429);
+  const readAnon=new NextRequest(`http://localhost/api/profession-assistant/conversations?conversation_id=${anonId}`,{headers:{cookie:anonCookie,'x-session-id':anon}});
+  assert.equal((await assistantHistory(readAnon)).status,200);
+  assert.equal((await assistantHistory(req(undefined,{method:'GET',url:`http://localhost/api/profession-assistant/conversations?conversation_id=${anonId}`}))).status,404);
+  await q('DELETE FROM sessions WHERE id=$1',[anon]);
   const history=await assistantHistory(req(undefined,{method:'GET',url:`http://localhost/api/profession-assistant/conversations?conversation_id=${requestId}`}));assert.equal(history.status,200);assert.equal((await history.json()).data.length,1);
   const routeInput=educationRouteSchema.parse({professionKey:profession,completed:[0,2],saved:[],version:null});
   const route=await saveEducationRoute(q,session,routeInput);assert.equal(route.status,201);assert.ok(route.route?.route_id);

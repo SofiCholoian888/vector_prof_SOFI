@@ -36,6 +36,7 @@ export interface ValidationContext {
   industryIds: Set<string>;
   answerRefs: Set<string>;
   candidateEvidenceRefs?: Record<string, Set<string>>;
+  candidateDescriptions?: Record<string, string>;
   activityTypes?: Set<string>;
   professionIndustryById?: Record<string, string>;
   candidateTrialIds?: Record<string, Set<string>>;
@@ -219,6 +220,14 @@ export function validateResponse(rawText: string, ctx: ValidationContext): Valid
       if (/100%|гарантированн|идеально подходит|однозначно подходит/iu.test(hypothesis.why) ||
           /у тебя (?:талант|отличные способности)|ты (?:уже умеешь|точно станешь)/iu.test(hypothesis.why)) {
         errors.push(`${field}.why: неподтверждённое утверждение об ученике`);
+      }
+      if (/(?:^|[^\p{L}])[AА](?:\d{1,3}|один|два|три|четыре|пять|шесть|семь|восемь|девять|десять)(?![\p{L}\d])/iu.test(hypothesis.why)) {
+        errors.push(`${field}.why: не показывай в объяснении техническую ссылку на ответ`);
+      }
+      const description = ctx.candidateDescriptions?.[hypothesis.profession_id];
+      if (description !== undefined && /(?:использует|применяет|внедряет|работает с)\s+(?:технологии\s+)?(?:искусственн\p{L}*\s+интеллект|ИИ(?!\p{L}))/iu.test(hypothesis.why) &&
+          !/искусственн\p{L}*\s+интеллект|(?:^|[^\p{L}])ИИ(?!\p{L})/iu.test(description)) {
+        errors.push(`${field}.why: использование ИИ в этой работе не подтверждено карточкой профессии`);
       }
       const candidateRefs = ctx.candidateEvidenceRefs?.[hypothesis.profession_id];
       if (candidateRefs && !hypothesis.evidence_refs.some((ref) => candidateRefs.has(ref))) {

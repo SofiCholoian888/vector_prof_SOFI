@@ -1,6 +1,8 @@
 import Ajv2020 from "ajv/dist/2020.js";
 import reviewSchema from "@/data/contracts/bvb-import-review-v2.json" with { type: "json" };
 
+import { bvbV31ReviewSchema, type BvbV31Readiness } from "./bvb-import-v31";
+
 export const BVB_IMPORT_CONTRACT = { id: reviewSchema.$id, status: "draft" } as const;
 
 export const bvbScaleLabels = {
@@ -32,9 +34,10 @@ type Scales = { [Group in BvbScaleGroup]: Partial<Record<keyof typeof bvbScaleLa
 
 // Read view of the fields used by the adapter. The JSON Schema is the runtime contract.
 export type BvbImport = Scales & {
-  schema_version: typeof reviewSchema.properties.schema_version.const;
+  schema_version: typeof reviewSchema.properties.schema_version.const | "0.3.1";
+  profile_readiness?: BvbV31Readiness;
   assessment_type: "Мои интересы" | "Мой профиль" | "unknown";
-  student_context: { grade: number | null; grade_provenance: "confirmed_by_user" | "school_system" | "unknown" };
+  student_context: { grade: number | null; grade_provenance: "confirmed_by_user" | "school_system" | "unknown"; municipality?: string | null };
   extraction_status: "parsed" | "partial" | "manual_review_required" | "failed";
   clarification_status: "pending" | "completed";
   clarification_answers: BvbImportedAnswer[];
@@ -50,9 +53,12 @@ export type BvbImport = Scales & {
 };
 
 // REVIEW V2 uses conditional subschemas with inherited types and 2020-12 min/maxContains.
-const validate = new Ajv2020({ allErrors: true, strictTypes: false, strictRequired: false }).compile<BvbImport>(reviewSchema);
+const validator = new Ajv2020({ allErrors: true, strictTypes: false, strictRequired: false });
+const validateV2 = validator.compile<BvbImport>(reviewSchema);
+const validateV31 = validator.compile<BvbImport>(bvbV31ReviewSchema());
 
-export function validateBvbImport(input: unknown) {
+export function validateBvbImport(input: unknown, options: { useV31Review?: boolean } = {}) {
+  const validate = options.useV31Review ? validateV31 : validateV2;
   return validate(input)
     ? { valid: true as const, source: structuredClone(input) }
     : { valid: false as const, errors: (validate.errors ?? []).map(({ instancePath, keyword, message }) =>

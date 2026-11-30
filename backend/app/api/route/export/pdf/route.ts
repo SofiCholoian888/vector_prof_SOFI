@@ -5,6 +5,7 @@ import { requireAccount } from "@/lib/auth/require-account";
 import { handleError,jsonError } from "@/lib/http";
 import { consumeLimit } from "@/lib/request-limits";
 import { loadRuntimeCatalog } from "@/lib/runtime-catalog";
+import { findSelfGuidedStep } from "@/lib/self-guided-steps";
 import { renderRoutePdf,type PdfLine } from "@/lib/route-pdf";
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -33,14 +34,15 @@ export async function GET(request:NextRequest){
    const key=saved.replace(/^program:/,'');
    const program=catalog.education_programs.find(p=>p.program_id===key);
    const trial=catalog.trials.find(p=>p.trial_id===key);
+   const step=findSelfGuidedStep(saved);
    let legacy: {title?:string;url?:string}={};
    if(/^[0-9a-f-]{36}$/i.test(key)) {
     const table=saved.startsWith('program:')?'education_programs':'professional_trials';
     const cols=table==='education_programs'?'title,url':'title';
     legacy=(await query(`SELECT ${cols} FROM ${table} WHERE id=$1`,[key])).rows[0] ?? {};
    }
-   lines.push({text:program?.name ?? trial?.title ?? legacy.title ?? `Сохранённая возможность: ${saved}`});
-   const url=trial?.source_url || program?.organization?.website || legacy.url;
+   lines.push({text:program?.name ?? trial?.title ?? step?.title ?? legacy.title ?? `Сохранённая возможность: ${saved}`});
+   const url=trial?.source_url || program?.organization?.website || legacy.url || step?.verified_educational_resource_url;
    if(url && /^https?:\/\//i.test(url))lines.push({text:url,url});
   }
   if(!row.saved_ids.length)lines.push({text:'Возможности ещё не выбраны.'});

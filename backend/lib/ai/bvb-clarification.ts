@@ -72,6 +72,6 @@ export function clarificationRouteConstraints(facts: BvbClarificationFact[]): Re
   const selections = facts.find(({ questionId }) => questionId === "agent_q6_constraints")?.selected ?? [];
   return {
     ...(format && format !== "any" ? { format } : {}),
-    ...Object.fromEntries(selections.map(({ value }) => [value === "location" ? "place" : value, value === "location" ? "near_home" : true])),
+    ...Object.fromEntries(selections.filter(({ value }) => value !== "no_constraints").map(({ value }) => [value === "location" ? "place" : value, value === "location" ? "near_home" : true])),
   };
 }

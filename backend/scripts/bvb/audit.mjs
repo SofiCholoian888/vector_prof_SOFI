@@ -13,6 +13,13 @@ import { completeGolden, goldenImports, maskProfile, masks } from "../../tests/f
 
 const out = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "audit-results/bvb";
 const live = process.argv.includes("--live");
+const gradeFilter = process.argv.find((arg) => arg.startsWith("--grades="))?.split("=")[1].split(",").map(Number);
+if (gradeFilter?.some((grade) => !Number.isInteger(grade) || grade < 6 || grade > 11)) throw new Error("--grades accepts 6 through 11");
+const requestedSemantic = process.argv.find((arg) => arg.startsWith("--semantic-variants="))?.split("=")[1];
+const semanticVariants = requestedSemantic ? requestedSemantic.split(",") : [];
+if (semanticVariants.some((name) => !Object.hasOwn(masks, name) || name === "B0") || semanticVariants.length && !live) {
+  throw new Error("--semantic-variants accepts reduced BvB masks only, with --live");
+}
 const embeddings = process.env.LLM_EMBEDDINGS_MODEL;
 if (live && (!process.env.LLM_BASE_URL || !process.env.LLM_API_KEY || !process.env.LLM_MODEL || embeddings !== "EmbeddingsGigaR")) {
   throw new Error("Live audit requires existing gateway credentials, chat model and EmbeddingsGigaR");
@@ -54,8 +61,10 @@ const validations = [];
 const interpretations = [];
 const ablation = [];
 const integration = [];
+const semanticAblation = [];
 for (const { sample_id, expected_import } of goldenImports) {
   const grade = expected_import.student_context.grade;
+  if (gradeFilter && !gradeFilter.includes(grade)) continue;
   const complete = completeGolden(grade);
   const before = prepareBvbProfile(expected_import);
   const checked = validateBvbImport(expected_import);
@@ -75,15 +84,16 @@ for (const { sample_id, expected_import } of goldenImports) {
   else delete process.env.LLM_EMBEDDINGS_MODEL;
   const started = performance.now();
   let observed;
+  const attempts = [];
   const outcome = await runBvbAssessment(complete, {
-    municipality: "Екатеринбург",
+    municipality: "Екатеринбург", onAudit: (event) => attempts.push(event),
     ...(live ? {} : { client: { async chat() { throw new Error("offline audit"); } } }),
     recommendationAudit: { retrievalOnly: !live, onRetrieval: (result) => { observed = result; } },
   });
   const interpreted = outcome.interpretation;
   if (!interpreted) throw new Error(`Interpretation was blocked for ${sample_id}`);
   interpretations.push({
-    sample: sample_id, grade, ...interpreted, evidence: outcome.profile.evidence,
+    sample: sample_id, grade, ...interpreted, attemptAudit: attempts, evidence: outcome.profile.evidence,
     unknownMeasuresPreserved: expectedMissing.every((key) => outcome.source[key] === null),
   });
 
@@ -102,6 +112,32 @@ for (const { sample_id, expected_import } of goldenImports) {
     hypotheses: describe(result),
     warnings: result?.warnings ?? [],
   });
+
+  if (semanticVariants.length) {
+    const full = ids(result);
+    for (const variant of ["B0", ...semanticVariants]) {
+      const masked = variant === "B0" ? complete : maskProfile(complete, variant);
+      const startedVariant = performance.now();
+      const tested = variant === "B0" ? outcome : await runBvbAssessment(masked, { municipality: "Екатеринбург", allowPreliminary: true });
+      const recommendation = tested.recommendation;
+      const recommendations = recommendation ? ids(recommendation) : [];
+      const refs = new Set(tested.profile?.dossier.answers.map(({ ref }) => ref));
+      const links = (recommendation?.hypotheses ?? []).flatMap((item) => item.evidence_refs ?? []);
+      semanticAblation.push({
+        sample: sample_id, grade, variant, readiness: tested.readiness,
+        retrievalMode: recommendation?.generation?.retrievalMode ?? null,
+        generationMode: recommendation?.generation?.mode ?? null,
+        interpretationMode: tested.interpretation?.status ?? null,
+        resultCount: recommendations.length, top1: recommendations[0],
+        top1Stable: full[0] && recommendations[0] ? full[0] === recommendations[0] : null,
+        topKJaccard: jaccard(full, recommendations),
+        validExplanationRefs: ratio(links.filter((ref) => refs.has(ref)).length, links.length),
+        latencyMs: variant === "B0" ? integration.at(-1).latencyMs : Math.round(performance.now() - startedVariant),
+        warnings: (recommendation?.warnings ?? []).join(" "), recommendationIds: recommendations.join(" "),
+      });
+    }
+    csv("semantic-ablation.csv", semanticAblation);
+  }
 
   // Keep the retrieval algorithm and generation mode identical for every ablation.
   delete process.env.LLM_EMBEDDINGS_MODEL;
@@ -174,8 +210,8 @@ json("experiment-manifest.json", {
   prompt: BVB_PROMPT_VERSION,
   chatModel: live ? process.env.LLM_MODEL : null, embeddingModel: live ? embeddings : null,
   inputFixture: "tests/fixtures/bvb/golden-imports.json",
-  live, ablationMode: "lexical + retrieval_only", ablationTrials: ablation.length,
-  sha256: Object.fromEntries(["data/contracts/bvb-import-review-v2.json", "prompts/bvb-interpretation/1.0.0.md", "tests/fixtures/bvb/golden-imports.json",
+  live, semanticVariants, semanticTrials: semanticAblation.length, ablationMode: "lexical + retrieval_only", ablationTrials: ablation.length,
+  sha256: Object.fromEntries(["data/contracts/bvb-import-review-v2.json", `prompts/bvb-interpretation/${BVB_PROMPT_VERSION.split("@").at(-1)}.md`, "tests/fixtures/bvb/golden-imports.json",
     "tests/fixtures/bvb/profiles.ts", "data/catalog.index.json"].map((file) => [file, sha256(file)])),
 });
 console.log(JSON.stringify(metrics, null, 2));

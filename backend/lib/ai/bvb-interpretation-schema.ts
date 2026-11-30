@@ -17,19 +17,24 @@ export type BvbSignalKind = z.infer<typeof SignalKind>;
 const evidenceRef = z.string().min(1).max(160);
 const description = z.string().min(1).max(500);
 
-export const bvbInterpretationSchema = z.strictObject({
+const common = {
   schemaVersion: z.literal(BVB_INTERPRETATION_VERSION),
   profileSummary: z.string().min(1).max(1000),
   summaryEvidenceRefs: z.array(evidenceRef).min(1).max(12),
-  signals: z.array(z.strictObject({
-    kind: SignalKind,
-    description,
-    evidenceRefs: z.array(evidenceRef).min(1).max(8),
-  })).max(16),
   contradictions: z.array(z.strictObject({
     description,
     evidenceRefs: z.array(evidenceRef).min(2).max(8),
   })).max(8),
+};
+
+export const bvbInterpretationSchema = z.strictObject({
+  ...common,
+  signals: z.array(z.strictObject({ kind: SignalKind, description, evidenceRefs: z.array(evidenceRef).length(1) })).max(16),
+});
+
+export const bvbObservationSchema = z.strictObject({
+  ...common,
+  signals: z.array(z.strictObject({ description, evidenceRefs: z.array(evidenceRef).length(1) })).max(16),
 });
 
 export type BvbModelInterpretation = z.infer<typeof bvbInterpretationSchema>;
@@ -38,7 +43,7 @@ export type BvbModelInterpretation = z.infer<typeof bvbInterpretationSchema>;
 export const bvbInterpretationResponseFormat: JsonSchemaResponseFormat = {
   type: "json_schema",
   json_schema: {
-    name: "bvb_interpretation_v1",
-    schema: z.toJSONSchema(bvbInterpretationSchema, { io: "input", target: "draft-7" }),
+    name: "bvb_interpretation_observations_v1",
+    schema: z.toJSONSchema(bvbObservationSchema, { io: "input", target: "draft-7" }),
   },
 };

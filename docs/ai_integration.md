@@ -16,7 +16,7 @@
 `professions[].skills` — все связи profession_skill, включая исключённые из рекомендательного прототипа. **Перед расчётом ранжирования фильтровать `matching_eligible == 'yes_provisional'`.** `matching_weight` не нужно дополнительно умножать на `matching_prevalence_weight` без отдельной спецификации скоринга.
 `professions[].programs` — связи из program_profession; `fit_level` различает 'прямая', 'смежная', 'знакомство'. Кружки не заменяют СПО/ВО.
 `professions[].trials` — связи из trial_profession; `connection_type` direct / related / exploratory, доступность берётся из `availability_status`. Мероприятия со статусом 'прошло' НЕ показывать как открытые.
-`professions[].first_steps` — авторские самостоятельные сценарии (только 42 профессии); это **не внешние мероприятия**.
+`professions[].first_steps` — авторские самостоятельные сценарии (только 42 профессии); это **не внешние мероприятия**. Чтение в приложении: `GET /api/self-guided-steps`. В `GET /api/trials` эти шаги не входят.
 Отдельные полные массивы `trials` и `education_programs` нужны для глобального поиска без выбранной профессии.
 
 ## Важные правила импорта

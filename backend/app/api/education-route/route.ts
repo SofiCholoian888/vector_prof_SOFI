@@ -9,6 +9,7 @@ import {
   saveEducationRoute,
 } from "@/lib/education-route";
 import { handleError, jsonError, rateLimited } from "@/lib/http";
+import { prepareSavedSteps } from "@/lib/self-guided-steps";
 import { requireExistingSession } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -78,7 +79,9 @@ export async function PUT(request: NextRequest) {
     }
     const parsed = educationRouteSchema.safeParse(body);
     if (!parsed.success) return handleError(parsed.error);
-    const saved = await saveEducationRoute(query, session.sessionId, parsed.data);
+    const prepared = prepareSavedSteps(parsed.data.professionKey, parsed.data.saved);
+    if (!prepared.ok) return jsonError(prepared.error, 422);
+    const saved = await saveEducationRoute(query, session.sessionId, { ...parsed.data, saved: prepared.saved });
     if (saved.status === 404 || !saved.route) return jsonError("Education route not found", 404);
     if (saved.status === 409) {
       return jsonError("Education route version conflict", 409, { route: publicRoute(saved.route) });

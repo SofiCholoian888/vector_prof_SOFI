@@ -134,3 +134,43 @@ test("duplicate LLM entries are collapsed without fabricating a replacement", as
   assert.equal(data.hypotheses.length, 1);
   assert.equal(data.hypotheses[0].why, why);
 });
+
+test("an overlong optional next step keeps supported hypotheses in the first LLM response", async () => {
+  const clean = { ...payload, path_note: "", industries: [] };
+  const next_step = "Рассмотри схему станка. " + "Потом ".repeat(26) + "обсуди её.";
+  const generated = await generateValidatedResponse({
+    async chat() { return { text: JSON.stringify({ ...clean, next_step }), latencyMs: 1 }; },
+  }, [], context, Date.now() + 10000);
+  const data = generated.validation.data;
+  assert.equal(generated.attempts, 1);
+  assert.equal(data.next_step, "Рассмотри схему станка.");
+  assert.ok("hypotheses" in data);
+  assert.equal(data.hypotheses[0].why, why);
+  assert.deepEqual(data.hypotheses[0].evidence_refs, ["A1"]);
+});
+
+test("explanations reject visible evidence aliases and unsupported occupational AI claims", async () => {
+  const { validateResponse } = await import("../lib/ai/validate.ts");
+  const clean = { ...payload, path_note: "", industries: [], hypotheses: [{ ...payload.hypotheses[0], activity_links: [], trial_ids: [], program_ids: [] }] };
+  const input = (why: string) => JSON.stringify({ ...clean, hypotheses: [{ ...clean.hypotheses[0], why }] });
+  const conditions = { ...context, candidateDescriptions: { prof_001: "Разрабатывает механизмы и диагностирует оборудование." } };
+  const alias = validateResponse(input("Ответ на Aдва указывает на интерес к механизмам."), conditions);
+  assert.ok(!alias.success && alias.errors.some((error) => error.includes("техническую ссылку")));
+  const unsupported = validateResponse(input("Инженер использует искусственный интеллект для ремонта."), conditions);
+  assert.ok(!unsupported.success && unsupported.errors.some((error) => error.includes("не подтверждено карточкой")));
+  assert.equal(validateResponse(input("Тебе интересно, как работает искусственный интеллект. В механике можно исследовать устройство станка."), conditions).success, true);
+  assert.equal(validateResponse(input(why), conditions).success, true);
+});
+
+test("removes leaked technical citation wording without replacing the explanation", async () => {
+  const whyWithAlias = "Ответ на Aдва указывает на интерес к ремонту. Инженер ищет причины поломок.";
+  const raw = { ...payload, path_note: "", industries: [], hypotheses: [{ ...payload.hypotheses[0], why: whyWithAlias }] };
+  const result = await generateValidatedResponse({
+    async chat() { return { text: JSON.stringify(raw), latencyMs: 1 }; },
+  }, [], context, Date.now() + 10000);
+  const data = result.validation.data;
+  assert.ok("hypotheses" in data);
+  assert.equal(result.attempts, 1);
+  assert.equal(data.hypotheses[0].why, "Ответ указывает на интерес к ремонту. Инженер ищет причины поломок.");
+  assert.deepEqual(data.hypotheses[0].evidence_refs, ["A1"]);
+});

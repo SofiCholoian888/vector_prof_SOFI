@@ -87,6 +87,7 @@ export type SofiAudit = {
   diversification?: PostprocessContext["auditDiversification"];
   client?: LLMClient;
   maxTokens?: number;
+  candidateLimit?: number;
 };
 
 export async function runSofiPipeline(
@@ -204,7 +205,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
       const fullCatalog = catalog.professions.length <= ragConfig.full_catalog_threshold;
       const candidateIds = elementary ? [] : fullCatalog
         ? catalog.professions.map((profession) => profession.profession_id)
-        : retrieval.professionIds.slice(0, llmConfig.candidate_limit);
+        : retrieval.professionIds.slice(0, audit?.candidateLimit ?? llmConfig.candidate_limit);
       const industryCandidateIds = elementary
         ? elementary.targets.map((target) => target.industry_id)
         : fullCatalog
@@ -290,6 +291,8 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
             ),
           ])
         ),
+        candidateDescriptions: Object.fromEntries(tierCandidates.map(({ profession_id, description, key_skills }) =>
+          [profession_id, [description, ...key_skills].join(" ")])),
         digitWhitelist: extractDigitWhitelist(tierCandidates),
         ...(external && { selfReportOnly: true }),
       };

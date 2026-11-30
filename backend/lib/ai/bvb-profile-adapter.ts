@@ -2,6 +2,7 @@ import { tierForGrade } from "../sofi-adapter";
 import { runRecommendationPipeline, type SofiAudit } from "../sofi-pipeline";
 import { clarificationRouteConstraints, clarificationSignalKinds, validateBvbClarifications, type BvbClarificationFact } from "./bvb-clarification";
 import { BVB_IMPORT_CONTRACT, bvbScaleGroups, readBvbScales, validateBvbImport, type BvbImport, type BvbScaleGroup } from "./bvb-import";
+import { BVB_V31_REVIEW, type BvbV31Readiness } from "./bvb-import-v31";
 import { interpretBvbProfile, type BvbInterpretationOptions } from "./bvb-interpretation";
 import type { BvbSignalKind } from "./bvb-interpretation-schema";
 import type { Dossier, DossierAnswer } from "./dossier";
@@ -26,8 +27,8 @@ export type PreparedBvbProfile = {
 
 const unmeasured = ["riasec", "student_skill_levels", "academic_performance_and_abilities"];
 
-export function prepareBvbProfile(input: unknown, municipality = "") {
-  const checked = validateBvbImport(input);
+export function prepareBvbProfile(input: unknown, municipality = "", options: { useV31Review?: boolean } = {}) {
+  const checked = validateBvbImport(input, options);
   if (!checked.valid) return { valid: false as const, readiness: "not_ready" as const, reason: "invalid_import", errors: checked.errors };
 
   const { source } = checked;
@@ -43,7 +44,18 @@ export function prepareBvbProfile(input: unknown, municipality = "") {
     ...(confirmed ? [] : ["student_context.grade"]),
   ])].sort();
 
-  const meta = { valid: true as const, source, missingFields };
+  const complete = new Set(scoreBlocks.filter(({ fields }) => fields.every(({ value }) => value !== null)).map(({ group }) => group));
+  const canInterpret = !["failed", "manual_review_required"].includes(source.extraction_status) &&
+    source.assessment_type !== "unknown" && complete.size > 0;
+  let profileReadiness: BvbV31Readiness;
+  if (!canInterpret || clarification.status === "invalid") profileReadiness = "insufficient_data";
+  else if (!confirmed) profileReadiness = "needs_grade";
+  else if (clarification.status !== "complete" || source.clarification_status !== "completed") profileReadiness = "needs_clarification";
+  else profileReadiness = complete.has("interests") ? "ready" : "ready_limited";
+  const meta = { valid: true as const, source, missingFields, profileReadiness };
+  if (options.useV31Review && source.profile_readiness !== profileReadiness) {
+    return { ...meta, valid: false as const, readiness: "not_ready" as const, reason: "profile_readiness_mismatch" };
+  }
   if (source.extraction_status === "failed" || source.extraction_status === "manual_review_required") {
     return { ...meta, readiness: "not_ready" as const, reason: source.extraction_status };
   }
@@ -55,7 +67,8 @@ export function prepareBvbProfile(input: unknown, municipality = "") {
     return { ...meta, readiness: "needs_clarification" as const, reason: "clarification_incomplete" };
   }
 
-  const completeScoreBlocks = scoreBlocks.filter(({ fields }) => fields.every(({ value }) => value !== null)).length;
+  if (options.useV31Review && !canInterpret) return { ...meta, readiness: "not_ready" as const, reason: "insufficient_data" };
+  const completeScoreBlocks = complete.size;
   const evidence: BvbEvidence[] = [];
   const answers: DossierAnswer[] = [];
 
@@ -64,17 +77,18 @@ export function prepareBvbProfile(input: unknown, municipality = "") {
     const ranked = [...observed].sort((a, b) => b.value - a.value);
     const boundary = ranked[1]?.value;
     const lowest = ranked.at(-1)?.value;
+    const spread = ranked.length && lowest !== undefined ? ranked[0].value - lowest : 0;
     for (const { key, label, value, ref } of observed) {
       const explicitlyRecommended = group === "environments" && source.environment_recommendation_status === "recommended" &&
         source.recommended_environments.includes(key);
-      // A uniformly scored block carries no relative priority. Keep all scores in evidence.
-      const highlighted = explicitlyRecommended || (boundary !== undefined && lowest !== undefined && value >= boundary && value > lowest);
+      // Smaller differences than one point of the source scale are treated as a tie for retrieval only.
+      const highlighted = explicitlyRecommended || (spread >= 1 && boundary !== undefined && value >= boundary && value !== lowest);
       evidence.push({ ref, source: "bvb_pdf", group, label, value, highlighted,
         allowedKinds: [group === "learning_profiles" ? "learning_preference" : "interest"] });
       if (!highlighted) continue;
       answers.push({
         ref, source: "bvb_pdf", provenance: "bvb_pdf", question: label, questionId: `${group}.${key}`,
-        questionnaire: BVB_IMPORT_CONTRACT.id, selected: [label],
+        questionnaire: options.useV31Review ? BVB_V31_REVIEW.id : BVB_IMPORT_CONTRACT.id, selected: [label],
         signalType: group === "learning_profiles" ? "education_context" : "interest",
       });
     }
@@ -99,8 +113,9 @@ export function prepareBvbProfile(input: unknown, municipality = "") {
 
   const querySignals = answers.filter(({ usage }) => usage !== "ranking").length;
   // Keep reduced inputs research-only while minimum sufficiency is being agreed.
-  const readiness = source.extraction_status === "parsed" && completeScoreBlocks === 3 && querySignals >= 2
-    ? "ready" : "limited";
+  const completeForRecommendations = options.useV31Review ? profileReadiness === "ready"
+    : source.extraction_status === "parsed" && completeScoreBlocks === 3;
+  const readiness = completeForRecommendations && querySignals >= 2 ? "ready" : "limited";
   const warnings = [...(clarification.ignoredText ? ["untrusted_clarification_text_ignored"] : []),
     ...(readiness === "limited" ? ["preliminary_bvb_profile"] : [])];
   const dossier: Dossier = {
@@ -117,8 +132,9 @@ export async function runBvbAssessment(input: unknown, options: BvbInterpretatio
   municipality?: string;
   recommendationAudit?: SofiAudit;
   allowPreliminary?: boolean;
+  useV31Review?: boolean;
 } = {}) {
-  const prepared = prepareBvbProfile(input, options.municipality);
+  const prepared = prepareBvbProfile(input, options.municipality, options);
   if (!("profile" in prepared) || !prepared.profile) return { ...prepared, recommendation: null, interpretation: null };
   const { profile } = prepared;
   const interpretation = await interpretBvbProfile(profile, options);

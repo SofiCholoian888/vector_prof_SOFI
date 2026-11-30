@@ -17,6 +17,10 @@ const expected = {
   contradictions: [],
 };
 
+function wire(interpretation: { signals: readonly { kind: string; description: string; evidenceRefs: string[] }[] }) {
+  return { ...interpretation, signals: interpretation.signals.map(({ description, evidenceRefs }) => ({ description, evidenceRefs })) };
+}
+
 test("BVB09: structured interpretation can preserve separate lines and cited tension across sources", async () => {
   const prepared = prepareBvbProfile(completeGolden(6)).profile!;
   const divergent = {
@@ -38,11 +42,11 @@ test("BVB09: structured interpretation can preserve separate lines and cited ten
         [clarification, input.evidence.find(({ questionId }: { questionId?: string }) => questionId === "agent_q1_likes").ref],
       ]);
       const resolve = (refs: string[]) => refs.map((ref) => aliases.get(ref));
-      return { latencyMs: 1, text: JSON.stringify({
+      return { latencyMs: 1, text: JSON.stringify(wire({
         ...divergent, summaryEvidenceRefs: resolve(divergent.summaryEvidenceRefs),
         signals: divergent.signals.map((item) => ({ ...item, evidenceRefs: resolve(item.evidenceRefs) })),
         contradictions: divergent.contradictions.map((item) => ({ ...item, evidenceRefs: resolve(item.evidenceRefs) })),
-      }) };
+      })) };
     },
   } });
   assert.equal(result.status, "interpreted");
@@ -58,9 +62,9 @@ test("BVB12/13/14: reject invented refs, RIASEC, unavailable signals and malform
   const logistics = { ...expected, signals: [
     { kind: "interest", description: "Интерес к компьютерам.", evidenceRefs: ["clarification:agent_q5_format"] },
   ] };
-  for (const [text, reason] of [[JSON.stringify(invented), "invalid_evidence"],
-    [JSON.stringify(log), "unsupported_claim"], [JSON.stringify(unsupported), "invalid_schema"],
-    [JSON.stringify(logistics), "invalid_evidence"], ["{broken", "invalid_json"]] as const) {
+  for (const [text, reason] of [[JSON.stringify(wire(invented)), "invalid_evidence"],
+    [JSON.stringify(wire(log)), "unsupported_claim"], [JSON.stringify(wire(unsupported)), "invalid_schema"],
+    [JSON.stringify(wire(logistics)), "invalid_evidence"], ["{broken", "invalid_json"]] as const) {
     const result = await interpretBvbProfile(prepared, { client: { async chat() { return { latencyMs: 1, text }; } } });
     assert.equal(result.status, "fallback");
     assert.equal(result.reason, reason);
@@ -80,7 +84,7 @@ test("BVB15: provider error preserves facts and bounded retries can switch to JS
       if (++calls === 1) throw new Error("FATAL_LLM_ERROR: 400");
       assert.equal(options.responseFormat, undefined);
       assert.match(messages[0].content, /JSON Schema/);
-      return { latencyMs: 1, text: JSON.stringify(expected) };
+      return { latencyMs: 1, text: JSON.stringify(wire(expected)) };
     },
   } });
   assert.equal(calls, 2);
@@ -99,9 +103,40 @@ test("BVB17: commands from imported text never become model evidence or retrieva
   const checked = await interpretBvbProfile(profile, { client: {
     async chat(messages) {
       assert.ok(!messages[1].content.includes(command));
-      return { latencyMs: 1, text: JSON.stringify(expected) };
+      return { latencyMs: 1, text: JSON.stringify(wire(expected)) };
     },
   } });
   assert.equal(checked.status, "interpreted");
   assert.deepEqual(profile.source, source);
+});
+
+test("Ilona's counterexamples reject unsupported combinations and keep corrected interpretations", async () => {
+  const work = "clarification:agent_q2_work_style";
+  const tasks = "clarification:agent_q3_tasks";
+  const cases = [
+    { grade: 6, bad: "Выделился интерес к информационной безопасности.", badRefs: [focus, clarification],
+      good: expected.profileSummary, goodRefs: expected.summaryEvidenceRefs },
+    { grade: 8, bad: "Тебе нравятся командный и смешанный стили работы.", badRefs: [work],
+      good: "Тебе нравится выполнять свою часть самостоятельно и обсуждать её в команде.", goodRefs: [work] },
+    { grade: 11, bad: "Тебе подходит смешанный стиль работы.", badRefs: [tasks],
+      good: "Тебе интересны аналитические задачи.", goodRefs: [tasks] },
+  ];
+  for (const { grade, bad, badRefs, good, goodRefs } of cases) {
+    const source = completeGolden(grade);
+    if (grade === 8) source.clarification_answers.find(({ question_id }) => question_id === "agent_q2_work_style")!.values = ["hybrid"];
+    const prepared = prepareBvbProfile(source).profile!;
+    let attempts = 0;
+    const result = await interpretBvbProfile(prepared, { client: {
+      async chat() {
+        const first = ++attempts === 1;
+        return { latencyMs: 1, text: JSON.stringify({
+          ...expected, profileSummary: first ? bad : good, summaryEvidenceRefs: first ? badRefs : goodRefs,
+          signals: [],
+        }) };
+      },
+    } });
+    assert.deepEqual(result.rejected, ["unsupported_claim"], `grade ${grade}`);
+    assert.equal(result.status, "interpreted");
+    assert.equal(result.interpretation.profileSummary, good);
+  }
 });

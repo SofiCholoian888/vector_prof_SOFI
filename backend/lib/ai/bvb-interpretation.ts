@@ -1,18 +1,44 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { BVB_INTERPRETATION_VERSION, bvbInterpretationResponseFormat, bvbInterpretationSchema, type BvbModelInterpretation } from "./bvb-interpretation-schema";
+import { BVB_INTERPRETATION_VERSION, bvbInterpretationResponseFormat, bvbObservationSchema, type BvbModelInterpretation } from "./bvb-interpretation-schema";
 import type { BvbEvidence, PreparedBvbProfile } from "./bvb-profile-adapter";
 import { sanitizeFreeText } from "./dossier";
 import type { LLMClient } from "./llm/client";
 import { OpenAICompatibleClient } from "./llm/openaiCompatible";
 
-export const BVB_PROMPT_VERSION = "bvb-interpretation@1.0.0";
-const promptHash = "66d2aeaa34d2575113ac5cda9ae3299f25cfa539ecbc7f877513cb14a7a04f38";
+const promptVersion = "1.0.2";
+export const BVB_PROMPT_VERSION = `bvb-interpretation@${promptVersion}`;
+const promptHash = "f0b07c58fe6ab0a3d2fab989377a5dfc4d886b4a54a5a551c30357bb443b8203";
 const deadlineMs = 20_000;
 
-export type BvbInterpretationOptions = { client?: LLMClient; responseMode?: "json_schema" | "prompt" };
+export type BvbInterpretationOptions = { client?: LLMClient; responseMode?: "json_schema" | "prompt"; onAudit?: (event: BvbInterpretationAudit) => void };
+type BvbInterpretationAudit = { attempt: number; latencyMs?: number; outcome: "accepted" | Failure; evidenceIssues?: string[]; gatewayCode?: string };
 type Failure = "prompt" | "gateway" | "invalid_json" | "invalid_schema" | "invalid_evidence" | "unsupported_claim";
+
+const informationSecurity = /(?:кибербезопас|информационн\p{L}* безопасност|защит\p{L}* информац)/iu;
+const teamStyle = /команд\p{L}* (?:стил|формат|работ)|работ\p{L}* в команд|в команде/iu;
+const independentStyle = /самостоятел|самому|самой|индивидуальн\p{L}* (?:стил|формат|работ)/iu;
+const mixedStyle = /смешанн\p{L}* (?:стил|формат|режим)|гибридн\p{L}* (?:стил|формат|режим)/iu;
+
+function hasUnsupportedCombination(text: string, refs: string[], evidence: ReadonlyMap<string, BvbEvidence>) {
+  const facts = refs.map((ref) => evidence.get(ref)).filter((fact) => fact !== undefined);
+  if (informationSecurity.test(text) && !facts.some((fact) => informationSecurity.test(fact.source === "bvb_pdf"
+    ? fact.label : [...fact.answer.selected.map(({ label }) => label), fact.answer.customText].join(" ")))) return true;
+
+  const style = facts.find((fact) => fact.source === "clarification" && fact.answer.questionId === "agent_q2_work_style");
+  const value = style?.source === "clarification" ? style.answer.selected[0]?.value : undefined;
+  const team = teamStyle.test(text);
+  const independent = independentStyle.test(text);
+  const mixed = mixedStyle.test(text) || (team && independent);
+  if (mixed) {
+    const treatsTeamAsSecondChoice = /(?:командн\p{L}* и смешанн|смешанн\p{L}* и командн)/iu.test(text);
+    return value !== "hybrid" || treatsTeamAsSecondChoice;
+  }
+  if (team && value) return value !== "team";
+  if (independent && value) return value !== "solo";
+  return false;
+}
 
 function validateModelOutput(text: string, bindings: ReadonlyMap<string, BvbEvidence>) {
   let json: unknown;
@@ -21,7 +47,7 @@ function validateModelOutput(text: string, bindings: ReadonlyMap<string, BvbEvid
   } catch {
     return { reason: "invalid_json" as const };
   }
-  const parsed = bvbInterpretationSchema.safeParse(json);
+  const parsed = bvbObservationSchema.safeParse(json);
   if (!parsed.success) return { reason: "invalid_schema" as const };
   const evidence = new Map([...bindings.values()].map((entry) => [entry.ref, entry]));
   const resolve = (refs: string[]) => refs.map((ref) => bindings.get(ref)?.ref ?? ref);
@@ -35,21 +61,33 @@ function validateModelOutput(text: string, bindings: ReadonlyMap<string, BvbEvid
     return { reason: "unsupported_claim" as const };
   }
 
-  const allRefsValid = (refs: string[]) => new Set(refs).size === refs.length && refs.every((ref) => evidence.has(ref));
+  const issues: string[] = [];
+  const checkRefs = (refs: string[], path: string) => {
+    if (new Set(refs).size !== refs.length) issues.push(`${path}: duplicate_ref`);
+    if (refs.some((ref) => !evidence.has(ref))) issues.push(`${path}: unknown_ref`);
+  };
+  checkRefs(summaryEvidenceRefs, "summaryEvidenceRefs");
+  signals.forEach(({ evidenceRefs }, index) => checkRefs(evidenceRefs, `signals[${index}]`));
+  contradictions.forEach(({ evidenceRefs }, index) => {
+    const field = `contradictions[${index}]`;
+    checkRefs(evidenceRefs, field);
+    if (new Set(evidenceRefs.map((ref) => evidence.get(ref)?.source).filter(Boolean)).size < 2) {
+      issues.push(`${field}: requires_distinct_sources`);
+    }
+  });
+  if (issues.length) return { reason: "invalid_evidence" as const, evidenceIssues: issues };
   const claims = [...signals, ...contradictions];
-  if (!allRefsValid(summaryEvidenceRefs) ||
-      signals.some(({ kind, evidenceRefs }) => !allRefsValid(evidenceRefs) ||
-        evidenceRefs.some((ref) => !evidence.get(ref)?.allowedKinds.includes(kind))) ||
-      contradictions.some(({ evidenceRefs }) => !allRefsValid(evidenceRefs) ||
-        new Set(evidenceRefs.map((ref) => evidence.get(ref)?.source)).size < 2)) {
-    return { reason: "invalid_evidence" as const };
+  if (hasUnsupportedCombination(profileSummary, summaryEvidenceRefs, evidence) ||
+      claims.some(({ description, evidenceRefs }) => hasUnsupportedCombination(description, evidenceRefs, evidence))) {
+    return { reason: "unsupported_claim" as const };
   }
-  return { interpretation: { ...parsed.data, signals, contradictions, summaryEvidenceRefs }, referenceCount: summaryEvidenceRefs.length +
+  return { interpretation: { ...parsed.data, signals: signals.map((signal) => ({ ...signal,
+    kind: evidence.get(signal.evidenceRefs[0])!.allowedKinds[0] })), contradictions, summaryEvidenceRefs }, referenceCount: summaryEvidenceRefs.length +
     claims.reduce((sum, claim) => sum + claim.evidenceRefs.length, 0) };
 }
 
 export async function loadBvbInterpretationPrompt() {
-  const content = await fs.readFile(path.resolve("prompts", "bvb-interpretation", `${BVB_INTERPRETATION_VERSION}.md`), "utf8");
+  const content = await fs.readFile(path.resolve("prompts", "bvb-interpretation", `${promptVersion}.md`), "utf8");
   if (createHash("sha256").update(content.replace(/\r\n?/g, "\n")).digest("hex") !== promptHash) {
     throw new Error("BvB interpretation prompt hash mismatch");
   }
@@ -83,6 +121,7 @@ export async function interpretBvbProfile(profile: PreparedBvbProfile, options: 
   ];
   const metadata = { promptVersion: BVB_PROMPT_VERSION, missingFields: profile.missingFields, limitations };
   const rejected: Failure[] = [];
+  let evidenceIssues: string[] = [];
   const fallback = (reason: Failure) => ({
     ...metadata, status: "fallback" as const, reason, interpretation: fallbackInterpretation(profile),
     attempts, rejected, latencyMs: Date.now() - started,
@@ -118,14 +157,14 @@ export async function interpretBvbProfile(profile: PreparedBvbProfile, options: 
     prompt: "", gateway: "",
     invalid_json: "Верни ровно один JSON без Markdown.",
     invalid_schema: "Проверь обязательные поля и допустимые типы. Верни только поля схемы.",
-    invalid_evidence: "Выбирай для каждого сигнала один ref из evidence и копируй его kind без изменений. Разбей смешанные сигналы на отдельные. Конфликт указывай только при явном расхождении между источниками.",
-    unsupported_claim: "Опиши предпочтения и самоотчёт. Убери цифры и утверждения об измеренных навыках, способностях или успеваемости.",
+    invalid_evidence: "Выбирай для каждого наблюдения один ref из evidence. Сервер добавит тип исходного поля. Разбей смешанные сигналы на отдельные. Конфликт указывай только при явном расхождении между источниками.",
+    unsupported_claim: "Опиши предпочтения и самоотчёт. Убери неподтверждённые объединения тем и характеристики. Сверь стиль работы с выбранным значением вопроса о стиле.",
   };
   while (attempts < 2 && deadlineAt - Date.now() > 1000) {
     attempts++;
     try {
       const schemaInstruction = structured ? "" : `\nJSON Schema: ${JSON.stringify(bvbInterpretationResponseFormat.json_schema.schema)}`;
-      const correction = rejected.length ? `\nИсправь предыдущую попытку. ${corrections[rejected.at(-1)!]}` : "";
+      const correction = rejected.length ? `\nИсправь предыдущую попытку. ${corrections[rejected.at(-1)!]} ${evidenceIssues.join("; ")}` : "";
       const response = await client.chat([
         { role: "system", content: prompt + schemaInstruction + correction },
         { role: "user", content: payload },
@@ -134,7 +173,11 @@ export async function interpretBvbProfile(profile: PreparedBvbProfile, options: 
         maxTokens: 1400, ...(structured ? { responseFormat: bvbInterpretationResponseFormat } : {}),
       });
       const verified = validateModelOutput(response.text, bindings);
-      if ("interpretation" in verified && verified.interpretation) return {
+      const accepted = "interpretation" in verified && verified.interpretation;
+      evidenceIssues = verified.evidenceIssues ?? [];
+      options.onAudit?.({ attempt: attempts, latencyMs: response.latencyMs, outcome: accepted ? "accepted" : verified.reason ?? "invalid_schema",
+        ...(evidenceIssues.length ? { evidenceIssues } : {}) });
+      if (accepted) return {
         ...metadata, ...verified, status: "interpreted" as const, responseMode: structured ? "json_schema" as const : "prompt" as const,
         attempts, rejected, latencyMs: Date.now() - started,
       };
@@ -142,6 +185,7 @@ export async function interpretBvbProfile(profile: PreparedBvbProfile, options: 
       if (attempts >= 2 || deadlineAt - Date.now() <= 1000) return fallback(rejected.at(-1)!);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
+      options.onAudit?.({ attempt: attempts, outcome: "gateway", gatewayCode: /^(?:FATAL_LLM_ERROR|LLM_FAILED_ALL_ATTEMPTS): [A-Z0-9 ]+$/u.test(message) ? message : "other" });
       if (structured && /FATAL_LLM_ERROR: (?:400|422)$/.test(message)) structured = false;
       else if (!/HTTP (?:429|50[0234])|ECONNABORTED|ETIMEDOUT|ECONNRESET|EAI_AGAIN/.test(message)) break;
     }

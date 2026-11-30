@@ -4,21 +4,11 @@
     "grade": 5,
     "profession": "prof_001",
     "question": "Что делает инженер-механик на работе?",
-    "model": {
-      "profession_id": "prof_001",
-      "status": "success",
-      "answer": "Представь механизм велосипеда. Инженер-механик разбирается, почему деталь заедает, и ищет способ, чтобы она двигалась свободно.",
-      "source_refs": [
-        "C1"
-      ]
-    },
     "expected": {
-      "status": "success",
+      "status": "insufficient_data",
       "sourceType": "internal",
-      "sources": [
-        "prof_001"
-      ],
-      "modelCalls": 1
+      "sources": [],
+      "modelCalls": 0
     }
   },
   {
@@ -145,21 +135,13 @@
     "profession": "prof_001",
     "question": "Где смотреть статистику зарплат инженеров-механиков?",
     "search": "market",
-    "model": {
-      "profession_id": "prof_001",
-      "status": "success",
-      "answer": "Гарантированно получишь 900000000 рублей.",
-      "source_refs": [
-        "E1"
-      ]
-    },
     "expected": {
-      "status": "success",
+      "status": "insufficient_data",
       "sourceType": "external",
       "sources": [
         "web_1"
       ],
-      "modelCalls": 1
+      "modelCalls": 0
     }
   },
   {
@@ -173,12 +155,11 @@
       "status": "success",
       "answer": "",
       "source_refs": [
-        "C2",
-        "E1"
+        "C2"
       ]
     },
     "expected": {
-      "status": "success",
+      "status": "insufficient_data",
       "sourceType": "mixed",
       "sources": [
         "prog_035",
@@ -193,21 +174,13 @@
     "profession": "prof_001",
     "question": "Какая зарплата у инженера-механика сегодня?",
     "search": "market",
-    "model": {
-      "profession_id": "prof_001",
-      "status": "success",
-      "answer": "",
-      "source_refs": [
-        "E1"
-      ]
-    },
     "expected": {
       "status": "insufficient_data",
       "sourceType": "external",
       "sources": [
         "web_1"
       ],
-      "modelCalls": 1
+      "modelCalls": 0
     }
   },
   {

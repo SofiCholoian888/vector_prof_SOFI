@@ -5,14 +5,15 @@ import path from "node:path";
 import type { NormalizedCatalog, NormalizedProfession } from "./ai/catalog";
 import type { LLMClient } from "./ai/llm/client";
 import {
-  ageAllowsTopic, boundedHistory, classifyQuestion, professionContext, safePromptText, sourceType,
+  ageAllowsTopic, ASSISTANT_QUESTION_LIMIT, assistantTerms, boundedHistory, classifyQuestion, professionContext, safePromptText, sourceType,
   type AssistantSource, type AssistantTopic, type AssistantTurn,
 } from "./assistant-policy";
 import { assistantResponseFormat, assistantResponseSchema } from "./assistant-response-schema";
 import { findAssistantEvidence, type AssistantSearch } from "./assistant-search";
 
-export const ASSISTANT_PROMPT_VERSION = "profession-assistant@1.0.0";
-const promptHash = "7d266ae1f6a0c86c02cdb37f24d5d927001439a8c7b6c6c928606b0a1e875688";
+const promptVersion = "1.0.1";
+export const ASSISTANT_PROMPT_VERSION = `profession-assistant@${promptVersion}`;
+const promptHash = "56e02a1a18fd146848346c165d7fd586d63da99c5dfed70e8f724e850f7b98bf";
 const unsafeProse = [
   /https?:|www\.|\[[^\]]+\]\(|\d|[₽$€]|рубл|тысяч|миллион|зарплат|зарабат|заработ/iu,
   /гарантир|безусловно|легко\s+(?:найд[её]шь|поступишь|заработаешь)|точно\s+(?:поступ|станешь|заработ|подход)|обязан\S*\s+выбрать|единственн\S*\s+(?:верн|правильн)|тебе\s+(?:нужно|следует)\s+стать/iu,
@@ -28,7 +29,7 @@ const noData = "Достоверных данных по этому вопрос
 const clarify = "Что ты хочешь узнать о выбранной профессии — о работе, навыках или о том, как её попробовать?";
 
 export async function loadAssistantPrompt() {
-  const prompt = await readFile(path.resolve("prompts", "profession-assistant", "1.0.0.md"), "utf8");
+  const prompt = await readFile(path.resolve("prompts", "profession-assistant", `${promptVersion}.md`), "utf8");
   if (createHash("sha256").update(prompt.replace(/\r\n?/g, "\n")).digest("hex") !== promptHash) {
     throw new Error("assistant_prompt_hash_mismatch");
   }
@@ -46,32 +47,41 @@ export async function answerProfessionQuestion(input: {
   question: string;
   history: readonly AssistantTurn[];
   search?: AssistantSearch;
+  enableAn04Demo?: boolean;
+  classification?: "relevant" | "out_of_domain" | "needs_clarification";
   getClient: () => LLMClient;
 }) {
+  if (input.grade < 6) return present("insufficient_data", "Примерочная доступна с шестого класса.");
   const deadlineAt = Date.now() + 35_000;
   const history = boundedHistory(input.history);
   const decision = classifyQuestion(input.question, history, input.profession.name);
-  if (decision.status === "out_of_domain") {
+  const status = input.classification ?? decision.status;
+  if (status === "out_of_domain") {
     return present("out_of_domain", "Я помогу разобраться в работе и задачах выбранной профессии. О чём хочешь узнать?");
   }
-  if (decision.status === "needs_clarification") return present("needs_clarification", clarify);
+  if (status === "needs_clarification" || decision.status === "out_of_domain") return present("needs_clarification", clarify);
 
-  const question = safePromptText(input.question, 1500);
-  const { profession, evidence: internal } = professionContext(input.profession, input.catalog, input.grade, decision.topics, decision.fresh, question);
-  const topics = decision.topics.filter((topic) => ageAllowsTopic(profession.age_group, topic));
+  const question = safePromptText(input.question, ASSISTANT_QUESTION_LIMIT);
+  const plan = decision.status === "relevant" ? decision : { topics: ["profession"] as AssistantTopic[], fresh: false };
+  const { profession, comparison, evidence: internal } = professionContext(input.profession, input.catalog, input.grade, plan.topics, plan.fresh, question, input.enableAn04Demo);
+  const topics = plan.topics.filter((topic) => ageAllowsTopic(profession.age_group, topic));
   if (!topics.length) {
     return present("insufficient_data", "Для твоего возраста здесь можно разобрать задачи профессии и способы попробовать их. О какой задаче хочешь узнать?");
   }
   const needed = topics.filter((topic) => !internal.some((item) => item.topic === topic && item.record));
   const external = await findAssistantEvidence(input.search, profession.name, needed);
-  const evidence = [...internal, ...external].filter((item) => item.record && topics.includes(item.topic));
-  if (!evidence.length) return present("insufficient_data", noData);
+  const evidence = internal.filter((item) => item.record && topics.includes(item.topic));
+  const externalNotice = "Поиск нашёл страницы по теме. Сведения из выдачи требуют проверки на странице источника.";
+  if (!evidence.length) {
+    return present("insufficient_data", external.length ? `${noData} ${externalNotice}` : noData,
+      external.map(({ source }) => source));
+  }
 
   const response = await input.getClient().chat([
     { role: "system", content: await loadAssistantPrompt() },
     { role: "user", content: JSON.stringify({
-      profession, question, history, topics,
-      missing_topics: decision.topics.filter((topic) => !evidence.some((item) => item.topic === topic)),
+      profession, comparison, question, history, topics,
+      missing_topics: plan.topics.filter((topic) => !evidence.some((item) => item.topic === topic)),
       evidence: evidence.map(({ ref, topic, source, record }) => ({ ref, topic, type: source.type, record })),
     }) },
   ], { timeoutMs: 30_000, deadlineAt, maxAttempts: 1, maxTokens: 650, temperature: 0.2, responseFormat: assistantResponseFormat });
@@ -92,22 +102,36 @@ export async function answerProfessionQuestion(input: {
   const selectedEvidence = selected.filter((item) => item !== undefined);
   const sources = selectedEvidence.map(({ source }) => source);
   const covered = new Set<AssistantTopic>();
+  const career = selectedEvidence.filter(({ topic }) => topic === "profession");
   const paragraphs = selectedEvidence.flatMap((item, index) => {
     if (item.topic === "profession" && item.source.type === "internal") {
       const explanation = parsed.answer.trim();
-      if (!explanation || !isSafeProse(explanation, item.record)) throw new Error("assistant_invalid_prose");
+      if (!explanation || !isSafeProse(explanation, item.record)) {
+        if (plan.topics.some((topic) => !topics.includes(topic))) return [`${item.record} [${index + 1}]`];
+        throw new Error("assistant_invalid_prose");
+      }
+      if (item !== career[0]) return [];
+      if (comparison && career.length < 2) {
+        return ["Для сравнения нужно подтвердить сведения об обеих профессиях."];
+      }
+      const names = new Set(assistantTerms([profession.name, comparison?.name].filter(Boolean).join(" ")));
+      const terms = new Set(assistantTerms(career.map((entry) => entry.record).join(" ")).filter((word) => !names.has(word)));
+      const hasAnchor = assistantTerms(explanation).some((word) => terms.has(word));
+      const personalChoice = /(?:мне|я).{0,24}(?:выбрать|подходит)/iu.test(question) &&
+        /(?:выбор|решение).{0,18}(?:за тобой|оста[её]тся)/iu.test(explanation);
+      if (!hasAnchor && !personalChoice) return [`${item.record} [${index + 1}]`];
       covered.add(item.topic);
-      return [`${explanation} [${index + 1}]`];
+      const citations = career.map((entry) => `[${selectedEvidence.indexOf(entry) + 1}]`).join(" ");
+      return [`${explanation} ${citations}`];
     }
-    if (!decision.fresh || item.source.type !== "external") covered.add(item.topic);
-    return [item.source.type === "external"
-      ? `Внешняя выдержка. «${item.record}» [${index + 1}]`
-      : `${item.record} [${index + 1}]`];
+    covered.add(item.topic);
+    return [`${item.record} [${index + 1}]`];
   });
-  if (sources.some(({ type }) => type === "external")) {
-    paragraphs.push("Выдержка помогает найти источник. Актуальные условия и даты уточни на его странице.");
+  if (external.length) {
+    sources.push(...external.map(({ source }) => source));
+    paragraphs.push(externalNotice);
   }
-  const incomplete = parsed.status === "insufficient_data" || decision.topics.some((topic) => !covered.has(topic));
+  const incomplete = parsed.status === "insufficient_data" || plan.topics.some((topic) => !covered.has(topic));
   if (incomplete) paragraphs.push(noData);
   return present(incomplete ? "insufficient_data" : "success", paragraphs.join("\n\n"), sources);
 }

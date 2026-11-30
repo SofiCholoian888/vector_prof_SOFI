@@ -1,0 +1,73 @@
+/* FE-02 · Загрузка PDF «Билет в будущее» */
+.import-card{padding:34px 38px 30px;background:linear-gradient(135deg,#fff,#f6f9ff);border:1px solid #fff;border-radius:32px;box-shadow:0 18px 50px #4c65aa1c;min-width:0}
+.import-head{display:flex;gap:18px;align-items:flex-start;justify-content:space-between}
+.import-head>div{min-width:0}
+.import-head img{width:112px;height:auto;flex:none}
+.import-eyebrow{display:block;color:#157c94;font-size:11px;font-weight:800;letter-spacing:1px}
+.import-head h1{font-size:clamp(25px,3.4vw,38px);line-height:1.14;letter-spacing:-1px;margin:12px 0 12px;color:#101943}
+.import-head p{margin:0;color:#4a587a;font-size:15px;line-height:1.6;max-width:680px}
+.import-limits{margin:20px 0 18px;padding:16px 18px;border-radius:18px;background:#f1f7ff;border:1px solid #d3e3f8}
+.import-limits b{display:block;font-size:13px;color:#1c3563;margin-bottom:6px}
+.import-limits ul{margin:0 0 6px;padding-left:18px;color:#3f4f70;font-size:13px;line-height:1.6}
+.import-limits small{font-size:12px;color:#5f6f8f;line-height:1.45;display:block}
+.import-grade{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:16px}
+.import-grade label{font-weight:750;font-size:14px;color:#22315f}
+.import-grade select{padding:11px 16px;border:1px solid #c9d8f1;border-radius:13px;background:#fff;min-width:150px;font-size:14px}
+.import-grade small{flex:1 1 220px;font-size:12px;color:#66748f;line-height:1.45}
+.import-drop{position:relative;border:2px dashed #c3d5ef;border-radius:22px;background:#fbfdff;padding:18px;transition:border-color .18s,background .18s}
+.import-drop.dragging{border-color:#5b9fe0;background:#f2f9ff}
+.import-drop.has-file{border-style:solid;border-color:#cfe0f6}
+.import-file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.import-file-input:focus-visible+.import-file-label{outline:2px solid #5b9fe0;outline-offset:3px;border-radius:14px}
+.import-file-label{display:flex;align-items:center;gap:14px;padding:10px;cursor:pointer;border-radius:14px}
+.import-file-input:disabled+.import-file-label{cursor:not-allowed;opacity:.6}
+.import-file-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:linear-gradient(130deg,#6631e2,#0adca1);color:#fff;font-size:22px;font-weight:800;flex:none}
+.import-file-label b{display:block;font-size:15px;color:#15234c}
+.import-file-label small{display:block;font-size:12px;color:#66748f;margin-top:3px}
+.import-file-card{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px;padding:13px 15px;border-radius:15px;background:#fff;border:1px solid #dde8f8;box-shadow:0 4px 14px #2f46800d}
+.import-file-card>div{min-width:0}
+.import-file-card b{display:block;font-size:14px;color:#15234c;overflow-wrap:anywhere}
+.import-file-card span{font-size:12px;color:#66748f}
+.import-file-actions{display:flex;gap:12px;flex-wrap:wrap}
+.import-link{border:0;background:none;color:#1b64bd;font-weight:750;font-size:13px;padding:4px 0;text-decoration:underline;text-decoration-style:dotted}
+.import-link-quiet{color:#66748f;text-decoration:none}
+.import-link:hover:not(:disabled){color:#0b4fa3}
+.import-error{margin:12px 0 0;padding:12px 15px;border-radius:14px;background:#fff0ee;border:1px solid #f3bfb8;color:#a3322b;font-size:13px;line-height:1.5;font-weight:650}
+.import-notice{margin:12px 0 0;padding:12px 15px;border-radius:14px;background:#eefbf6;border:1px solid #c5ecdd;color:#1d6a54;font-size:13px;line-height:1.5}
+.import-progress{margin:14px 0 0;padding:15px 17px;border-radius:16px;background:#f5f9ff;border:1px solid #dae7f9}
+.import-progress-bar{height:7px;border-radius:8px;background:#e2ebf9;overflow:hidden}
+.import-progress-bar span{display:block;width:38%;height:100%;border-radius:8px;background:linear-gradient(90deg,#00c99e,#6655ed);animation:import-slide 1.4s ease-in-out infinite}
+@keyframes import-slide{0%{transform:translateX(-100%)}100%{transform:translateX(280%)}}
+@media(prefers-reduced-motion:reduce){.import-progress-bar span{animation:none;width:100%}}
+.import-progress p{margin:10px 0 4px;font-size:13px;font-weight:700;color:#22315f}
+.import-status{margin:16px 0 0;padding:16px 18px;border-radius:18px;background:#fff;border:1px solid #e0e9f8;box-shadow:0 5px 18px #2f46800d}
+.import-status-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.import-status-head b{font-size:14px;color:#15234c;overflow-wrap:anywhere}
+.import-badge{font-size:11px;font-weight:800;letter-spacing:.3px;padding:5px 11px;border-radius:20px;background:#eef2fb;color:#3f4f70;white-space:nowrap}
+.import-badge-completed{background:#e4f8ef;color:#1b6a4f}
+.import-badge-failed{background:#fdecea;color:#a3322b}
+.import-badge-processing,.import-badge-queued{background:#e9f2ff;color:#1b5fa8}
+.import-status dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px;margin:12px 0 0}
+.import-status dl>div{min-width:0}
+.import-status dt{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#7484a3;font-weight:750}
+.import-status dd{margin:3px 0 0;font-size:13px;font-weight:700;color:#22315f}
+.import-next{margin-top:13px;padding-top:12px;border-top:1px dashed #dbe5f6}
+.import-next b{font-size:13px;color:#22315f}
+.import-next ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.55;color:#4a587a}
+.import-continue{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.import-muted{font-size:12px;color:#66748f;flex:1 1 220px;line-height:1.45}
+.import-status-actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px dashed #e2eafb}
+.import-message{margin:14px 0 0;padding:14px 16px;border-radius:16px;background:#fff2f1;border:1px solid #f3c4be;color:#a3322b}
+.import-message p{margin:0;font-size:13px;line-height:1.55;font-weight:650}
+.import-message small{display:block;margin-top:7px;font-size:12px;line-height:1.5;color:#8a5049}
+.import-message-info{background:#f1f7ff;border-color:#cfdff6;color:#2a477a}
+.import-message-info small{color:#4f668f}
+.import-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px}
+.import-footnote{margin:14px 0 0;font-size:12px;line-height:1.55;color:#6b7896}
+@media(max-width:700px){
+  .import-card{padding:22px 16px;border-radius:24px}
+  .import-head img{display:none}
+  .import-actions .pill{width:100%;text-align:center}
+  .import-drop{padding:12px}
+  .import-file-label{padding:4px}
+}

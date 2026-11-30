@@ -21,6 +21,8 @@ const publicRoutes = [
   "health",
   "professions",
   "professions/[id]",
+  "self-guided-steps",
+  "self-guided-steps/[stepId]",
   "trials",
 ];
 function source(route: string): string {

@@ -168,4 +168,100 @@ test("education route stays on the header session and keeps the newer version", 
   assert.equal(outdated.status, 503);
   schemaMissing = false;
   assert.equal(rows.get(`${SESSION_A}|${PROFESSION}`)?.version, 2);
+
+  const createdStep = await route.PUT(request(SESSION_A, {
+    professionKey: "prof_005",
+    completed: [0],
+    saved: ["trial_011", "step_001"],
+    version: null,
+  }) as never);
+  assert.equal(createdStep.status, 201);
+  const createdStepBody = await createdStep.json();
+  assert.deepEqual(createdStepBody.saved, ["trial_011", "step_001"]);
+  assert.equal(createdStepBody.saved.includes("Собери в симуляторе батарейку, лампу и выключатель."), false);
+
+  const reread = await route.GET(request(SESSION_A, undefined, "prof_005") as never);
+  assert.equal(reread.status, 200);
+  assert.deepEqual((await reread.json()).saved, ["trial_011", "step_001"]);
+
+  const rereadOther = await route.GET(request(SESSION_B, undefined, "prof_005") as never);
+  assert.equal(rereadOther.status, 404);
+
+  const again = await route.PUT(request(SESSION_A, {
+    professionKey: "prof_005",
+    completed: [0],
+    saved: ["trial_011", "step_001"],
+    version: 1,
+  }) as never);
+  assert.equal(again.status, 200);
+  assert.deepEqual((await again.json()).saved, ["trial_011", "step_001"]);
+  assert.equal(rows.get(`${SESSION_A}|prof_005`)?.version, 2);
+
+  const duplicate = await route.PUT(request(SESSION_A, {
+    professionKey: "prof_005",
+    completed: [0],
+    saved: ["step_001", "STEP_001"],
+    version: 2,
+  }) as never);
+  assert.equal(duplicate.status, 422);
+  assert.deepEqual(rows.get(`${SESSION_A}|prof_005`)?.saved_ids, ["trial_011", "step_001"]);
+
+  const unknown = await route.PUT(request(SESSION_A, {
+    professionKey: "prof_005",
+    completed: [0],
+    saved: ["step_999"],
+    version: 2,
+  }) as never);
+  assert.equal(unknown.status, 422);
+  assert.equal((await unknown.json()).error, "unknown_step");
+  assert.equal(rows.get(`${SESSION_A}|prof_005`)?.version, 2);
+
+  const wrongProfession = await route.PUT(request(SESSION_A, {
+    professionKey: "prof_030",
+    completed: [],
+    saved: ["step_001"],
+    version: null,
+  }) as never);
+  assert.equal(wrongProfession.status, 422);
+  assert.equal((await wrongProfession.json()).error, "step_profession_mismatch");
+  assert.equal(rows.has(`${SESSION_A}|prof_030`), false);
+
+  const withoutProfession = await route.PUT(request(SESSION_A, {
+    professionKey: "none",
+    completed: [],
+    saved: ["step_001"],
+    version: null,
+  }) as never);
+  assert.equal(withoutProfession.status, 422);
+  assert.equal((await withoutProfession.json()).error, "step_requires_profession");
+
+  const uuidProfession = await route.PUT(request(SESSION_A, {
+    professionKey: PROFESSION,
+    completed: [0, 2],
+    saved: ["step_001"],
+    version: 2,
+  }) as never);
+  assert.equal(uuidProfession.status, 422);
+  assert.equal((await uuidProfession.json()).error, "step_requires_profession");
+  assert.deepEqual(rows.get(`${SESSION_A}|${PROFESSION}`)?.saved_ids, ["program:prog_024"]);
+
+  const foreign = await route.PUT(request(SESSION_B, {
+    professionKey: "prof_005",
+    completed: [1],
+    saved: ["step_001"],
+    version: 2,
+  }) as never);
+  assert.equal(foreign.status, 404);
+  assert.deepEqual(rows.get(`${SESSION_A}|prof_005`)?.saved_ids, ["trial_011", "step_001"]);
+
+  const otherSession = await route.PUT(request(SESSION_B, {
+    professionKey: "prof_005",
+    completed: [],
+    saved: ["step_001"],
+    version: null,
+  }) as never);
+  assert.equal(otherSession.status, 201);
+  assert.deepEqual((await otherSession.json()).saved, ["step_001"]);
+  assert.deepEqual(rows.get(`${SESSION_A}|prof_005`)?.saved_ids, ["trial_011", "step_001"]);
+  assert.equal((await route.PUT(request(null, { professionKey: "prof_005", completed: [], saved: ["step_001"], version: 1 }) as never)).status, 401);
 });

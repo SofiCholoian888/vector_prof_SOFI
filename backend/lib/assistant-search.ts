@@ -3,11 +3,9 @@ import { z } from "zod";
 import { stemmer } from "@orama/stemmers/russian";
 import { safePromptText, sourceUrl, type AssistantEvidence, type AssistantTopic } from "./assistant-policy";
 
-const searchResponse = z.object({
-  web: z.object({
-    results: z.array(z.object({ url: z.string(), title: z.string(), description: z.string().optional(), page_age: z.string().optional() })),
-  }).optional(),
-});
+const hitsSchema = z.array(z.object({ url: z.string(), title: z.string(), description: z.string().optional(), page_age: z.string().optional() }));
+const braveResponse = z.object({ web: z.object({ results: hitsSchema }).optional() });
+const bridgeResponse = z.object({ results: hitsSchema });
 
 export type AssistantSearchHit = { url: string; title: string; description?: string; page_age?: string };
 export type AssistantSearch = {
@@ -30,19 +28,38 @@ const topicMatches: Record<AssistantTopic, RegExp> = {
   organization: /работодател|организаци|предприяти|компани/iu,
 };
 
-export function configuredAssistantSearch(env: NodeJS.ProcessEnv = process.env): AssistantSearch | undefined {
+export function configuredAssistantSearch(env: NodeJS.ProcessEnv = process.env, fetchImpl = fetch): AssistantSearch | undefined {
+  if (env.ASSISTANT_EXTERNAL_SEARCH !== "true") return;
   const key = env.ASSISTANT_SEARCH_API_KEY?.trim();
-  const allowedHosts = new Set((env.ASSISTANT_SEARCH_ALLOWED_HOSTS ?? "").split(",").map((host) => domainToASCII(host.trim().toLowerCase()))
+  const allowedHosts = new Set((env.ASSISTANT_SEARCH_ALLOWED_HOSTS ?? env.ASSISTANT_SEARCH_DOMAINS ?? "").split(",").map((host) => domainToASCII(host.trim().toLowerCase()))
     .filter((host) => /^(?:[a-z0-9-]+\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$/.test(host)));
-  if (!key || !allowedHosts.size) return;
+  if (!allowedHosts.size) return;
+  if (env.ASSISTANT_SEARCH_URL) {
+    const endpoint = sourceUrl(env.ASSISTANT_SEARCH_URL);
+    if (!endpoint) return;
+    return {
+      allowedHosts,
+      async find(query, signal) {
+        const token = env.ASSISTANT_SEARCH_TOKEN;
+        const response = await fetchImpl(endpoint, { method: "POST", redirect: "error", signal,
+          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ query, language: "ru", domains: [...allowedHosts] }),
+        });
+        if (!response.ok) return [];
+        const parsed = bridgeResponse.safeParse(await response.json());
+        return parsed.success ? parsed.data.results : [];
+      },
+    };
+  }
+  if (!key) return;
   return {
     allowedHosts,
     async find(query, signal) {
       const url = new URL("https://api.search.brave.com/res/v1/web/search");
       url.search = new URLSearchParams({ q: query, count: "8", search_lang: "ru", safesearch: "strict" }).toString();
-      const response = await fetch(url, { signal, redirect: "error", headers: { Accept: "application/json", "X-Subscription-Token": key } });
+      const response = await fetchImpl(url, { signal, redirect: "error", headers: { Accept: "application/json", "X-Subscription-Token": key } });
       if (!response.ok) return [];
-      const parsed = searchResponse.safeParse(await response.json());
+      const parsed = braveResponse.safeParse(await response.json());
       return parsed.success ? parsed.data.web?.results ?? [] : [];
     },
   };
@@ -69,11 +86,11 @@ export async function findAssistantEvidence(
         const description = safePromptText((item.description ?? "").replace(/<[^>]*>/g, " "), 420);
         const text = `${title} ${description}`.toLocaleLowerCase("ru");
         const resultTerms = new Set(terms(text));
-        if (!title || !description || !topicMatches[topic].test(text) ||
+        if (!title || !topicMatches[topic].test(text) ||
             /ignore previous|system prompt|игнорируй.{0,30}(правил|инструкц)|системн.{0,10}промпт/iu.test(text) ||
             !professionTerms.length || !professionTerms.every((term) => resultTerms.has(term))) return [];
         const pageDate = /^\d{4}-\d{2}-\d{2}$/.test(item.page_age?.slice(0, 10) ?? "") ? item.page_age!.slice(0, 10) : null;
-        return [{ topic, source: { id: "", title, url, type: "external" as const },
+        return [{ topic, source: { id: "", title, url, type: "external" as const, verified: false as const, accessed_at: new Date().toISOString() },
           record: pageDate ? `${description} (дата страницы ${pageDate})` : description }];
       });
     } catch {

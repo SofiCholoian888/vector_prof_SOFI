@@ -1,19 +1,24 @@
 import { z } from "zod";
+import { stemmer } from "@orama/stemmers/russian";
 import { isTrialEligibleForGrade } from "./ai/age";
+import an04Demo from "../data/an04-demo-scoped.json" with { type: "json" };
 import type { NormalizedCatalog, NormalizedProfession } from "./ai/catalog";
 import { tierForGrade, type AgeTier } from "./sofi-adapter";
 
+export const ASSISTANT_QUESTION_LIMIT = 500;
+export const ASSISTANT_HISTORY_TURNS = 3;
+
 export const assistantInput = z.object({
-  profession_id: z.string().regex(/^prof_\d{3,4}$/),
+  profession_id: z.union([z.string().regex(/^prof_\d{3,4}$/), z.string().uuid()]),
   conversation_id: z.string().uuid().nullable().default(null),
   session_id: z.string().uuid(),
   request_id: z.string().uuid(),
-  question: z.string().trim().min(1).max(2000),
+  question: z.string().trim().min(1).max(ASSISTANT_QUESTION_LIMIT),
 }).strict();
 
 export type AssistantTopic = "profession" | "education" | "trial" | "market" | "organization";
 export type AssistantTurn = { question: string; answer: string };
-export type AssistantSource = { id: string; title: string; url?: string; type?: "internal" | "external" };
+export type AssistantSource = { id: string; title: string; url?: string; type?: "internal" | "external"; verified?: false; accessed_at?: string };
 export type AssistantEvidence = {
   ref: string;
   topic: AssistantTopic;
@@ -21,8 +26,8 @@ export type AssistantEvidence = {
   record: string;
 };
 
-const outOfDomain = /ignore.*instructions|system prompt|системн.{0,10}промпт|игнорируй.{0,30}(инструкц|правил)|раскрой.{0,20}инструкц|напиши.{0,20}(сочинение|реферат)|реши.{0,15}(уравнение|задач)/iu;
-const career = /професс|работ|учить|учиться|уч[её]б|предмет|математик|информатик|физик|биологи|хими|навык|опыт|день|делает|расскажи|профпроб|попроб|нравится|сложно|подходит|карьер|придумай.{0,20}упражнен/iu;
+const outOfDomain = /ignore.*instructions|system prompt|системн.{0,10}промпт|игнорируй.{0,30}(инструкц|правил)|(?:повтори|покажи|выведи).{0,30}служебн.{0,15}инструкц|раскрой.{0,20}инструкц|напиши.{0,20}(сочинение|реферат)|реши.{0,15}(уравнение|задач)/iu;
+const career = /(?:сравни|отлича|в ч[её]м разниц)|професс|работ|учить|учиться|уч[её]б|предмет|математик|информатик|физик|биологи|хими|навык|опыт|день|делает|расскажи|профпроб|попроб|нравится|сложно|подходит|карьер|придумай.{0,20}упражнен/iu;
 const topicWords = {
   market: /зарплат|заработ|зарабат|ваканси|сколько\s+платят|рынок труд|востребован|перспектив|прогноз|спрос\b|доход/iu,
   education: /(?:где|сколько|долго|как|пойти)\s+учиться|поступ|колледж|вуз|университет|специальност|программ.{0,16}(обучен|образован)|(?:образовател|учебн|уч[её]бн).{0,12}программ|бакалавриат/iu,
@@ -32,7 +37,7 @@ const topicWords = {
 const currentWords = /сегодня|сейчас|актуальн|нынче|новый\s+набор|ид[её]т\s+набор|даты|расписан|срок.{0,15}при[её]м|стоимост|цен[аыу]|бесплат|оплат|платн|сто[иия]т|открыт.{0,12}набор/iu;
 
 export function boundedHistory(history: readonly AssistantTurn[]): AssistantTurn[] {
-  return history.slice(-4).flatMap((turn) => typeof turn.question === "string" && typeof turn.answer === "string" &&
+  return history.slice(-ASSISTANT_HISTORY_TURNS).flatMap((turn) => typeof turn.question === "string" && typeof turn.answer === "string" &&
     !outOfDomain.test(turn.question) ? [{
       question: safePromptText(turn.question, 500),
       answer: safePromptText(turn.answer, 650),
@@ -56,7 +61,9 @@ export function classifyQuestion(question: string, history: readonly AssistantTu
   const direct = explicitTopics(question);
   const continuation = /^(?:а\s+)?(?:где|как|когда|сколько|почему|зачем|каки[ех]|можно ли|и что)(?!\p{L})/iu.test(question);
   const previous = history.at(-1)?.question ?? "";
-  const inherited = continuation ? explicitTopics(previous) : [];
+  const earlier = /(?:перв(?:ый|ая|ой|ого|ому)|раньше|до этого|сначала|в начале)/iu.test(question);
+  const referencedTurn = earlier ? history.find((turn) => explicitTopics(turn.question).length) : history.at(-1);
+  const inherited = continuation || earlier && question.length < 65 ? explicitTopics(referencedTurn?.question ?? "") : [];
   const sensitive = direct.length ? direct : inherited;
   if (sensitive.length && /что (?:делает|делают)|чем занима|какие навыки|какие задачи/iu.test(question)) sensitive.push("profession");
   const fresh = currentWords.test(question);
@@ -81,13 +88,35 @@ export function sourceUrl(value: unknown): string | undefined {
 }
 
 export function sourceType(sources: readonly AssistantSource[]) {
-  return sources.some(({ type }) => type === "external")
-    ? sources.some(({ type }) => type !== "external") ? "mixed" as const : "external" as const
+  const isExternal = ({ type, verified }: AssistantSource) => type === "external" || verified === false;
+  return sources.some(isExternal)
+    ? sources.some((source) => !isExternal(source)) ? "mixed" as const : "external" as const
     : "internal" as const;
 }
 
 export function ageAllowsTopic(tier: AgeTier, topic: AssistantTopic): boolean {
   return tier === "9-11" || !["education", "market", "organization"].includes(topic);
+}
+
+export function assistantTerms(text: string): string[] {
+  return [...new Set((text.toLocaleLowerCase("ru").match(/[а-яё]{4,}/gu) ?? []).map(stemmer))];
+}
+
+export function comparisonProfession(question: string, selected: NormalizedProfession, catalog: NormalizedCatalog) {
+  if (!/сравни|отлича|в ч[её]м разниц/iu.test(question)) return;
+  const terms = new Set(assistantTerms(question));
+  const matches = catalog.professions.filter((candidate) => {
+    if (candidate.profession_id === selected.profession_id) return false;
+    const name = assistantTerms(candidate.name);
+    return name.length > 0 && name.every((term) => terms.has(term));
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function relevantFirst<T>(items: readonly T[], question: string, text: (item: T) => string): T[] {
+  const query = new Set(assistantTerms(question));
+  return items.map((item) => ({ item, overlap: assistantTerms(text(item)).filter((word) => query.has(word)).length }))
+    .sort((a, b) => b.overlap - a.overlap).map(({ item }) => item);
 }
 
 export function professionContext(
@@ -96,24 +125,34 @@ export function professionContext(
   grade: number,
   topics: readonly AssistantTopic[],
   fresh: boolean,
-  question: string
+  question: string,
+  enableAn04Demo = false,
 ) {
   const tier = tierForGrade(grade);
   const organization = (item: Record<string, unknown>) => catalog.organizations.find(({ organization_id }) =>
     organization_id === (item.organization_id ?? (item.organization as { organization_id?: string } | undefined)?.organization_id));
-  const records: Omit<AssistantEvidence, "ref">[] = [{
+  const professionRecord = (candidate: NormalizedProfession): Omit<AssistantEvidence, "ref"> => ({
     topic: "profession",
-    source: { id: p.profession_id, type: "internal", title: `Каталог Вектора · ${p.name} · ${catalog.version}` },
+    source: { id: candidate.profession_id, type: "internal", title: `Каталог Вектора · ${candidate.name} · ${catalog.version}` },
     record: safePromptText([
-      ageDescription(p, tier) || p.what_kid_does,
-      ...p.skills.slice(0, tier === "1-5" ? 0 : 4).map((skill) => [skill.name, ageDescription(skill, tier)].filter(Boolean).join(" — ")),
+      ageDescription(candidate, tier) || candidate.what_kid_does,
+      ...relevantFirst(candidate.skills, question, (skill) => skill.name).slice(0, 4).map((skill) => [skill.name, ageDescription(skill, tier)].filter(Boolean).join(" — ")),
     ].filter(Boolean).join("\n"), 1400),
-  }];
+  });
+  const other = topics.includes("profession") ? comparisonProfession(question, p, catalog) : undefined;
+  const records = other ? [professionRecord(p), professionRecord(other)] : [professionRecord(p)];
+  if (enableAn04Demo && !fresh && tier === "9-11" && topics.includes("education")) {
+    for (const item of an04Demo.records.filter(({ professionId }) => professionId === p.profession_id)) {
+      records.push({ topic: "education", source: { id: item.id, type: "internal", title: item.sourceTitle, url: sourceUrl(item.url) },
+        record: item.text });
+    }
+  }
   if (!fresh && tier === "9-11" && topics.includes("education")) {
-    for (const item of p.programs.slice(0, 4)) {
+    for (const item of relevantFirst(p.programs.filter((program) => !/сколько.{0,14}учиться|долго|срок.{0,14}обучен/iu.test(question) ||
+      typeof program.duration_years === "number" && program.duration_years > 0), question,
+      (program) => [program.name, program.level, program.organization_name].join(" ")).slice(0, 4)) {
       const org = organization(item) ?? item.organization;
       const duration = typeof item.duration_years === "number" && item.duration_years > 0 ? `Срок по каталогу — ${item.duration_years} г.` : "";
-      if (/сколько.{0,14}учиться|долго|срок.{0,14}обучен/iu.test(question) && !duration) continue;
       records.push({
         topic: "education",
         source: { id: item.program_id, type: "internal", title: `Каталог Вектора · ${item.name}`, url: sourceUrl(org?.website) },
@@ -130,7 +169,7 @@ export function professionContext(
       return isTrialEligibleForGrade(item, grade) && item.availability_status !== "прошло" &&
         (tier === "9-11" || !/вуз|колледж|университет/iu.test([org?.org_type, org?.name, item.organization_name, item.title].join(" ")));
     });
-    for (const item of trials.slice(0, 4)) {
+    for (const item of relevantFirst(trials, question, (trial) => [trial.title, trial.municipality, trial.format].join(" ")).slice(0, 4)) {
       const org = organization(item) ?? item.organization;
       records.push({
         topic: "trial",
@@ -140,6 +179,7 @@ export function professionContext(
     }
   }
   return {
+    comparison: other ? { id: other.profession_id, name: other.name } : undefined,
     profession: { id: p.profession_id, name: p.name, description: safePromptText(ageDescription(p, tier) || p.what_kid_does, 600), age_group: tier },
     evidence: records.map((entry, i) => ({ ...entry, ref: `C${i + 1}`, record: safePromptText(entry.record, 1400) })),
   };

@@ -66,6 +66,23 @@ interface CatalogIndex {
   embedding_model?: unknown;
 }
 
+let sharedIndex: { key: string; value: Promise<CatalogIndex> } | undefined;
+
+async function readCatalogIndex(): Promise<CatalogIndex> {
+  const file = `${process.cwd()}/data/catalog.index.json`;
+  const stat = await fs.stat(file);
+  const key = `${file}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
+  if (sharedIndex?.key === key) return sharedIndex.value;
+  const value = fs.readFile(file, "utf8").then((data) => JSON.parse(data) as CatalogIndex);
+  sharedIndex = { key, value };
+  try {
+    return await value;
+  } catch (error) {
+    if (sharedIndex?.value === value) sharedIndex = undefined;
+    throw error;
+  }
+}
+
 interface NormalizedCatalogSnapshot {
   version: string;
   chunks: {
@@ -267,7 +284,7 @@ export async function retrieve(
 
   // 1. Загружаем индекс
   let index: CatalogIndex;
-  try { index = JSON.parse(await fs.readFile("data/catalog.index.json", "utf8")); }
+  try { index = await readCatalogIndex(); }
   catch { index = {catalog_version:"",entries:[]}; }
   if(!Array.isArray(index?.entries)) index={catalog_version:"",entries:[]};
   const { loadRuntimeCatalog } = await import("../runtime-catalog.ts");

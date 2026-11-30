@@ -59,8 +59,29 @@ function dropInvalidOptionalSections(raw: string, errors: string[]): string {
     if (match) invalidIndustries.add(Number(match[1] ?? match[2]));
   }
   const invalidPathNote = errors.some((error) => error.startsWith("path_note:"));
-  if (!invalidPathNote && !invalidIndustries.size) return raw;
+  const nextStepErrors = errors.filter((error) => error.startsWith("next_step:"));
+  const longStep = /^next_step: предложение превышает (\d+) слов$/u.exec(nextStepErrors[0] ?? "");
+  const trimStep = longStep && nextStepErrors.every((error) => error === longStep[0]);
+  const visibleRefs = errors.flatMap((error) => {
+    const match = /^hypotheses\[(\d+)\]\.why: не показывай в объяснении техническую ссылку на ответ$/u.exec(error);
+    return match ? [Number(match[1])] : [];
+  });
+  if (!invalidPathNote && !invalidIndustries.size && !trimStep && !visibleRefs.length) return raw;
   const data = JSON.parse(extractJson(raw));
+  for (const index of visibleRefs) {
+    const item = data.hypotheses?.[index];
+    if (typeof item?.why !== "string") continue;
+    item.why = item.why.replace(
+      /((?:^|[^\p{L}])ответ(?:а|е|у|ом)?)(?:\s+на)?\s+[AА](?:\d{1,3}|один|два|три|четыре|пять|шесть|семь|восемь|девять|десять)(?![\p{L}\d])/giu,
+      "$1",
+    );
+  }
+  if (trimStep && typeof data.next_step === "string") {
+    const limit = Number(longStep[1]);
+    const sentences = (data.next_step as string).match(/[^.!?]+[.!?]*/gu) ?? [];
+    const firstLong = sentences.findIndex((sentence) => sentence.trim().split(/\s+/u).length > limit);
+    if (firstLong !== -1) data.next_step = sentences.slice(0, firstLong).join("").trim();
+  }
   if (invalidPathNote && typeof data.path_note === "string") data.path_note = "";
   if (invalidIndustries.size && Array.isArray(data.industries)) {
     data.industries = data.industries.filter((_: unknown, index: number) => !invalidIndustries.has(index));

@@ -31,6 +31,8 @@ const option = (name) => flags.find((flag) => flag.startsWith(`--${name}=`))?.sp
 const modeFlag = option("mode") ?? "lexical";
 const pipeline = option("pipeline") ?? "retrieval_only";
 const cap = option("max-tokens");
+const candidateLimit = option("candidate-limit");
+if (candidateLimit !== undefined && (!/^\d+$/.test(candidateLimit) || Number(candidateLimit) < 1)) throw new Error("--candidate-limit must be positive");
 if (cap !== undefined && (!/^\d+$/.test(cap) || Number(cap) < 1)) throw new Error("--max-tokens must be positive");
 if (!["semantic", "lexical"].includes(modeFlag) || !["full", "retrieval_only"].includes(pipeline)) {
   throw new Error("Use --mode=semantic|lexical and --pipeline=full|retrieval_only");
@@ -190,6 +192,7 @@ async function runProfile(profile, variant) {
     fullResponse = await runSofiPipeline({ prepared, professions:[] }, {
       onRetrieval: (value) => { retrieval = value; },
       onGeneration: (event) => generationEvents.push(event),
+      ...(candidateLimit && { candidateLimit: Number(candidateLimit) }),
       retrievalOnly:pipeline === "retrieval_only",
       diversification:option("diversification"),
       maxTokens:cap ? Number(cap) : undefined,
