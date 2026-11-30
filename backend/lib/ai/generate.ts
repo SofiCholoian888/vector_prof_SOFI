@@ -52,6 +52,12 @@ function normalizeModelResponse(raw: string, context: ValidationContext): string
   return JSON.stringify(data);
 }
 
+function prefixBeforeLongSentence(text: string, limit: number): string {
+  const sentences = text.match(/[^.!?]+[.!?]*/gu) ?? [];
+  const firstLong = sentences.findIndex((sentence) => sentence.trim().split(/\s+/u).length > limit);
+  return firstLong === -1 ? text : sentences.slice(0, firstLong).join("").trim();
+}
+
 function dropInvalidOptionalSections(raw: string, errors: string[], tier: ValidationContext["tier"]): string {
   const invalidIndustries = new Set<number>();
   const invalidInterests = new Set<number>();
@@ -70,11 +76,14 @@ function dropInvalidOptionalSections(raw: string, errors: string[], tier: Valida
   const nextStepErrors = errors.filter((error) => error.startsWith("next_step:"));
   const longStep = /^next_step: предложение превышает (\d+) слов$/u.exec(nextStepErrors[0] ?? "");
   const trimStep = longStep && nextStepErrors.every((error) => error === longStep[0]);
+  const summaryErrors = errors.filter((error) => error.startsWith("summary:"));
+  const longSummary = /^summary: предложение превышает (\d+) слов$/u.exec(summaryErrors[0] ?? "");
+  const trimSummary = tier === "1-5" && longSummary && summaryErrors.every((error) => error === longSummary[0]);
   const visibleRefs = errors.flatMap((error) => {
     const match = /^hypotheses\[(\d+)\]\.why: не показывай в объяснении техническую ссылку на ответ$/u.exec(error);
     return match ? [Number(match[1])] : [];
   });
-  if (!invalidPathNote && !invalidIndustries.size && !trimStep && !visibleRefs.length &&
+  if (!invalidPathNote && !invalidIndustries.size && !trimStep && !trimSummary && !visibleRefs.length &&
       !invalidInterests.size && !invalidActivities.size) return raw;
   const data = JSON.parse(extractJson(raw));
   for (const index of visibleRefs) {
@@ -86,10 +95,11 @@ function dropInvalidOptionalSections(raw: string, errors: string[], tier: Valida
     );
   }
   if (trimStep && typeof data.next_step === "string") {
-    const limit = Number(longStep[1]);
-    const sentences = (data.next_step as string).match(/[^.!?]+[.!?]*/gu) ?? [];
-    const firstLong = sentences.findIndex((sentence) => sentence.trim().split(/\s+/u).length > limit);
-    if (firstLong !== -1) data.next_step = sentences.slice(0, firstLong).join("").trim();
+    data.next_step = prefixBeforeLongSentence(data.next_step, Number(longStep[1]));
+  }
+  if (trimSummary && typeof data.summary === "string") {
+    const prefix = prefixBeforeLongSentence(data.summary, Number(longSummary[1]));
+    if (/[.!?]$/u.test(prefix)) data.summary = prefix;
   }
   if (invalidPathNote && typeof data.path_note === "string") data.path_note = "";
   if (invalidIndustries.size && Array.isArray(data.industries)) {

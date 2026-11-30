@@ -115,9 +115,13 @@ async function getEmbeddings(
   }
 
   try {
+    // The general group repeats the thematic answers. Reuse one vector per
+    // exact input so repeated text cannot create a different evidence winner.
+    const uniqueTexts = [...new Set(texts)];
+    const positions = new Map(uniqueTexts.map((text, index) => [text, index]));
     const response = await axios.post(
       gatewayEndpoint(settings.baseUrl, "embeddings"),
-      { model: settings.model, input: texts },
+      { model: settings.model, input: uniqueTexts },
       {
         headers: {
           "Authorization": `Bearer ${settings.apiKey}`,
@@ -127,7 +131,8 @@ async function getEmbeddings(
       }
     );
 
-    return readEmbeddingBatch(response.data, settings.model, texts.length, indexEntries[0].vector.length);
+    const vectors = readEmbeddingBatch(response.data, settings.model, uniqueTexts.length, indexEntries[0].vector.length);
+    return texts.map((text) => vectors[positions.get(text)!]);
   } catch (error: unknown) {
     if (axios.isAxiosError(error) && error.response) {
       throw new Error(`Embedding API error: ${error.response.status}`);

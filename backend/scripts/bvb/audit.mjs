@@ -85,10 +85,15 @@ for (const { sample_id, expected_import } of goldenImports) {
   const started = performance.now();
   let observed;
   const attempts = [];
+  const recommendationEvents = [];
   const outcome = await runBvbAssessment(complete, {
     municipality: "Екатеринбург", onAudit: (event) => attempts.push(event),
     ...(live ? {} : { client: { async chat() { throw new Error("offline audit"); } } }),
-    recommendationAudit: { retrievalOnly: !live, onRetrieval: (result) => { observed = result; } },
+    recommendationAudit: {
+      retrievalOnly: !live,
+      onRetrieval: (result) => { observed = result; },
+      onGeneration: ({ data, ...event }) => { recommendationEvents.push(event); },
+    },
   });
   const interpreted = outcome.interpretation;
   if (!interpreted) throw new Error(`Interpretation was blocked for ${sample_id}`);
@@ -105,6 +110,7 @@ for (const { sample_id, expected_import } of goldenImports) {
     retrievalMode: result?.generation?.retrievalMode,
     generationMode: result?.generation?.mode,
     generationAttempts: result?.generation?.attempts,
+    recommendationEvents,
     catalogVersion: result?.generation?.catalogVersion,
     candidateCount: observed?.professionIds.length,
     completed: Boolean(result),
@@ -118,11 +124,16 @@ for (const { sample_id, expected_import } of goldenImports) {
     for (const variant of ["B0", ...semanticVariants]) {
       const masked = variant === "B0" ? complete : maskProfile(complete, variant);
       const startedVariant = performance.now();
-      const tested = variant === "B0" ? outcome : await runBvbAssessment(masked, { municipality: "Екатеринбург", allowPreliminary: true });
+      const events = variant === "B0" ? recommendationEvents : [];
+      const tested = variant === "B0" ? outcome : await runBvbAssessment(masked, {
+        municipality: "Екатеринбург", allowPreliminary: true,
+        recommendationAudit: { onGeneration: ({ data, ...event }) => { events.push(event); } },
+      });
       const recommendation = tested.recommendation;
       const recommendations = recommendation ? ids(recommendation) : [];
       const refs = new Set(tested.profile?.dossier.answers.map(({ ref }) => ref));
       const links = (recommendation?.hypotheses ?? []).flatMap((item) => item.evidence_refs ?? []);
+      const fallback = events.find(({ status }) => status === "fallback" || status === "low_signal");
       semanticAblation.push({
         sample: sample_id, grade, variant, readiness: tested.readiness,
         retrievalMode: recommendation?.generation?.retrievalMode ?? null,
@@ -132,6 +143,7 @@ for (const { sample_id, expected_import } of goldenImports) {
         top1Stable: full[0] && recommendations[0] ? full[0] === recommendations[0] : null,
         topKJaccard: jaccard(full, recommendations),
         validExplanationRefs: ratio(links.filter((ref) => refs.has(ref)).length, links.length),
+        generationFallbackReason: fallback?.reason ?? fallback?.status ?? "",
         latencyMs: variant === "B0" ? integration.at(-1).latencyMs : Math.round(performance.now() - startedVariant),
         warnings: (recommendation?.warnings ?? []).join(" "), recommendationIds: recommendations.join(" "),
       });

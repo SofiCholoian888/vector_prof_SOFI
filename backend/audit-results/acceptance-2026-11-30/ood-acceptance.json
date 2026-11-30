@@ -1,0 +1,13 @@
+{
+  "model_version": "ood-research-v1-58605504a1d7",
+  "test_gates": {
+    "macro_f1": true,
+    "ood_recall": false,
+    "relevant_false_reject": true
+  },
+  "challenge": {
+    "status": "blocked",
+    "reason": "Independent human-reviewed challenge required"
+  },
+  "approved_for_release": false
+}

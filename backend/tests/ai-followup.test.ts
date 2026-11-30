@@ -167,6 +167,12 @@ test("elementary answers retain supported prose when the model adds unknown cata
   const tooLong = { ...supported, why: "Дома можно попробовать построить мост из бумаги, карандашей, картона и деревянных палочек." };
   const repaired = await generate({ ...raw, interest_tags: [supported, tooLong, unknown] });
   assert.deepEqual(repaired.validation.data, result.validation.data);
+  const longSummary = "Тебе может быть интересно создавать простые модели роботов и придумывать свои игры.";
+  const summaryRepaired = await generate({ ...raw, summary: raw.summary + " " + longSummary });
+  assert.deepEqual(summaryRepaired.validation.data, result.validation.data);
+  assert.equal(summaryRepaired.attempts, 1);
+  await assert.rejects(generate({ ...raw, summary: longSummary }), /summary: предложение превышает/);
+  await assert.rejects(generate({ ...raw, summary: raw.summary + " " + longSummary + " Зарплата высокая." }), /summary: запрещенное слово/);
   await assert.rejects(generate({ ...raw, interest_tags: [unknown] }), /LLM_VALIDATION_FAILED/);
   await assert.rejects(generate({ ...raw, interest_tags: [{ ...supported, evidence_refs: ["A99"] }, unknown] }), /A99/);
 });

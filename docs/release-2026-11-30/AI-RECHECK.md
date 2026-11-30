@@ -48,3 +48,4 @@ node scripts/check-semantic-server-e2e.mjs --base=http://127.0.0.1:3123 --grade=
 ```
 
 [Подробный интеграционный аудит AI‑01–07](AI-INTEGRATION.md)
+[Приёмка семи пунктов ТЗ AI и ML на пересобранном индексе](AI-TZ-ACCEPTANCE.md)

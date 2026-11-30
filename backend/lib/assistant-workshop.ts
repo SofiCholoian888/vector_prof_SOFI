@@ -105,24 +105,31 @@ export async function answerProfessionQuestion(input: {
   const career = selectedEvidence.filter(({ topic }) => topic === "profession");
   const paragraphs = selectedEvidence.flatMap((item, index) => {
     if (item.topic === "profession" && item.source.type === "internal") {
+      if (item !== career[0]) return [];
+      if (comparison) {
+        const left = career.find(({ source }) => source.id === profession.id);
+        const right = career.find(({ source }) => source.id === comparison.id);
+        if (!left || !right) return ["Для сравнения нужно подтвердить сведения об обеих профессиях."];
+        covered.add(item.topic);
+        return [
+          `${profession.name}. ${left.record} [${selectedEvidence.indexOf(left) + 1}]`,
+          `${comparison.name}. ${right.record} [${selectedEvidence.indexOf(right) + 1}]`,
+        ];
+      }
       const explanation = parsed.answer.trim();
       if (!explanation || !isSafeProse(explanation, item.record)) {
         if (plan.topics.some((topic) => !topics.includes(topic))) return [`${item.record} [${index + 1}]`];
         throw new Error("assistant_invalid_prose");
       }
-      if (item !== career[0]) return [];
-      if (comparison && career.length < 2) {
-        return ["Для сравнения нужно подтвердить сведения об обеих профессиях."];
-      }
-      const names = new Set(assistantTerms([profession.name, comparison?.name].filter(Boolean).join(" ")));
-      const terms = new Set(assistantTerms(career.map((entry) => entry.record).join(" ")).filter((word) => !names.has(word)));
-      const hasAnchor = assistantTerms(explanation).some((word) => terms.has(word));
-      const personalChoice = /(?:мне|я).{0,24}(?:выбрать|подходит)/iu.test(question) &&
-        /(?:выбор|решение).{0,18}(?:за тобой|оста[её]тся)/iu.test(explanation);
-      if (!hasAnchor && !personalChoice) return [`${item.record} [${index + 1}]`];
+      const names = new Set(assistantTerms(profession.name));
+      const terms = new Set(assistantTerms(item.record).filter((word) => !names.has(word)));
+      const personalChoice = /(?:мне|я).{0,24}(?:выбрать|подходит)/iu.test(question);
+      const supported = explanation.split(/(?<=[.!?])\s+|\n+/u).every((sentence) =>
+        assistantTerms(sentence).some((word) => terms.has(word)) ||
+        (personalChoice && /(?:выбор|решение).{0,18}(?:за тобой|оста[её]тся)/iu.test(sentence))
+      );
       covered.add(item.topic);
-      const citations = career.map((entry) => `[${selectedEvidence.indexOf(entry) + 1}]`).join(" ");
-      return [`${explanation} ${citations}`];
+      return [`${supported ? explanation : item.record} [${index + 1}]`];
     }
     covered.add(item.topic);
     return [`${item.record} [${index + 1}]`];

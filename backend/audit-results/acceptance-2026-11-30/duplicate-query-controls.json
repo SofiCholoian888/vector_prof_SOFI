@@ -1,0 +1,178 @@
+[
+  {
+    "run": "canonical",
+    "profile": "probe-ind_005",
+    "profession": "prof_126",
+    "refs": [
+      {
+        "answerRef": "A1",
+        "queryGroup": "situations",
+        "signalType": "preferred_activity",
+        "similarity": 0.687750857180274,
+        "retrievalMode": "semantic"
+      },
+      {
+        "answerRef": "A1",
+        "queryGroup": "general",
+        "signalType": "preferred_activity",
+        "similarity": 0.6876366562673799,
+        "retrievalMode": "semantic"
+      }
+    ],
+    "displayed": false
+  },
+  {
+    "run": "canonical",
+    "profile": "probe-ind_010",
+    "profession": "prof_023",
+    "refs": [
+      {
+        "answerRef": "A2",
+        "queryGroup": "situations",
+        "signalType": "preferred_activity",
+        "similarity": 0.688741384756269,
+        "retrievalMode": "semantic"
+      },
+      {
+        "answerRef": "A1",
+        "queryGroup": "general",
+        "signalType": "preferred_activity",
+        "similarity": 0.6888713525726665,
+        "retrievalMode": "semantic"
+      }
+    ],
+    "displayed": true
+  },
+  {
+    "run": "rebuilt",
+    "profile": "probe-ind_005",
+    "profession": "prof_126",
+    "refs": [
+      {
+        "answerRef": "A2",
+        "queryGroup": "situations",
+        "signalType": "preferred_activity",
+        "similarity": 0.6880599669001369,
+        "retrievalMode": "semantic"
+      },
+      {
+        "answerRef": "A1",
+        "queryGroup": "general",
+        "signalType": "preferred_activity",
+        "similarity": 0.6875731991352872,
+        "retrievalMode": "semantic"
+      }
+    ],
+    "displayed": true
+  },
+  {
+    "run": "rebuilt",
+    "profile": "probe-ind_010",
+    "profession": "prof_023",
+    "refs": [
+      {
+        "answerRef": "A1",
+        "queryGroup": "situations",
+        "signalType": "preferred_activity",
+        "similarity": 0.6888698710393487,
+        "retrievalMode": "semantic"
+      },
+      {
+        "answerRef": "A1",
+        "queryGroup": "general",
+        "signalType": "preferred_activity",
+        "similarity": 0.6890754235007852,
+        "retrievalMode": "semantic"
+      }
+    ],
+    "displayed": false
+  },
+  {
+    "run": "canonical-dedup",
+    "profile": "probe-ind_005",
+    "profession": "prof_126",
+    "refs": [
+      {
+        "answerRef": "A1",
+        "queryGroup": "situations",
+        "signalType": "preferred_activity",
+        "similarity": 0.6876366562673799,
+        "retrievalMode": "semantic"
+      },
+      {
+        "answerRef": "A1",
+        "queryGroup": "general",
+        "signalType": "preferred_activity",
+        "similarity": 0.6876366562673799,
+        "retrievalMode": "semantic"
+      }
+    ],
+    "displayed": false
+  },
+  {
+    "run": "canonical-dedup",
+    "profile": "probe-ind_010",
+    "profession": "prof_023",
+    "refs": [
+      {
+        "answerRef": "A1",
+        "queryGroup": "situations",
+        "signalType": "preferred_activity",
+        "similarity": 0.6888713525726665,
+        "retrievalMode": "semantic"
+      },
+      {
+        "answerRef": "A1",
+        "queryGroup": "general",
+        "signalType": "preferred_activity",
+        "similarity": 0.6888713525726665,
+        "retrievalMode": "semantic"
+      }
+    ],
+    "displayed": false
+  },
+  {
+    "run": "rebuilt-dedup",
+    "profile": "probe-ind_005",
+    "profession": "prof_126",
+    "refs": [
+      {
+        "answerRef": "A1",
+        "queryGroup": "situations",
+        "signalType": "preferred_activity",
+        "similarity": 0.6875731991352872,
+        "retrievalMode": "semantic"
+      },
+      {
+        "answerRef": "A1",
+        "queryGroup": "general",
+        "signalType": "preferred_activity",
+        "similarity": 0.6875731991352872,
+        "retrievalMode": "semantic"
+      }
+    ],
+    "displayed": false
+  },
+  {
+    "run": "rebuilt-dedup",
+    "profile": "probe-ind_010",
+    "profession": "prof_023",
+    "refs": [
+      {
+        "answerRef": "A1",
+        "queryGroup": "situations",
+        "signalType": "preferred_activity",
+        "similarity": 0.6890754235007852,
+        "retrievalMode": "semantic"
+      },
+      {
+        "answerRef": "A1",
+        "queryGroup": "general",
+        "signalType": "preferred_activity",
+        "similarity": 0.6890754235007852,
+        "retrievalMode": "semantic"
+      }
+    ],
+    "displayed": false
+  }
+]

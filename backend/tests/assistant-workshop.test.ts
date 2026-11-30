@@ -115,6 +115,27 @@ test("search without approved configuration or a usable response yields no exter
   assert.equal(assistantResponseFormat.json_schema.schema.additionalProperties, false);
 });
 
+test("a provider rate limit produces an honest missing-data response without a second request", async () => {
+  let calls = 0;
+  const search = configuredAssistantSearch({
+    ASSISTANT_EXTERNAL_SEARCH: "true", ASSISTANT_SEARCH_API_KEY: "test", ASSISTANT_SEARCH_ALLOWED_HOSTS: "rosstat.gov.ru",
+  }, async (address) => {
+    calls++;
+    const url = new URL(String(address));
+    assert.equal(url.hostname, "api.search.brave.com");
+    assert.match(url.searchParams.get("q") ?? "", /Инженер-механик.*site:rosstat\.gov\.ru/u);
+    return new Response(null, { status: 429 });
+  });
+  const result = await answerProfessionQuestion({
+    profession, catalog, grade: 10, question: "Какая зарплата у инженера-механика сегодня?", history: [], search,
+    getClient() { throw new Error("An unsupported salary needs no model call."); },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.status, "insufficient_data");
+  assert.deepEqual(result.sources, []);
+  assert.match(result.answer, /Достоверных данных/u);
+});
+
 test("external search sees only canonical catalog terms when the question contains personal details", async () => {
   let query = "";
   const result = await answerProfessionQuestion({
@@ -135,23 +156,28 @@ test("comparison keeps the selected profession and both catalog cards", async ()
       assert.equal(request.profession.id, "prof_001");
       assert.equal(request.comparison.id, "prof_002");
       return { latencyMs: 1, text: JSON.stringify({ profession_id: "prof_001", status: "success", source_refs: ["C1", "C2"],
-        answer: "Механик проектирует механизмы и диагностирует оборудование. Конструктор рассчитывает прочность и подбирает материалы." }) };
+        answer: "Механик рассчитывает прочность зданий, а конструктор лечит оборудование." }) };
     } }),
   });
   assert.equal(result.status, "success");
   assert.deepEqual(result.sources.map(({ id }) => id), ["prof_001", "prof_002"]);
-  assert.match(result.answer, /\[1\] \[2\]$/u);
+  const [mechanic, designer] = result.answer.split("\n\n");
+  assert.match(mechanic, /^Инженер-механик\..+\[1\]$/u);
+  assert.match(designer, /^Инженер-конструктор\..+\[2\]$/u);
+  assert.doesNotMatch(result.answer, /прочность зданий|лечит оборудование/u);
 });
 
-test("a catalog ref cannot publish a completely unsupported occupational activity", async () => {
+test("one grounded sentence cannot legitimize an unsupported claim in the next sentence", async () => {
   const result = await answerProfessionQuestion({
     profession, catalog, grade: 10, history: [], question: "Что делает инженер-механик?",
     getClient: () => ({ async chat() { return { latencyMs: 1, text: JSON.stringify({
-      profession_id: "prof_001", status: "success", source_refs: ["C1"], answer: "Инженер-механик лечит пациентов и назначает лекарства.",
+      profession_id: "prof_001", status: "success", source_refs: ["C1"],
+      answer: "Инженер-механик диагностирует оборудование. Он также лечит пациентов и назначает лекарства.",
     }) }; } }),
   });
   assert.doesNotMatch(result.answer, /лекарства/);
   assert.match(result.answer, /механизмы/iu);
+  assert.equal(result.status, "success");
 });
 
 test("AN-04 demo exposes only the scoped standard and blocks it for younger or current-admissions requests", () => {
