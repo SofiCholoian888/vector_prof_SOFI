@@ -1,0 +1,96 @@
+[
+  {
+    "grade": 2,
+    "testProfileId": 1,
+    "answersSent": 13,
+    "answersStored": 13,
+    "clarificationsStored": 6,
+    "proofCookieIssued": true,
+    "catalogVersion": "data_freeze_1_json_v1",
+    "retrievalMode": "semantic",
+    "generationMode": "llm",
+    "hypothesisCount": 0,
+    "catalogProfessionIds": [],
+    "warnings": [
+      "activity_mapping_missing"
+    ],
+    "verdict": "PASS",
+    "problems": [],
+    "generationDurationMs": 4764,
+    "durationMs": 5165
+  },
+  {
+    "grade": 4,
+    "testProfileId": 2,
+    "answersSent": 13,
+    "answersStored": 13,
+    "clarificationsStored": 6,
+    "proofCookieIssued": true,
+    "catalogVersion": "data_freeze_1_json_v1",
+    "retrievalMode": "semantic",
+    "generationMode": "llm",
+    "hypothesisCount": 0,
+    "catalogProfessionIds": [],
+    "warnings": [
+      "activity_mapping_missing"
+    ],
+    "verdict": "PASS",
+    "problems": [],
+    "generationDurationMs": 3096,
+    "durationMs": 3350
+  },
+  {
+    "grade": 7,
+    "testProfileId": 6,
+    "answersSent": 34,
+    "answersStored": 34,
+    "clarificationsStored": 6,
+    "proofCookieIssued": true,
+    "catalogVersion": "data_freeze_1_json_v1",
+    "retrievalMode": "semantic",
+    "generationMode": "llm",
+    "hypothesisCount": 5,
+    "catalogProfessionIds": [
+      "prof_041",
+      "prof_011",
+      "prof_068",
+      "prof_001",
+      "prof_002"
+    ],
+    "warnings": [
+      "related_trial_warning",
+      "trials_offline_only"
+    ],
+    "verdict": "PASS",
+    "problems": [],
+    "generationDurationMs": 7018,
+    "durationMs": 7492
+  },
+  {
+    "grade": 11,
+    "testProfileId": 15,
+    "answersSent": 34,
+    "answersStored": 34,
+    "clarificationsStored": 6,
+    "proofCookieIssued": true,
+    "catalogVersion": "data_freeze_1_json_v1",
+    "retrievalMode": "semantic",
+    "generationMode": "llm",
+    "hypothesisCount": 5,
+    "catalogProfessionIds": [
+      "prof_011",
+      "prof_006",
+      "prof_072",
+      "prof_002",
+      "prof_041"
+    ],
+    "warnings": [
+      "related_trial_warning",
+      "trials_offline_only"
+    ],
+    "verdict": "PASS",
+    "problems": [],
+    "generationDurationMs": 5408,
+    "durationMs": 5614
+  }
+]
