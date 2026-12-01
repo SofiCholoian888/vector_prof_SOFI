@@ -1,0 +1,206 @@
+{
+  "commit": "071b39f6f01aa61292f706e104266f1e06a79b72",
+  "chatModel": "GigaChat-3-Lightning",
+  "embeddingModel": "EmbeddingsGigaR",
+  "embeddingQueryMode": "plain",
+  "interpretationPrompt": "bvb-interpretation@1.0.2",
+  "fixture": "Six anonymized golden imports with fixed synthetic clarifications",
+  "highest": "Highest within each independent scale; includes every tied maximum",
+  "hypotheses": "Leader is rank 1; additional primary positions are ranks 2–3; alternatives start at rank 4",
+  "limitation": "Measures behavior after masking. Stability and valid references alone do not establish relevance or adequacy.",
+  "sha256": {
+    "data/catalog.index.json": "bbc814d65d73fbd04d898792966ab3635eb2a70a7ad46c797a40eb9467a80df7",
+    "data/export/navigator.json": "49e07af39589bcda54697d10362b734cad19e435b32f50b259185bfed2495750",
+    "prompts/manifest.json": "af7725fe0b83492d7157ebc480394593ad22107248b2fa3db60a36b3aa587bb2",
+    "tests/fixtures/bvb/golden-imports.json": "3be48dc098c4b88f3fdc2593d516390f74773315bd5fccf4e14a1d5505eda0e8",
+    "tests/fixtures/bvb/profiles.ts": "562a4f91a941281521b24c240b201d9c48e54c3487a0d35f20b0eb74bf42cbfb"
+  },
+  "grades": [
+    10
+  ],
+  "maximumOnly": false,
+  "scoreRef": "bvb:learning_profiles.humanities",
+  "workers": 1,
+  "preflight": [
+    {
+      "status": 200,
+      "ok": true
+    },
+    {
+      "status": 200,
+      "ok": true
+    }
+  ],
+  "plannedPairs": 1,
+  "status": "finished",
+  "all": {
+    "attempted": 1,
+    "scored": 1,
+    "sameLeader": {
+      "mean": 1,
+      "denominator": 1
+    },
+    "mainJaccard": {
+      "mean": 1,
+      "denominator": 1
+    },
+    "alternativesJaccard": {
+      "mean": 1,
+      "denominator": 1
+    },
+    "topKJaccard": {
+      "mean": 1,
+      "denominator": 1
+    },
+    "maskedRefLeaks": {
+      "mean": 0,
+      "denominator": 1
+    },
+    "unknownRefs": {
+      "mean": 0,
+      "denominator": 1
+    }
+  },
+  "maxima": {
+    "attempted": 0,
+    "scored": 0,
+    "sameLeader": {
+      "mean": null,
+      "denominator": 0
+    },
+    "mainJaccard": {
+      "mean": null,
+      "denominator": 0
+    },
+    "alternativesJaccard": {
+      "mean": null,
+      "denominator": 0
+    },
+    "topKJaccard": {
+      "mean": null,
+      "denominator": 0
+    },
+    "maskedRefLeaks": {
+      "mean": null,
+      "denominator": 0
+    },
+    "unknownRefs": {
+      "mean": null,
+      "denominator": 0
+    }
+  },
+  "remainingScores": {
+    "attempted": 1,
+    "scored": 1,
+    "sameLeader": {
+      "mean": 1,
+      "denominator": 1
+    },
+    "mainJaccard": {
+      "mean": 1,
+      "denominator": 1
+    },
+    "alternativesJaccard": {
+      "mean": 1,
+      "denominator": 1
+    },
+    "topKJaccard": {
+      "mean": 1,
+      "denominator": 1
+    },
+    "maskedRefLeaks": {
+      "mean": 0,
+      "denominator": 1
+    },
+    "unknownRefs": {
+      "mean": 0,
+      "denominator": 1
+    }
+  },
+  "byScale": {
+    "environments": {
+      "attempted": 0,
+      "scored": 0,
+      "sameLeader": {
+        "mean": null,
+        "denominator": 0
+      },
+      "mainJaccard": {
+        "mean": null,
+        "denominator": 0
+      },
+      "alternativesJaccard": {
+        "mean": null,
+        "denominator": 0
+      },
+      "topKJaccard": {
+        "mean": null,
+        "denominator": 0
+      },
+      "maskedRefLeaks": {
+        "mean": null,
+        "denominator": 0
+      },
+      "unknownRefs": {
+        "mean": null,
+        "denominator": 0
+      }
+    },
+    "learning_profiles": {
+      "attempted": 1,
+      "scored": 1,
+      "sameLeader": {
+        "mean": 1,
+        "denominator": 1
+      },
+      "mainJaccard": {
+        "mean": 1,
+        "denominator": 1
+      },
+      "alternativesJaccard": {
+        "mean": 1,
+        "denominator": 1
+      },
+      "topKJaccard": {
+        "mean": 1,
+        "denominator": 1
+      },
+      "maskedRefLeaks": {
+        "mean": 0,
+        "denominator": 1
+      },
+      "unknownRefs": {
+        "mean": 0,
+        "denominator": 1
+      }
+    },
+    "interests": {
+      "attempted": 0,
+      "scored": 0,
+      "sameLeader": {
+        "mean": null,
+        "denominator": 0
+      },
+      "mainJaccard": {
+        "mean": null,
+        "denominator": 0
+      },
+      "alternativesJaccard": {
+        "mean": null,
+        "denominator": 0
+      },
+      "topKJaccard": {
+        "mean": null,
+        "denominator": 0
+      },
+      "maskedRefLeaks": {
+        "mean": null,
+        "denominator": 0
+      },
+      "unknownRefs": {
+        "mean": null,
+        "denominator": 0
+      }
+    }
+  }
+}
