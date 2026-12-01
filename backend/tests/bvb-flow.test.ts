@@ -33,11 +33,27 @@ test("six live clarification answers are required and no_constraints stays valid
 });
 
 test("readiness stays pending until six answers and does not invent a score", () => {
-  assert.equal(profileReadiness("parsed", 8, "pending"), "needs_clarification");
-  assert.equal(profileReadiness("parsed", 8, "completed"), "ready");
-  assert.equal(profileReadiness("manual_review_required", 8, "completed"), "insufficient_data");
-  assert.equal(profileReadiness("failed", 8, "completed"), "insufficient_data");
-  assert.equal(profileReadiness("parsed", null, "completed"), "needs_grade");
+  const parsed = document();
+  assert.equal(profileReadiness(parsed, 8, "pending"), "needs_clarification");
+  assert.equal(profileReadiness(parsed, 8, "completed"), "ready");
+  assert.equal(profileReadiness({ ...parsed, extraction_status: "manual_review_required" }, 8, "completed"), "insufficient_data");
+  assert.equal(profileReadiness({ ...parsed, extraction_status: "failed" }, 8, "completed"), "insufficient_data");
+  assert.equal(profileReadiness(parsed, null, "completed"), "needs_grade");
+});
+
+test("only one identified radar gap with otherwise complete scores can proceed", () => {
+  const full = { ...document(), ...completeGolden(8) } as BvbImportDocument;
+  const isolated: BvbImportDocument = {
+    ...full,
+    extraction_status: "partial",
+    learning_profiles: { ...full.learning_profiles, humanities: null },
+    missing_fields: [...full.missing_fields, "learning_profiles.humanities"],
+  };
+  assert.equal(profileReadiness(isolated, 8, "pending"), "needs_clarification");
+  assert.equal(profileReadiness(isolated, 8, "completed"), "ready_limited");
+  assert.equal(profileReadiness({ ...isolated, missing_fields: [...isolated.missing_fields, "learning_profiles"] }, 8, "pending"), "insufficient_data");
+  assert.equal(profileReadiness({ ...isolated, interests: { ...isolated.interests, nature: null } }, 8, "pending"), "insufficient_data");
+  assert.equal(profileReadiness({ ...isolated, learning_profiles: { ...isolated.learning_profiles, economics: null } }, 8, "pending"), "insufficient_data");
 });
 
 function document(): BvbImportDocument {

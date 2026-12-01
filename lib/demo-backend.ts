@@ -30,12 +30,15 @@ export type ClarificationQuestion = {
 export type GeneratedRecommendation = {
   result: Record<string, unknown>;
   notice: string | null;
+  bvbReview?: true;
 };
+
+const BVB_REVIEW_KEY = "vector-bvb-review";
 
 export function generationScreenFromResume(
   restored: GeneratedRecommendation | { ok: false; message: string } | null,
   gradeShowsProfessions: boolean
-): { result: Record<string, unknown> | null; error: string; notice: string; view: "results" | "profile" | null } {
+): { result: Record<string, unknown> | null; error: string; notice: string; view: "results" | "profile" | "bvbReview" | null } {
   if (!restored || "ok" in restored) {
     return {
       result: null,
@@ -44,6 +47,7 @@ export function generationScreenFromResume(
       view: null,
     };
   }
+  if (restored.bvbReview) return { result: null, error: "", notice: "", view: "bvbReview" };
   return {
     result: restored.result,
     error: "",
@@ -243,6 +247,15 @@ export async function resumeStoredGeneration(
   if (body.recommendation && typeof body.recommendation === "object") {
     return { result: body.recommendation, notice: recommendationNotice(body.recommendation) };
   }
+  const review = scope.mode === "own" ? storage.getItem(BVB_REVIEW_KEY) : null;
+  const prefix = headers["X-Session-ID"] + ":";
+  if (review?.startsWith(prefix)) {
+    const checked = await fetchImpl(`${API_BASE}${importPath(review.slice(prefix.length))}`, {
+      cache: "no-store", headers, signal: options.signal,
+    });
+    const saved = checked.ok && parseImportBody(await checked.json().catch(() => null));
+    if (saved && saved.profileReadiness === "ready_limited") return { result: {}, notice: null, bvbReview: true };
+  }
   return null;
 }
 
@@ -308,9 +321,15 @@ export async function generateDemoWithBackend(input: {
     try {
       if (input.bvbImportId) {
         const saved = await request<unknown>(importPath(input.bvbImportId, "clarifications"), session, { answers: input.clarificationAnswers });
-        if (parseImportBody(saved)?.profileReadiness !== "ready") {
+        const readiness = parseImportBody(saved)?.profileReadiness;
+        if (readiness === "ready_limited") {
+          storage.setItem(BVB_REVIEW_KEY, `${session}:${input.bvbImportId}`);
           settleGenerationRequest(scope, storage);
-          throw new Error("Из PDF извлечено недостаточно данных для рекомендаций. Можно продолжить с обычной анкетой.");
+          return { result: {}, notice: null, bvbReview: true };
+        }
+        if (readiness !== "ready") {
+          settleGenerationRequest(scope, storage);
+          throw new Error("Пока не удалось подготовить профиль для рекомендаций.");
         }
       } else {
         await request("/api/diagnostic/submit", session, { answers });

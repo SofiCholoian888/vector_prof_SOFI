@@ -1,0 +1,1298 @@
+[
+  {
+    "grade": 6,
+    "group": "environments",
+    "key": "safety",
+    "ref": "bvb:environments.safety",
+    "value": 7.5,
+    "highest": true
+  },
+  {
+    "grade": 6,
+    "group": "learning_profiles",
+    "key": "defense_sports",
+    "ref": "bvb:learning_profiles.defense_sports",
+    "value": 8.3,
+    "highest": true
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "protection",
+    "ref": "bvb:interests.protection",
+    "value": 6,
+    "highest": true
+  },
+  {
+    "grade": 7,
+    "group": "environments",
+    "key": "social",
+    "ref": "bvb:environments.social",
+    "value": 6.8,
+    "highest": true
+  },
+  {
+    "grade": 7,
+    "group": "learning_profiles",
+    "key": "defense_sports",
+    "ref": "bvb:learning_profiles.defense_sports",
+    "value": 7.8,
+    "highest": true
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "craft",
+    "ref": "bvb:interests.craft",
+    "value": 6.9,
+    "highest": true
+  },
+  {
+    "grade": 8,
+    "group": "environments",
+    "key": "creative",
+    "ref": "bvb:environments.creative",
+    "value": 7,
+    "highest": true
+  },
+  {
+    "grade": 8,
+    "group": "learning_profiles",
+    "key": "physics_math",
+    "ref": "bvb:learning_profiles.physics_math",
+    "value": 6.4,
+    "highest": true
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "science",
+    "ref": "bvb:interests.science",
+    "value": 5.8,
+    "highest": true
+  },
+  {
+    "grade": 9,
+    "group": "environments",
+    "key": "health",
+    "ref": "bvb:environments.health",
+    "value": 5.9,
+    "highest": true
+  },
+  {
+    "grade": 9,
+    "group": "learning_profiles",
+    "key": "information_technology",
+    "ref": "bvb:learning_profiles.information_technology",
+    "value": 7.9,
+    "highest": true
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "craft",
+    "ref": "bvb:interests.craft",
+    "value": 8.5,
+    "highest": true
+  },
+  {
+    "grade": 10,
+    "group": "environments",
+    "key": "creative",
+    "ref": "bvb:environments.creative",
+    "value": 7.6,
+    "highest": true
+  },
+  {
+    "grade": 10,
+    "group": "learning_profiles",
+    "key": "arts_aesthetics",
+    "ref": "bvb:learning_profiles.arts_aesthetics",
+    "value": 7.6,
+    "highest": true
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "science",
+    "ref": "bvb:interests.science",
+    "value": 5.9,
+    "highest": true
+  },
+  {
+    "grade": 11,
+    "group": "environments",
+    "key": "comfort",
+    "ref": "bvb:environments.comfort",
+    "value": 9.2,
+    "highest": true
+  },
+  {
+    "grade": 11,
+    "group": "learning_profiles",
+    "key": "information_technology",
+    "ref": "bvb:learning_profiles.information_technology",
+    "value": 9.6,
+    "highest": true
+  },
+  {
+    "grade": 11,
+    "group": "learning_profiles",
+    "key": "physics_math",
+    "ref": "bvb:learning_profiles.physics_math",
+    "value": 9.6,
+    "highest": true
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "technology",
+    "ref": "bvb:interests.technology",
+    "value": 6.9,
+    "highest": true
+  },
+  {
+    "grade": 6,
+    "group": "environments",
+    "key": "agrarian",
+    "ref": "bvb:environments.agrarian",
+    "value": 5.5,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "environments",
+    "key": "social",
+    "ref": "bvb:environments.social",
+    "value": 4.2,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "environments",
+    "key": "comfort",
+    "ref": "bvb:environments.comfort",
+    "value": 5.5,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "environments",
+    "key": "smart",
+    "ref": "bvb:environments.smart",
+    "value": 6.7,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "environments",
+    "key": "business",
+    "ref": "bvb:environments.business",
+    "value": 5,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "environments",
+    "key": "creative",
+    "ref": "bvb:environments.creative",
+    "value": 4.7,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "environments",
+    "key": "industrial",
+    "ref": "bvb:environments.industrial",
+    "value": 6.6,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "environments",
+    "key": "health",
+    "ref": "bvb:environments.health",
+    "value": 5,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "learning_profiles",
+    "key": "information_technology",
+    "ref": "bvb:learning_profiles.information_technology",
+    "value": 7.5,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "learning_profiles",
+    "key": "humanities",
+    "ref": "bvb:learning_profiles.humanities",
+    "value": 4.4,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "learning_profiles",
+    "key": "economics",
+    "ref": "bvb:learning_profiles.economics",
+    "value": 7,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "learning_profiles",
+    "key": "technical",
+    "ref": "bvb:learning_profiles.technical",
+    "value": 6.5,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "learning_profiles",
+    "key": "arts_aesthetics",
+    "ref": "bvb:learning_profiles.arts_aesthetics",
+    "value": 4,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "learning_profiles",
+    "key": "natural_sciences",
+    "ref": "bvb:learning_profiles.natural_sciences",
+    "value": 5.4,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "learning_profiles",
+    "key": "physics_math",
+    "ref": "bvb:learning_profiles.physics_math",
+    "value": 7.4,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "technology",
+    "ref": "bvb:interests.technology",
+    "value": 4.3,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "nature",
+    "ref": "bvb:interests.nature",
+    "value": 4.6,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "creativity",
+    "ref": "bvb:interests.creativity",
+    "value": 4.2,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "communication",
+    "ref": "bvb:interests.communication",
+    "value": 2.8,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "business",
+    "ref": "bvb:interests.business",
+    "value": 5.2,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "helping",
+    "ref": "bvb:interests.helping",
+    "value": 4,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "information",
+    "ref": "bvb:interests.information",
+    "value": 5.7,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "science",
+    "ref": "bvb:interests.science",
+    "value": 5.1,
+    "highest": false
+  },
+  {
+    "grade": 6,
+    "group": "interests",
+    "key": "craft",
+    "ref": "bvb:interests.craft",
+    "value": 4.2,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "environments",
+    "key": "agrarian",
+    "ref": "bvb:environments.agrarian",
+    "value": 4.2,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "environments",
+    "key": "safety",
+    "ref": "bvb:environments.safety",
+    "value": 4.8,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "environments",
+    "key": "comfort",
+    "ref": "bvb:environments.comfort",
+    "value": 4.1,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "environments",
+    "key": "smart",
+    "ref": "bvb:environments.smart",
+    "value": 1.9,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "environments",
+    "key": "business",
+    "ref": "bvb:environments.business",
+    "value": 3,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "environments",
+    "key": "creative",
+    "ref": "bvb:environments.creative",
+    "value": 4,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "environments",
+    "key": "industrial",
+    "ref": "bvb:environments.industrial",
+    "value": 3.1,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "environments",
+    "key": "health",
+    "ref": "bvb:environments.health",
+    "value": 4.5,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "learning_profiles",
+    "key": "information_technology",
+    "ref": "bvb:learning_profiles.information_technology",
+    "value": 4.5,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "learning_profiles",
+    "key": "humanities",
+    "ref": "bvb:learning_profiles.humanities",
+    "value": 5.7,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "learning_profiles",
+    "key": "economics",
+    "ref": "bvb:learning_profiles.economics",
+    "value": 3.5,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "learning_profiles",
+    "key": "technical",
+    "ref": "bvb:learning_profiles.technical",
+    "value": 6.1,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "learning_profiles",
+    "key": "arts_aesthetics",
+    "ref": "bvb:learning_profiles.arts_aesthetics",
+    "value": 5.3,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "learning_profiles",
+    "key": "natural_sciences",
+    "ref": "bvb:learning_profiles.natural_sciences",
+    "value": 3.5,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "learning_profiles",
+    "key": "physics_math",
+    "ref": "bvb:learning_profiles.physics_math",
+    "value": 4.1,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "technology",
+    "ref": "bvb:interests.technology",
+    "value": 3.1,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "nature",
+    "ref": "bvb:interests.nature",
+    "value": 4,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "creativity",
+    "ref": "bvb:interests.creativity",
+    "value": 4.7,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "communication",
+    "ref": "bvb:interests.communication",
+    "value": 4.3,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "business",
+    "ref": "bvb:interests.business",
+    "value": 6.3,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "helping",
+    "ref": "bvb:interests.helping",
+    "value": 6.7,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "information",
+    "ref": "bvb:interests.information",
+    "value": 4.2,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "science",
+    "ref": "bvb:interests.science",
+    "value": 5.9,
+    "highest": false
+  },
+  {
+    "grade": 7,
+    "group": "interests",
+    "key": "protection",
+    "ref": "bvb:interests.protection",
+    "value": 6.6,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "environments",
+    "key": "agrarian",
+    "ref": "bvb:environments.agrarian",
+    "value": 5.8,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "environments",
+    "key": "social",
+    "ref": "bvb:environments.social",
+    "value": 2.9,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "environments",
+    "key": "safety",
+    "ref": "bvb:environments.safety",
+    "value": 5.8,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "environments",
+    "key": "comfort",
+    "ref": "bvb:environments.comfort",
+    "value": 5.1,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "environments",
+    "key": "smart",
+    "ref": "bvb:environments.smart",
+    "value": 6.6,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "environments",
+    "key": "business",
+    "ref": "bvb:environments.business",
+    "value": 4.8,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "environments",
+    "key": "industrial",
+    "ref": "bvb:environments.industrial",
+    "value": 6.3,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "environments",
+    "key": "health",
+    "ref": "bvb:environments.health",
+    "value": 5.3,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "learning_profiles",
+    "key": "information_technology",
+    "ref": "bvb:learning_profiles.information_technology",
+    "value": 6.3,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "learning_profiles",
+    "key": "humanities",
+    "ref": "bvb:learning_profiles.humanities",
+    "value": 4,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "learning_profiles",
+    "key": "economics",
+    "ref": "bvb:learning_profiles.economics",
+    "value": 5.5,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "learning_profiles",
+    "key": "technical",
+    "ref": "bvb:learning_profiles.technical",
+    "value": 5.6,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "learning_profiles",
+    "key": "arts_aesthetics",
+    "ref": "bvb:learning_profiles.arts_aesthetics",
+    "value": 6.3,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "learning_profiles",
+    "key": "natural_sciences",
+    "ref": "bvb:learning_profiles.natural_sciences",
+    "value": 5.5,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "learning_profiles",
+    "key": "defense_sports",
+    "ref": "bvb:learning_profiles.defense_sports",
+    "value": 6.1,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "technology",
+    "ref": "bvb:interests.technology",
+    "value": 5.2,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "nature",
+    "ref": "bvb:interests.nature",
+    "value": 4.8,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "creativity",
+    "ref": "bvb:interests.creativity",
+    "value": 4.3,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "communication",
+    "ref": "bvb:interests.communication",
+    "value": 4.1,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "business",
+    "ref": "bvb:interests.business",
+    "value": 4,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "helping",
+    "ref": "bvb:interests.helping",
+    "value": 3.5,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "information",
+    "ref": "bvb:interests.information",
+    "value": 3.2,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "craft",
+    "ref": "bvb:interests.craft",
+    "value": 3.2,
+    "highest": false
+  },
+  {
+    "grade": 8,
+    "group": "interests",
+    "key": "protection",
+    "ref": "bvb:interests.protection",
+    "value": 5.3,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "environments",
+    "key": "agrarian",
+    "ref": "bvb:environments.agrarian",
+    "value": 5.5,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "environments",
+    "key": "social",
+    "ref": "bvb:environments.social",
+    "value": 3.3,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "environments",
+    "key": "safety",
+    "ref": "bvb:environments.safety",
+    "value": 5,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "environments",
+    "key": "comfort",
+    "ref": "bvb:environments.comfort",
+    "value": 5.4,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "environments",
+    "key": "smart",
+    "ref": "bvb:environments.smart",
+    "value": 4.8,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "environments",
+    "key": "business",
+    "ref": "bvb:environments.business",
+    "value": 2.4,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "environments",
+    "key": "creative",
+    "ref": "bvb:environments.creative",
+    "value": 5.4,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "environments",
+    "key": "industrial",
+    "ref": "bvb:environments.industrial",
+    "value": 5.2,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "learning_profiles",
+    "key": "humanities",
+    "ref": "bvb:learning_profiles.humanities",
+    "value": 6.4,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "learning_profiles",
+    "key": "economics",
+    "ref": "bvb:learning_profiles.economics",
+    "value": 4.1,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "learning_profiles",
+    "key": "technical",
+    "ref": "bvb:learning_profiles.technical",
+    "value": 6.6,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "learning_profiles",
+    "key": "arts_aesthetics",
+    "ref": "bvb:learning_profiles.arts_aesthetics",
+    "value": 5.1,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "learning_profiles",
+    "key": "natural_sciences",
+    "ref": "bvb:learning_profiles.natural_sciences",
+    "value": 5.2,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "learning_profiles",
+    "key": "defense_sports",
+    "ref": "bvb:learning_profiles.defense_sports",
+    "value": 6,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "learning_profiles",
+    "key": "physics_math",
+    "ref": "bvb:learning_profiles.physics_math",
+    "value": 7.7,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "technology",
+    "ref": "bvb:interests.technology",
+    "value": 3.9,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "nature",
+    "ref": "bvb:interests.nature",
+    "value": 3.1,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "creativity",
+    "ref": "bvb:interests.creativity",
+    "value": 4,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "communication",
+    "ref": "bvb:interests.communication",
+    "value": 4.5,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "business",
+    "ref": "bvb:interests.business",
+    "value": 5.2,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "helping",
+    "ref": "bvb:interests.helping",
+    "value": 4.2,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "information",
+    "ref": "bvb:interests.information",
+    "value": 5.2,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "science",
+    "ref": "bvb:interests.science",
+    "value": 7.9,
+    "highest": false
+  },
+  {
+    "grade": 9,
+    "group": "interests",
+    "key": "protection",
+    "ref": "bvb:interests.protection",
+    "value": 6.2,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "environments",
+    "key": "agrarian",
+    "ref": "bvb:environments.agrarian",
+    "value": 4.6,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "environments",
+    "key": "social",
+    "ref": "bvb:environments.social",
+    "value": 4.5,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "environments",
+    "key": "safety",
+    "ref": "bvb:environments.safety",
+    "value": 5.9,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "environments",
+    "key": "comfort",
+    "ref": "bvb:environments.comfort",
+    "value": 5.4,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "environments",
+    "key": "smart",
+    "ref": "bvb:environments.smart",
+    "value": 7,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "environments",
+    "key": "business",
+    "ref": "bvb:environments.business",
+    "value": 3.4,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "environments",
+    "key": "industrial",
+    "ref": "bvb:environments.industrial",
+    "value": 6.3,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "environments",
+    "key": "health",
+    "ref": "bvb:environments.health",
+    "value": 6.4,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "learning_profiles",
+    "key": "information_technology",
+    "ref": "bvb:learning_profiles.information_technology",
+    "value": 6.2,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "learning_profiles",
+    "key": "humanities",
+    "ref": "bvb:learning_profiles.humanities",
+    "value": 4.8,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "learning_profiles",
+    "key": "economics",
+    "ref": "bvb:learning_profiles.economics",
+    "value": 3.7,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "learning_profiles",
+    "key": "technical",
+    "ref": "bvb:learning_profiles.technical",
+    "value": 6.2,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "learning_profiles",
+    "key": "natural_sciences",
+    "ref": "bvb:learning_profiles.natural_sciences",
+    "value": 6.3,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "learning_profiles",
+    "key": "defense_sports",
+    "ref": "bvb:learning_profiles.defense_sports",
+    "value": 7.3,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "learning_profiles",
+    "key": "physics_math",
+    "ref": "bvb:learning_profiles.physics_math",
+    "value": 6.1,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "technology",
+    "ref": "bvb:interests.technology",
+    "value": 4.1,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "nature",
+    "ref": "bvb:interests.nature",
+    "value": 4.7,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "creativity",
+    "ref": "bvb:interests.creativity",
+    "value": 5,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "communication",
+    "ref": "bvb:interests.communication",
+    "value": 2.6,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "business",
+    "ref": "bvb:interests.business",
+    "value": 2.7,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "helping",
+    "ref": "bvb:interests.helping",
+    "value": 4.7,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "information",
+    "ref": "bvb:interests.information",
+    "value": 4,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "craft",
+    "ref": "bvb:interests.craft",
+    "value": 4.8,
+    "highest": false
+  },
+  {
+    "grade": 10,
+    "group": "interests",
+    "key": "protection",
+    "ref": "bvb:interests.protection",
+    "value": 5.3,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "environments",
+    "key": "agrarian",
+    "ref": "bvb:environments.agrarian",
+    "value": 6.6,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "environments",
+    "key": "social",
+    "ref": "bvb:environments.social",
+    "value": 2.6,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "environments",
+    "key": "safety",
+    "ref": "bvb:environments.safety",
+    "value": 6,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "environments",
+    "key": "smart",
+    "ref": "bvb:environments.smart",
+    "value": 8.2,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "environments",
+    "key": "business",
+    "ref": "bvb:environments.business",
+    "value": 6.1,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "environments",
+    "key": "creative",
+    "ref": "bvb:environments.creative",
+    "value": 5.8,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "environments",
+    "key": "industrial",
+    "ref": "bvb:environments.industrial",
+    "value": 8.9,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "environments",
+    "key": "health",
+    "ref": "bvb:environments.health",
+    "value": 5.7,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "learning_profiles",
+    "key": "humanities",
+    "ref": "bvb:learning_profiles.humanities",
+    "value": 4.9,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "learning_profiles",
+    "key": "economics",
+    "ref": "bvb:learning_profiles.economics",
+    "value": 6.7,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "learning_profiles",
+    "key": "technical",
+    "ref": "bvb:learning_profiles.technical",
+    "value": 8.8,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "learning_profiles",
+    "key": "arts_aesthetics",
+    "ref": "bvb:learning_profiles.arts_aesthetics",
+    "value": 3.9,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "learning_profiles",
+    "key": "natural_sciences",
+    "ref": "bvb:learning_profiles.natural_sciences",
+    "value": 5.5,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "learning_profiles",
+    "key": "defense_sports",
+    "ref": "bvb:learning_profiles.defense_sports",
+    "value": 5.9,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "nature",
+    "ref": "bvb:interests.nature",
+    "value": 3.9,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "creativity",
+    "ref": "bvb:interests.creativity",
+    "value": 4,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "communication",
+    "ref": "bvb:interests.communication",
+    "value": 3.6,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "business",
+    "ref": "bvb:interests.business",
+    "value": 5.4,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "helping",
+    "ref": "bvb:interests.helping",
+    "value": 4.2,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "information",
+    "ref": "bvb:interests.information",
+    "value": 6.4,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "science",
+    "ref": "bvb:interests.science",
+    "value": 6.1,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "craft",
+    "ref": "bvb:interests.craft",
+    "value": 6,
+    "highest": false
+  },
+  {
+    "grade": 11,
+    "group": "interests",
+    "key": "protection",
+    "ref": "bvb:interests.protection",
+    "value": 4.3,
+    "highest": false
+  }
+]

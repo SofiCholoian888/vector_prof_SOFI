@@ -119,10 +119,10 @@ test("bvb import is private to the session and does not replace a diagnostic", {
     ]);
     assert.equal(six.ok, true);
     if (!six.ok) return;
-    assert.equal(await saveOwnedClarifications(sql, stranger, stored.importId, six.answers), false);
-    assert.equal(await saveOwnedClarifications(sql, owner, stored.importId, six.answers), true);
+    assert.equal(await saveOwnedClarifications(sql, stranger, stored.importId, six.answers), "not_found");
+    assert.equal(await saveOwnedClarifications(sql, owner, stored.importId, six.answers), "not_ready");
     const again = await readOwnedImport(sql, owner, stored.importId);
-    assert.equal(again?.clarificationStatus, "completed");
+    assert.equal(again?.clarificationStatus, "pending");
     assert.equal(again?.profileReadiness, "insufficient_data");
     const repeated = await parseAndStoreImport(sql, {
       sessionId: owner,

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import type { BvbImportDocument, ExtractionStatus, GradeProvenance } from "./contract.ts";
+import { bvbScaleLabels } from "../ai/bvb-import.ts";
+import { ENVIRONMENT_KEYS, INTEREST_KEYS, LEARNING_PROFILE_KEYS, type BvbImportDocument, type ClarificationStatus, type GradeProvenance } from "./contract.ts";
 import { parseBvbPdf } from "./parse.ts";
 import { prepareStoredBvbProfile } from "./adapter.ts";
 
@@ -17,15 +18,33 @@ export type ProfileReadiness =
   | "insufficient_data";
 
 export function profileReadiness(
-  extractionStatus: ExtractionStatus,
+  document: BvbImportDocument,
   grade: number | null,
   clarificationStatus: "pending" | "completed",
 ): ProfileReadiness {
-  if (extractionStatus === "failed" || extractionStatus === "manual_review_required") return "insufficient_data";
+  if (document.extraction_status !== "parsed" && !isolatedUnreadProfile(document)) return "insufficient_data";
   if (grade == null) return "needs_grade";
   if (clarificationStatus !== "completed") return "needs_clarification";
-  if (extractionStatus === "parsed") return "ready";
+  if (document.extraction_status === "parsed") return "ready";
   return "ready_limited";
+}
+
+export function isolatedUnreadProfile(document: BvbImportDocument) {
+  if (document.extraction_status !== "partial" || document.assessment_type === "unknown"
+    || !ENVIRONMENT_KEYS.every((key) => Number.isFinite(document.environments[key]))
+    || !INTEREST_KEYS.every((key) => Number.isFinite(document.interests[key]))
+    || document.ugsn_recommendations.length < 7) return null;
+  const missing = LEARNING_PROFILE_KEYS.filter((key) => !Number.isFinite(document.learning_profiles[key]));
+  const key = missing[0];
+  if (!key || missing.length !== 1 || document.learning_profiles[key] !== null) return null;
+  const radarFields = document.missing_fields.filter((field) => /^learning_profiles(?:\.|$)/.test(field));
+  return radarFields.length === 1 && radarFields[0] === `learning_profiles.${key}`
+    ? bvbScaleLabels.learning_profiles[key] : null;
+}
+
+export function bvbImportDetails(document: BvbImportDocument) {
+  const unreadLearningProfile = isolatedUnreadProfile(document);
+  return unreadLearningProfile ? { details: { unreadLearningProfile } } : {};
 }
 
 export function readGradeField(value: unknown): { ok: true; grade: number } | { ok: false; code: "grade_required" | "grade_invalid" } {
@@ -100,7 +119,7 @@ export async function parseAndStoreImport(
     ok: true,
     importId,
     document,
-    profileReadiness: profileReadiness(document.extraction_status, input.grade, "pending"),
+    profileReadiness: profileReadiness(document, input.grade, "pending"),
   };
 }
 
@@ -121,8 +140,8 @@ export async function readOwnedImport(sql: Sql, sessionId: string, importId: str
     [importId],
   );
   const document = row.profile as BvbImportDocument;
-  const clarificationStatus = row.clarification_status === "completed" ? "completed" : "pending";
-  const readiness = profileReadiness(document.extraction_status, numberOrNull(row.confirmed_grade), clarificationStatus);
+  const clarificationStatus: ClarificationStatus = row.clarification_status === "completed" ? "completed" : "pending";
+  const readiness = profileReadiness(document, numberOrNull(row.confirmed_grade), clarificationStatus);
   const interpreted = clarificationStatus === "completed" && readiness !== "insufficient_data"
     ? prepareStoredBvbProfile(document, answers.rows.map((answer) => ({ questionId: String(answer.question_id), answer: answer.answer })), "")
     : null;
@@ -147,9 +166,16 @@ export async function saveOwnedClarifications(
   sessionId: string,
   importId: string,
   answers: Array<{ questionId: string; answer: unknown }>,
-): Promise<boolean> {
-  const owned = await sql("SELECT id FROM bvb_imports WHERE id = $1 AND session_id = $2", [importId, sessionId]);
-  if (!owned.rowCount) return false;
+): Promise<"saved" | "not_found" | "not_ready"> {
+  const owned = await sql(
+    "SELECT profile, confirmed_grade FROM bvb_imports WHERE id = $1 AND session_id = $2 FOR UPDATE",
+    [importId, sessionId],
+  );
+  const row = owned.rows[0];
+  if (!row) return "not_found";
+  if (profileReadiness(row.profile as BvbImportDocument, numberOrNull(row.confirmed_grade), "pending") !== "needs_clarification") {
+    return "not_ready";
+  }
   await sql("DELETE FROM bvb_import_clarification_answers WHERE import_id = $1", [importId]);
   for (const item of answers) {
     await sql(
@@ -164,7 +190,7 @@ export async function saveOwnedClarifications(
      WHERE id = $1 AND session_id = $2`,
     [importId, sessionId],
   );
-  return true;
+  return "saved";
 }
 
 function numberOrNull(value: unknown): number | null {

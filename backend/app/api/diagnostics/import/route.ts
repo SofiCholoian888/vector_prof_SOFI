@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { abuseGuard } from "@/lib/abuse-guard";
 import { isPdfReadError } from "@/lib/bvb/parse";
-import { readGradeField, readProvenance, parseAndStoreImport } from "@/lib/bvb/store";
+import { bvbImportDetails, readGradeField, readProvenance, parseAndStoreImport } from "@/lib/bvb/store";
 import { isMissingSchemaError, pool } from "@/lib/db";
 import { handleError, jsonError, rateLimited } from "@/lib/http";
 import { requireExistingSession } from "@/lib/session";
@@ -58,6 +58,7 @@ export async function POST(request: NextRequest) {
       extractionStatus: stored.document.extraction_status,
       profileReadiness: stored.profileReadiness,
       profile: stored.document,
+      ...bvbImportDetails(stored.document),
     }, { status: 201 });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);

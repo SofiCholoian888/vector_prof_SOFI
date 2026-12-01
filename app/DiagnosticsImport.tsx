@@ -248,7 +248,9 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
   }
 
   const working = phase === "uploading" || phase === "tracking";
-  const readyToContinue = current?.extractionStatus === "parsed" && current.profileReadiness === "needs_clarification";
+  const unreadProfile = current?.details?.unreadLearningProfile;
+  const readyToContinue = current?.profileReadiness === "needs_clarification" &&
+    (current.extractionStatus === "parsed" || (current.extractionStatus === "partial" && typeof unreadProfile === "string"));
 
   return (
     <section className="import-card" aria-labelledby="import-title">
@@ -387,7 +389,16 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
               <dd>{readinessLabel(current.profileReadiness)}</dd>
             </div>
           </dl>
-          {current.profileReadiness !== "ready" && (
+          {typeof unreadProfile === "string" && (
+            <p className="import-notice">
+              Не удалось прочитать один балл — «{unreadProfile}». Остальные результаты сохранены.
+              Ответь на шесть уточняющих вопросов. Для рекомендаций нужно проверить балл.
+            </p>
+          )}
+          {current.extractionStatus === "manual_review_required" && (
+            <p className="import-notice">Не удалось надёжно сопоставить все баллы со шкалами. Можно загрузить более чёткую копию PDF.</p>
+          )}
+          {current.profileReadiness !== "ready" && typeof unreadProfile !== "string" && (
             <div className="import-next">
               <b>Что дальше</b>
               <ul>

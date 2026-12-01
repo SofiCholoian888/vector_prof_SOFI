@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { abuseGuard } from "@/lib/abuse-guard";
-import { deleteOwnedImport, readOwnedImport } from "@/lib/bvb/store";
+import { bvbImportDetails, deleteOwnedImport, readOwnedImport } from "@/lib/bvb/store";
 import { isMissingSchemaError, pool, query } from "@/lib/db";
 import { handleError, jsonError, rateLimited } from "@/lib/http";
 import { requireExistingSession } from "@/lib/session";
@@ -24,6 +24,7 @@ export async function GET(request: NextRequest, context: Context) {
       extractionStatus: owned.extractionStatus,
       profileReadiness: owned.profileReadiness,
       profile: owned.document,
+      ...bvbImportDetails(owned.document),
     });
   } catch (error) {
     if (isMissingSchemaError(error)) return jsonError("Database schema is outdated. Run npm run db:migrate", 503);

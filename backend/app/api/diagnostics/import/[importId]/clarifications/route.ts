@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { abuseGuard } from "@/lib/abuse-guard";
 import { checkBvbClarifications } from "@/lib/bvb/clarifications";
-import { profileReadiness, readOwnedImport, saveOwnedClarifications } from "@/lib/bvb/store";
+import { readOwnedImport, saveOwnedClarifications } from "@/lib/bvb/store";
 import { isMissingSchemaError, pool } from "@/lib/db";
 import { handleError, jsonError, rateLimited } from "@/lib/http";
 import { requireExistingSession } from "@/lib/session";
@@ -33,17 +33,19 @@ export async function POST(request: NextRequest, context: Context) {
     await client.query("BEGIN");
     const sql = (text: string, params?: unknown[]) => client.query(text, params);
     const saved = await saveOwnedClarifications(sql, session.sessionId, importId, checked.answers);
-    if (!saved) {
+    if (saved !== "saved") {
       await client.query("ROLLBACK");
-      return jsonError("Import not found", 404, { code: "import_not_found" });
+      return saved === "not_found"
+        ? jsonError("Import not found", 404, { code: "import_not_found" })
+        : jsonError("This report cannot proceed to clarifications", 409, { code: "insufficient_data" });
     }
-    await client.query("COMMIT");
     const owned = await readOwnedImport(sql, session.sessionId, importId);
+    await client.query("COMMIT");
     return NextResponse.json({
       importId,
       status: "completed",
       extractionStatus: owned?.extractionStatus ?? "failed",
-      profileReadiness: owned?.profileReadiness ?? profileReadiness("failed", null, "pending"),
+      profileReadiness: owned?.profileReadiness ?? "insufficient_data",
       clarificationStatus: "completed",
     });
   } catch (error) {

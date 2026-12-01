@@ -44,17 +44,19 @@ export async function parseBvbPdf(input: ParseBvbInput): Promise<BvbImportDocume
     ...missingScoreFields("learning_profiles", learningProfiles),
     ...missingScoreFields("interests", interests),
   ];
-  if (!radar.reliable) missing.push("learning_profiles");
+  if (!radar.reliable && !radar.unreadAxis) missing.push("learning_profiles");
   const completeEnvironments = ENVIRONMENT_KEYS.every((key) => environments[key] != null);
   const completeInterests = INTEREST_KEYS.every((key) => interests[key] != null);
   const completeProfiles = radar.reliable && LEARNING_PROFILE_KEYS.every((key) => learningProfiles[key] != null);
-  const extractionStatus = statusFor(completeEnvironments, completeInterests, completeProfiles, text.ugsn.length);
+  const extractionStatus = statusFor(completeEnvironments, completeInterests, completeProfiles, Boolean(radar.unreadAxis), text.ugsn.length);
   const notes = [
     "Контракт REVIEW V2 не утверждён. schema_version 0.1.0-draft не является V3.1.",
     "Класс берётся только из подтверждения пользователя или системы, не из имени файла.",
     "RIASEC, навыки ученика и успеваемость в PDF не измеряются и сохраняются как null.",
   ];
-  if (!radar.reliable) {
+  if (radar.unreadAxis) {
+    notes.push(`После повторного чтения один балл остался неразборчивым (learning_profiles.${radar.unreadAxis}).`);
+  } else if (!radar.reliable) {
     notes.push("Диаграмма профилей обучения не распознана надёжно: значения не подставлены.");
   }
   return {
@@ -110,10 +112,12 @@ function statusFor(
   environments: boolean,
   interests: boolean,
   profiles: boolean,
+  isolatedUnreadAxis: boolean,
   ugsnCount: number,
 ): ExtractionStatus {
   if (!environments && !interests) return "failed";
   if (environments && interests && profiles && ugsnCount >= 7) return "parsed";
+  if (environments && interests && isolatedUnreadAxis && ugsnCount >= 7) return "partial";
   if (!profiles) return "manual_review_required";
   return "partial";
 }

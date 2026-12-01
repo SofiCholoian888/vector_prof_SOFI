@@ -5,6 +5,8 @@ import test from "node:test";
 import { prepareStoredBvbProfile } from "../lib/bvb/adapter.ts";
 import type { BvbImportDocument } from "../lib/bvb/contract.ts";
 import { parseBvbPdf } from "../lib/bvb/parse.ts";
+import { readLearningProfiles } from "../lib/bvb/parse-radar.ts";
+import { readPdf, type PdfImage } from "../lib/bvb/pdf-document.ts";
 
 const aliceDir = process.env.BVB_FIXTURES_DIR;
 const goldenPath = `${aliceDir}/VECTOR_BVB_GOLDEN_EXAMPLES.json`;
@@ -76,7 +78,7 @@ test("six redacted BvB PDFs match the golden numeric contract", { skip: availabl
       assert.equal(got, key in overrides ? overrides[key] : want, `grade ${example.grade} ${key}`);
     }
     const profileMissing = Object.values(parsed.learning_profiles).some((value) => value == null);
-    assert.equal(parsed.extraction_status, profileMissing ? "manual_review_required" : "parsed", `grade ${example.grade} extraction`);
+    assert.equal(parsed.extraction_status, profileMissing ? "partial" : "parsed", `grade ${example.grade} extraction`);
     if (example.grade === 10) assert.ok(parsed.missing_fields.includes("learning_profiles.humanities"));
     if (example.grade === 8) {
       assert.equal(parsed.profile_recommendation_status, "undifferentiated");
@@ -101,13 +103,65 @@ test("six redacted BvB PDFs match the golden numeric contract", { skip: availabl
       { questionId: "agent_q5_format", answer: ["any"] },
       { questionId: "agent_q6_constraints", answer: ["no_constraints"] },
     ], "Екатеринбург");
-    assert.equal(prepared?.readiness, profileMissing ? "not_ready" : "ready", `grade ${example.grade} AI readiness`);
+    assert.equal(prepared?.readiness, profileMissing ? "limited" : "ready", `grade ${example.grade} AI readiness`);
     if (prepared && "profile" in prepared && prepared.profile) {
       assert.equal(prepared.profile.dossier.origin, "bvb_pdf");
       assert.deepEqual(prepared.profile.source.learning_profiles, parsed.learning_profiles);
       assert.equal(prepared.profile.source.riasec, null);
     }
   }
+});
+
+function paintBadge(chart: PdfImage, cx: number, cy: number, rows: string[] = []) {
+  for (let dy = -10; dy <= 10; dy += 1) {
+    for (let dx = -10; dx <= 10; dx += 1) {
+      if (Math.hypot(dx, dy) > 10) continue;
+      const ink = rows[dy + 5]?.[dx + 4] === "#";
+      const offset = ((cy + dy) * chart.width + cx + dx) * 4;
+      chart.rgba.fill(ink ? 183 : 231, offset, offset + 3);
+    }
+  }
+}
+
+test("radar rereads one faint badge and leaves multiple unresolved badges for review", { skip: !available }, async () => {
+  const { images } = await readPdf(readFileSync(`${aliceDir}/BVB_grade_9_sample_redacted.pdf`));
+  const source = images.find(({ width, height }) => width === 624 && height === 560)!;
+  const chart = { ...source, rgba: Uint8Array.from(source.rgba) };
+  const full = readLearningProfiles([source]);
+  assert.equal(full.reliable, true);
+
+  // The actual leading digit of the gray defense/sports badge is six.
+  // Here we use a controlled seven at the same location to distinguish OCR
+  // from reading the underlying polygon radius.
+  const faintSeven = [
+    "########", "########", "....###.", "....###.", "...###..",
+    "...###..", "..###...", "..###...", ".###....", ".###....",
+  ];
+  paintBadge(chart, 122, 274, faintSeven);
+  assert.deepEqual(readLearningProfiles([chart]), {
+    reliable: true, scores: { ...full.scores, defense_sports: 7 },
+  });
+
+  const twoFaint = { ...chart, rgba: Uint8Array.from(chart.rgba) };
+  paintBadge(twoFaint, 501, 274, faintSeven);
+  const expected = { ...full.scores };
+  delete expected.economics;
+  delete expected.defense_sports;
+  assert.deepEqual(readLearningProfiles([twoFaint]), { reliable: false, scores: expected });
+
+  // Remove the second badge with its ring, so its placement cannot be confirmed.
+  for (let dy = -22; dy <= 22; dy += 1) {
+    for (let dx = -22; dx <= 22; dx += 1) {
+      if (Math.hypot(dx, dy) > 22) continue;
+      const offset = ((140 + dy) * chart.width + 445 + dx) * 4;
+      chart.rgba.fill(0, offset, offset + 3);
+    }
+  }
+  const ambiguous = readLearningProfiles([chart]);
+  assert.deepEqual(ambiguous, { reliable: false, scores: {} });
+
+  const unclearChart = readLearningProfiles([source, chart]);
+  assert.deepEqual(unclearChart, { reliable: false, scores: {} });
 });
 
 test("the confirmed grade is stored separately from the PDF contents", { skip: available ? false : "Set BVB_FIXTURES_DIR to the redacted team fixtures" }, async () => {

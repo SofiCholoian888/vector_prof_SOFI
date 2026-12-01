@@ -4,6 +4,7 @@ import type { PdfImage } from "./pdf-document.ts";
 export type RadarRead = {
   reliable: boolean;
   scores: Partial<Record<LearningProfileKey, number>>;
+  unreadAxis?: LearningProfileKey;
 };
 
 const WIDTH = 624;
@@ -27,26 +28,45 @@ const TEMPLATE: Array<{ key: LearningProfileKey; x: number; y: number }> = [
  * Ось без уверенного числа остаётся пустой.
  */
 export function readLearningProfiles(images: PdfImage[]): RadarRead {
-  const chart = images.find((image) => image.width === WIDTH && image.height === HEIGHT && darkRatio(image) > 0.4);
-  if (!chart) return { reliable: false, scores: {} };
+  const charts = images.filter((image) => image.width === WIDTH && image.height === HEIGHT && darkRatio(image) > 0.4);
+  if (charts.length !== 1) return { reliable: false, scores: {} };
+  const chart = charts[0]!;
   const aligned = alignBadges(findBadges(chart));
   const scores: Partial<Record<LearningProfileKey, number>> = {};
-  let reliable = true;
-  for (const point of TEMPLATE) {
-    const printed = readPrintedScore(chart, point.x, point.y);
-    if (printed != null) {
-      scores[point.key] = printed;
-      continue;
+  const badges = TEMPLATE.map((point) => ({ point, badge: locateBadge(chart, point.x, point.y) }));
+  // Every ring must be present in its own template window. A missing or
+  // shifted ring can mean that the axis-to-score assignment is unreliable.
+  const shifts = badges.flatMap(({ point, badge }) => badge ? [{ x: badge.cx - point.x, y: badge.cy - point.y }] : []);
+  const shiftX = median(shifts.map(({ x }) => x));
+  const shiftY = median(shifts.map(({ y }) => y));
+  const axesConfirmed = shifts.length === TEMPLATE.length && shifts.every(({ x, y }) =>
+    Math.abs(x - shiftX) <= 4 && Math.abs(y - shiftY) <= 4);
+  if (!axesConfirmed) return { reliable: false, scores };
+  const needsReading: typeof badges = [];
+  for (const entry of badges) {
+    const { point, badge } = entry;
+    const printed = badge ? readPrintedScore(chart, badge) : null;
+    const measured = printed == null && aligned && badge &&
+      badgeGlyphs(chart, badge.cx, badge.cy, badge.kind, 0).some(({ h }) => h >= 7)
+      ? measureAligned(chart, aligned, point) : null;
+    const score = printed ?? measured;
+    if (score != null) {
+      scores[point.key] = score;
+    } else {
+      needsReading.push(entry);
     }
-    const measured = aligned ? measureAligned(chart, aligned, point) : null;
-    if (measured == null) {
-      reliable = false;
-      continue;
-    }
-    scores[point.key] = measured;
   }
-  if (Object.keys(scores).length < RADAR_AXIS_ORDER.length) reliable = false;
-  return { reliable, scores };
+
+  if (needsReading.length === 1) {
+    const { point, badge } = needsReading[0]!;
+    const reread = badge ? rereadPrintedScore(chart, badge) : null;
+    if (reread != null) {
+      scores[point.key] = reread;
+    } else {
+      return { reliable: false, scores, unreadAxis: point.key };
+    }
+  }
+  return { reliable: Object.keys(scores).length === RADAR_AXIS_ORDER.length, scores };
 }
 
 function measureAligned(
@@ -73,15 +93,25 @@ const DIGIT_TEMPLATES: Array<{ digit: number; rows: string[] }> = [
   { digit: 9, rows: [".######.", ".#######", "###..###", "###..###", "####.###", ".#######", "...#..##", "###..###", ".######.", "..####.."] },
 ];
 
-function readPrintedScore(chart: PdfImage, templateX: number, templateY: number): number | null {
-  const located = locateBadge(chart, templateX, templateY);
-  if (!located) return null;
-  const glyphs = badgeGlyphs(chart, located.cx, located.cy, located.kind);
+type LocatedBadge = { cx: number; cy: number; kind: "blue" | "gray" };
+
+function rereadPrintedScore(chart: PdfImage, badge: LocatedBadge): number | null {
+  // The PDF embeds a raster. Try different local contrast thresholds on
+  // this crop and accept only a repeated clear result with no disagreement.
+  const reads = [-24, -12, 12, 24].flatMap((offset) => {
+    const result = readPrintedScore(chart, badge, offset, 0.05);
+    return result == null ? [] : [result];
+  });
+  return reads.length >= 2 && reads.every((result) => result === reads[0]) ? reads[0]! : null;
+}
+
+function readPrintedScore(chart: PdfImage, badge: LocatedBadge, contrastOffset = 0, margin = 0.02): number | null {
+  const glyphs = badgeGlyphs(chart, badge.cx, badge.cy, badge.kind, contrastOffset);
   const digits: number[] = [];
   for (const glyph of glyphs) {
     if (glyph.h <= 4 && glyph.w <= 4) continue;
     if (glyph.h < 7) return null;
-    const digit = classifyDigit(glyph.rows);
+    const digit = classifyDigit(glyph.rows, margin);
     if (digit == null) return null;
     digits.push(digit);
   }
@@ -91,9 +121,9 @@ function readPrintedScore(chart: PdfImage, templateX: number, templateY: number)
   return value >= 1 && value <= 10 ? value : null;
 }
 
-function locateBadge(chart: PdfImage, templateX: number, templateY: number): { cx: number; cy: number; kind: "blue" | "gray" } | null {
+function locateBadge(chart: PdfImage, templateX: number, templateY: number): LocatedBadge | null {
   let bestScore = -1;
-  let found: { cx: number; cy: number; kind: "blue" | "gray" } | null = null;
+  let found: LocatedBadge | null = null;
   for (let dy = -8; dy <= 8; dy += 1) {
     for (let dx = -8; dx <= 8; dx += 1) {
       const cx = Math.round(templateX + dx);
@@ -117,7 +147,7 @@ function locateBadge(chart: PdfImage, templateX: number, templateY: number): { c
   return bestScore >= 18 ? found : null;
 }
 
-function badgeGlyphs(chart: PdfImage, cx: number, cy: number, kind: "blue" | "gray"): Array<{ w: number; h: number; rows: string[] }> {
+function badgeGlyphs(chart: PdfImage, cx: number, cy: number, kind: "blue" | "gray", contrastOffset: number): Array<{ w: number; h: number; rows: string[] }> {
   const radius = 13;
   const ink: Array<{ x: number; y: number }> = [];
   for (let y = -radius; y <= radius; y += 1) {
@@ -125,7 +155,7 @@ function badgeGlyphs(chart: PdfImage, cx: number, cy: number, kind: "blue" | "gr
       if (x * x + y * y > radius * radius) continue;
       const pixel = at(chart, cx + x, cy + y);
       if (!pixel) continue;
-      const on = kind === "blue" ? luminance(pixel) > 205 : luminance(pixel) < 175;
+      const on = kind === "blue" ? luminance(pixel) > 205 + contrastOffset : luminance(pixel) < 175 + contrastOffset;
       if (on) ink.push({ x, y });
     }
   }
@@ -144,7 +174,7 @@ function badgeGlyphs(chart: PdfImage, cx: number, cy: number, kind: "blue" | "gr
     .map(raster);
 }
 
-function classifyDigit(rows: string[]): number | null {
+function classifyDigit(rows: string[], margin: number): number | null {
   const grid = normalizeGlyph(rows);
   const byDigit = new Map<number, number>();
   for (const template of DIGIT_TEMPLATES) {
@@ -155,7 +185,7 @@ function classifyDigit(rows: string[]): number | null {
   const best = ranked[0];
   const second = ranked[1];
   if (!best || !second) return null;
-  if (best[1] < 0.84 || best[1] - second[1] < 0.02) return null;
+  if (best[1] < 0.84 || best[1] - second[1] < margin) return null;
   return best[0];
 }
 
