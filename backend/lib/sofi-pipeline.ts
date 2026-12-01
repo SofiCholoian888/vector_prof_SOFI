@@ -337,7 +337,10 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
         ],
         validationContext,
         Date.now() + llmConfig.total_deadline_ms,
-        audit?.onGeneration,
+        (event) => {
+          if (typeof event.attempt === "number") attempts = event.attempt;
+          audit?.onGeneration?.(event);
+        },
         audit?.maxTokens
       );
       attempts = generated.attempts;

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 import { applyStandMigrations, CLEAN_DATABASE, STAND_DATABASE, STAND_HOST, STAND_PASSWORD, STAND_PORT, STAND_USER } from "../scripts/generation-stand-lib.mjs";
 import { applyProfessionSync, planProfessionSync, summarizePlan } from "../lib/freeze-profession-sync.ts";
@@ -38,7 +41,8 @@ test("migrations apply to an empty database and freeze sync is idempotent on a c
     const empty = new Pool({ connectionString: urlFor(emptyName), max: 1 });
     try {
       const applied = await applyStandMigrations(empty);
-      assert.equal(applied.length, 12);
+      const migrationCount = (await fs.readdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../migrations"))).filter((file) => file.endsWith(".sql")).length;
+      assert.equal(applied.length, migrationCount);
       const tables = await empty.query("SELECT to_regclass('public.accounts') AS accounts");
       assert.equal(tables.rows[0].accounts, "accounts");
     } finally {

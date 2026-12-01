@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --import ./tests/register-relative-ts.mjs --test tests/*.test.mjs tests/*.test.ts",
     "test:e2e": "playwright test",
-    "test:hypothesis-browser": "node tests/hypothesis-browser.mjs"
+    "test:hypothesis-browser": "node tests/hypothesis-browser.mjs",
+    "images:sizes": "node scripts/image-sizes.mjs",
+    "images:measure": "node scripts/measure-images.mjs"
   },
   "dependencies": {
     "next": "^15.5.28",

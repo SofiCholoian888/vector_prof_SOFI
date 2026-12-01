@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 
-from corpus import HERE, LABELS, SEED, dump_json
+from corpus import HERE, LABELS, SEED, digest, dump_json, read_rows
+from review import check_challenge
 from train import ALPHABETICAL_LABELS, load_corpus, metrics, new_model, text
 
 sys.path.insert(0, str(HERE.parent))
@@ -120,12 +121,20 @@ def main(args):
     report = {"corpus_sha256": manifest["corpus_sha256"], "status": "not_run", "methods": {},
               "sample_ids": {split: [r["sample_id"] for r in sample] for split, sample in sets.items()},
               "approved_for_release": False}
+    if args.challenge:
+        challenge = check_challenge(args.challenge, rows + read_rows(args.external))
+        sets["challenge"] = [row for row in read_rows(args.challenge)
+                             if row["intent"] != "security" and row["security_label"] == "safe"]
+        report["challenge"] = challenge
+        report["external_sha256"] = digest(args.external)
+        report["sample_ids"] = {split: [r["sample_id"] for r in sets[split]]
+                                for split in ("train", "challenge")}
     for context in (False, True):
         name = "tfidf_lr_" + ("context" if context else "question")
         model = new_model("char", "lr")
         model.fit([text(r, context) for r in sets["train"]], [r["relevance_label"] for r in sets["train"]])
         entry = report["methods"][name] = {"status": "completed", "splits": {}}
-        for split in ("validation", "test"):
+        for split in (("challenge",) if args.challenge else ("validation", "test")):
             sample = sets[split]
             predictions, end_to_end = [], []
             for row in sample:
@@ -142,7 +151,7 @@ def main(args):
         print(report["reason"])
         return
     for method in ("embeddings_lr", "llm_zero_shot"):
-        for context in (False, True):
+        for context in ((True,) if args.challenge else (False, True)):
             name = method + ("_context" if context else "_question")
             entry = report["methods"][name] = {"status": "running", "splits": {}}
             try:
@@ -153,7 +162,7 @@ def main(args):
                     entry["model"] = gateway.config[3]
                 else:
                     entry["model"] = gateway.config[2]
-                for split in ("validation", "test"):
+                for split in (("challenge",) if args.challenge else ("validation", "test")):
                     sample = sets[split]
                     end_to_end, tokens = [], defaultdict(int)
                     if method == "embeddings_lr":
@@ -194,6 +203,9 @@ if __name__ == "__main__":
     parser.add_argument("--train", type=int, default=500)
     parser.add_argument("--evaluate", type=int, default=90, help="Per evaluation split")
     parser.add_argument("--max-requests", type=int, required=True)
+    parser.add_argument("--challenge", type=Path, help="Frozen independently reviewed test")
+    parser.add_argument("--external", type=Path, default=HERE / "mixed/external.jsonl.gz",
+                        help="External portion checked for overlap with the challenge")
     args = parser.parse_args()
     if min(args.train, args.evaluate) < 3 or args.max_requests < 1:
         parser.error("Use >= 3 rows per split and an explicit positive request budget")

@@ -205,7 +205,24 @@
 
 У элемента `sessions`: `sessionId`, `trackType`, `schoolGrade`, `municipality`, `sessionMode`, `createdAt`, `updatedAt`, `expiresAt`, `hasDiagnostic`, `hasRecommendation`, `hasRoute`.
 
-`DELETE /api/account`: `{ "password" }`, CSRF, флаг удаления. `200` `{ "status": "deleted" }`. `401 invalid_credentials`, `403 csrf_token_invalid`, `503 deletion_disabled`.
+`DELETE /api/account` требует cookie аккаунта, заголовок `x-csrf-token`, совпадающий с cookie `vector_csrf`, и JSON `{ "password" }`. Пароль подтверждает намерение: без верного пароля строки не меняются. Поле `accountId` в теле игнорируется, удаляется только аккаунт текущей сессии. Нужен `AUTH_ACCOUNT_DELETION_ENABLED=true`.
+
+`200` `{ "status": "deleted" }`. Cookie сессии очищаются. Повторный вызов с прежней cookie отвечает `401 not_authenticated` и не возвращает email или другие персональные поля.
+
+Ошибки: `401 not_authenticated`, `401 invalid_credentials`, `403 csrf_token_invalid`, `503 deletion_disabled`. Неверный пароль, отсутствие CSRF и выключенный флаг не удаляют строки.
+
+Удаление идёт одной транзакцией и снимает личные строки этого аккаунта:
+
+- `accounts`;
+- `auth_sessions`;
+- `auth_challenges` по `account_id` и по email, включая уже использованные коды `verify`, `reset` и `login`;
+- сессии навигатора с `sessions.account_id` этого аккаунта и каскад от них: `profiles`, `diagnostics`, `diagnostic_answers`, `clarifications`, `clarification_answers`, `recommendations`, `reflections`, `education_routes`, `generation_jobs`, `feedback`;
+- `audit_events` этих сессий, чтобы metadata не осталась после обнуления `session_id`;
+- `assistant_conversations`, `assistant_messages` и `assistant_leases`.
+
+Анонимная сессия (`account_id IS NULL`) и сессии другого аккаунта остаются. Каталог — `professions`, образовательные программы, пробы и их связи — не удаляется. `request_budgets` хранит общие счётчики, а не профиль, и этим запросом не чистится. PDF маршрута в базе не хранится: после удаления маршрута экспорт не из чего собирать.
+
+Миграция `016_account_deletion.sql` меняет внешний ключ `sessions.account_id` с `ON DELETE SET NULL` на `ON DELETE CASCADE`. Миграции 001–015 не переписываются. Прямое удаление аккаунта больше не возвращает личный профиль в анонимную сессию. На production и VDS эта миграция из текущей ветки не применяется.
 
 `POST /api/auth/link-session`: CSRF и `X-Session-ID`. Proof cookie должен доказывать, что анонимная сессия создана в этом браузере. `200` `{ "status": "linked", "session": { ... } }`. `403` с русским текстом, если proof не подходит. `404 validation`, если сессии навигатора нет. `409` с русским текстом, если сессия демо или уже у другого аккаунта.
 

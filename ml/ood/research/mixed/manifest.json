@@ -1,0 +1,63 @@
+{
+  "dataset_version": "vector-ood-mixed-100k-v1",
+  "base_sha256": "59b1230c927b7473a7a7bea907a8d621da8178bf70e33ec50c35a62fad795e5d",
+  "catalog_sha256": "49e07af39589bcda54697d10362b734cad19e435b32f50b259185bfed2495750",
+  "schema_sha256": "8e85b17c638c52090dd9a2c9d7e4e9fed9121c3c920f6d0c6d220df995a94202",
+  "external_sha256": "3a327824efa0ec2f7acf8492cb2b01224658d5a66caebb0fa8ecedcc70362dd5",
+  "provenance_sha256": "15c38ebb26b6d2ef082896970b49b9e3e99954368a65339960d7599786607d86",
+  "records": 100000,
+  "synthetic": 50000,
+  "external_human_text": 50000,
+  "splits": {
+    "train": 77506,
+    "validation": 11247,
+    "test": 11247
+  },
+  "labels": {
+    "in_domain": 25000,
+    "ambiguous": 7500,
+    "out_of_domain": 67500
+  },
+  "external_split_counts": {
+    "train": 40000,
+    "validation": 5000,
+    "test": 5000
+  },
+  "import": {
+    "massive": {
+      "considered": 10555,
+      "filtered": 582,
+      "duplicate_or_normalized_overlap": 513,
+      "test": 1400,
+      "validation": 800,
+      "train": 5000
+    },
+    "rubq": {
+      "considered": 2910,
+      "filtered": 116,
+      "duplicate_or_normalized_overlap": 7,
+      "test": 1500,
+      "validation": 0,
+      "train": 460
+    },
+    "oasst1": {
+      "considered": 909,
+      "filtered": 215,
+      "test": 78,
+      "validation": 68,
+      "duplicate_or_normalized_overlap": 4,
+      "train": 544
+    },
+    "tatoeba": {
+      "considered": 113347,
+      "filtered": 2699,
+      "duplicate_or_normalized_overlap": 594,
+      "test": 2022,
+      "validation": 4132,
+      "train": 33996
+    }
+  },
+  "external_label_policy": "weak OOD label; school profession and age assigned for comparison, never original metadata",
+  "external_licensing": "See sources.json and NOTICE.md. Preserve per-source attribution and terms.",
+  "expert_independent_challenge": false
+}

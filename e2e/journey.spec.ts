@@ -18,6 +18,7 @@ async function answerOwnJourney(page: Page, grade: number) {
   const card = grade <= 5 ? /1–5 классы/ : grade <= 8 ? /6–8 классы/ : /9–11 классы/;
   await page.getByRole("button", { name: card }).click();
   await page.locator("#grade").selectOption(String(grade));
+  // Тиры SA-01 v1.1: выбор трека появляется с 6 класса (5 класс без профгипотез).
   if (grade > 5) await page.getByRole("button", { name: "Не знаю, с чего начать" }).click();
   await page.getByRole("button", { name: "Продолжить" }).click();
   for (let step = 0; step < 40; step += 1) {
@@ -90,6 +91,13 @@ test("grades 1–5 save a catalog result, reflection and cookie without a second
     return response.status;
   });
   expect(withCookie).toBe(200);
+});
+
+test("grade 5 opens the younger result without profession hypotheses", async ({ page }) => {
+  await answerOwnJourney(page, 5);
+  await expectResult(page, 5);
+  await expect(page.locator(".primary-world")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Мои профессиональные гипотезы" })).toHaveCount(0);
 });
 
 test("grades 6–8 recover a 202 result after reload without another generation", async ({ page }) => {

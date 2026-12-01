@@ -12,6 +12,7 @@ import { ASSISTANT_HISTORY_TURNS, assistantInput, positiveSetting, sourceType } 
 import { answerProfessionQuestion } from "./assistant-workshop";
 import { configuredAssistantSearch } from "./assistant-search";
 
+
 export async function assistantPost(request: NextRequest) {
  let lease: { ownerKey:string; requestId:string; sessionId:string; professionId:string; accountId:string|null; day:string } | undefined;
  let charged=false;
@@ -73,7 +74,7 @@ export async function assistantPost(request: NextRequest) {
    const usage=await q(`INSERT INTO assistant_profession_usage(session_id,profession_id,used) VALUES($1,$2,1)
     ON CONFLICT(session_id,profession_id) DO UPDATE SET used=assistant_profession_usage.used+1 WHERE assistant_profession_usage.used<$3 RETURNING used`,[body.session_id,body.profession_id,accountId?15:3]);
    if(!usage.rowCount) throw new CapacityError(86400);
-   const day=String((await q("SELECT CURRENT_DATE::text AS day")).rows[0].day);
+   const day=String((await q("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date::text AS day")).rows[0].day);
    if(accountId) {
     const dailyUsage=await q(`INSERT INTO assistant_daily_usage(account_id,day,used) VALUES($1,$2,1)
      ON CONFLICT(account_id,day) DO UPDATE SET used=assistant_daily_usage.used+1 WHERE assistant_daily_usage.used<$3 RETURNING used`,[accountId,day,daily]);

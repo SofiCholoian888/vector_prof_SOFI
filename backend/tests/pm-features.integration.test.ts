@@ -52,6 +52,11 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   assert.equal((await assistantPost(req(body))).status,403);
   assert.equal(calls,0,'grade restriction must run before provider');
   await q('UPDATE profiles SET school_grade=9 WHERE session_id=$1',[session]);
+  await q('INSERT INTO assistant_conversations(id,account_id,profession_id,session_id) VALUES($1,$2,$3,$4)',[requestId,account,profession,session]);
+  for (let turn=1;turn<=4;turn++) {
+   await q(`INSERT INTO assistant_messages(conversation_id,request_id,question,answer,status,created_at)
+    VALUES($1,$2,$3,$4,'success',now()-(5-$5::int)*interval '1 minute')`,[requestId,randomUUID(),`Вопрос ${turn}`,`Ответ ${turn}`,turn]);
+  }
   const response=await assistantPost(req(body));assert.equal(response.status,200);const answer=await response.json();assert.equal(answer.conversation_id,requestId);assert.equal(answer.sources[0].id,profession);
   assert.equal((await assistantPost(req(body))).status,200);assert.equal(calls,1,'retry must not call provider');
   assert.equal((await assistantPost(req({...body,question:'Другая работа?'}))).status,409);
@@ -88,6 +93,10 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   assert.equal((await q('SELECT used FROM assistant_profession_usage WHERE session_id=$1 AND profession_id=$2',[session,profession])).rows[0].used,4,'provider failure refunded; returned answers count');
   await q('UPDATE assistant_profession_usage SET used=15 WHERE session_id=$1 AND profession_id=$2',[session,profession]);
   assert.equal((await assistantPost(req({...body,request_id:randomUUID()}))).status,429);
+  const secondProfession=loadRuntimeCatalog().catalog.professions[1].profession_id;
+  await q('UPDATE assistant_daily_usage SET used=60 WHERE account_id=$1',[account]);
+  assert.equal((await assistantPost(req({...body,profession_id:secondProfession,request_id:randomUUID()}))).status,429);
+  assert.equal((await q('SELECT used FROM assistant_profession_usage WHERE session_id=$1 AND profession_id=$2',[session,secondProfession])).rowCount,0,'daily rejection rolls back the reserved profession quota');
   const anon=randomUUID();await q("INSERT INTO sessions(id,track_type) VALUES($1,'explore')",[anon]);await q('INSERT INTO profiles(session_id,school_grade) VALUES($1,9)',[anon]);
   const anonCookie=`${sessionProofCookieName(anon)}=${issueSessionProof(anon)}`;
   const anonReq=(requestId:string)=>new NextRequest('http://localhost/api/profession-assistant/message',{method:'POST',headers:{cookie:anonCookie,'x-session-id':anon,'content-type':'application/json'},body:JSON.stringify({...body,session_id:anon,request_id:requestId,question:'Напиши сочинение за меня'})});
@@ -100,7 +109,7 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   assert.equal((await assistantHistory(readAnon)).status,200);
   assert.equal((await assistantHistory(req(undefined,{method:'GET',url:`http://localhost/api/profession-assistant/conversations?conversation_id=${anonId}`}))).status,404);
   await q('DELETE FROM sessions WHERE id=$1',[anon]);
-  const history=await assistantHistory(req(undefined,{method:'GET',url:`http://localhost/api/profession-assistant/conversations?conversation_id=${requestId}`}));assert.equal(history.status,200);assert.equal((await history.json()).data.length,1);
+  const history=await assistantHistory(req(undefined,{method:'GET',url:`http://localhost/api/profession-assistant/conversations?conversation_id=${requestId}`}));assert.equal(history.status,200);assert.equal((await history.json()).data.length,5);
   const routeInput=educationRouteSchema.parse({professionKey:profession,completed:[0,2],saved:[],version:null});
   const route=await saveEducationRoute(q,session,routeInput);assert.equal(route.status,201);assert.ok(route.route?.route_id);
   const pdfResponse=await pdf(req(undefined,{method:'GET',url:`http://localhost/api/route/export/pdf?route_id=${route.route!.route_id}`}));assert.equal(pdfResponse.status,200);const bytes=await pdfResponse.arrayBuffer();assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);

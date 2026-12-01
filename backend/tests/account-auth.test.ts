@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
 
 import { NextRequest } from "next/server";
@@ -692,4 +693,13 @@ test("delete account removes owned data and leaves everyone else", async () => {
   }));
   assert.equal(relogin.status, 401);
   assert.equal(JSON.stringify(await relogin.json()).includes(ownerEmail), false);
+});
+
+test("postgres account deletion deletes owned sessions instead of unlinking them", () => {
+  const source = fs.readFileSync(new URL("../lib/auth/account-store-pg.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /SET account_id = NULL/);
+  assert.match(source, /DELETE FROM sessions WHERE account_id = \$1/);
+  assert.match(source, /DELETE FROM auth_challenges WHERE account_id = \$1 OR email = \$2/);
+  assert.match(source, /DELETE FROM audit_events/);
+  assert.match(source, /DELETE FROM accounts WHERE id = \$1/);
 });

@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 import { useState } from "react";
 
@@ -86,7 +87,7 @@ export default function StartChoices({
             Выбери тот, который удобнее сейчас.
           </p>
         </div>
-        <img src="/assets/mascots/snegurochka/snegurochka_greet_left.png" alt="" />
+        <Image src="/assets/mascots/snegurochka/snegurochka_greet_left.png" alt="" width={1312} height={1199} sizes="(max-width: 700px) 40vw, 260px" />
       </header>
 
       <div className="start-entries" role="list">

@@ -68,6 +68,23 @@ test("optional metadata repair does not make unsupported evidence valid", async 
   }, [], context, Date.now() + 10000), /LLM_VALIDATION_FAILED.*A99/);
 });
 
+test("retrieval fallback reports both rejected chat attempts", async () => {
+  const prepared = prepareSofiInput({
+    profile: { schoolGrade: 9, municipality: "Екатеринбург" },
+    diagnosticAnswers: [
+      { questionId: "future_direction", answer: "Хочу проектировать механизмы" },
+      { questionId: "tasks", answer: "Хочу попробовать отремонтировать оборудование" },
+    ],
+  });
+  let calls = 0;
+  const result = await runSofiPipeline({ prepared, professions: [] }, {
+    client: { async chat() { calls++; return { text: "{}", latencyMs: 1 }; } },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.generation?.mode, "retrieval_only");
+  assert.equal(result.generation?.attempts, 2);
+});
+
 test("lexical fallback ranks a changed interest above the repeated generic answer", async (t) => {
   t.mock.method(console, "log", () => {});
   const oldModel = process.env.LLM_EMBEDDINGS_MODEL;

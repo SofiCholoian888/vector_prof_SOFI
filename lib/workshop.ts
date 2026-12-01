@@ -65,11 +65,58 @@ export function checkQuestion(raw: string): QuestionCheck {
   return { ok: true, value };
 }
 
-/** Ошибки сервера → понятный текст и признак «повторить можно». */
-export function workshopError(status: number, code?: string): { message: string; retry: boolean; needsAccount: boolean } {
+/**
+ * Лимиты примерочной (SA-03 §10):
+ * аноним — 3 вопроса на профессию за сессию, авторизованный — 15 на профессию
+ * и 60 в сутки на аккаунт. Сервер считает сам, клиент только показывает остаток.
+ */
+export const ANONYMOUS_PER_PROFESSION = 3;
+export const ACCOUNT_PER_PROFESSION = 15;
+export const ACCOUNT_DAILY = 60;
+
+export function questionAllowance(authenticated: boolean) {
+  return {
+    perProfession: authenticated ? ACCOUNT_PER_PROFESSION : ANONYMOUS_PER_PROFESSION,
+    daily: authenticated ? ACCOUNT_DAILY : null,
+    label: authenticated
+      ? `до ${ACCOUNT_PER_PROFESSION} вопросов по профессии и до ${ACCOUNT_DAILY} в сутки`
+      : `${ANONYMOUS_PER_PROFESSION} вопроса по профессии без входа`,
+  };
+}
+
+/**
+ * Ошибки сервера → понятный текст.
+ * `needsAccount` — не «войдите, иначе нельзя», а «для большего лимита войдите»:
+ * анонимный доступ к примерочной разрешён (SA-03), ограничен только счётчиком.
+ */
+export function workshopError(
+  status: number,
+  code?: string,
+  options: { authenticated?: boolean; retryAfterMs?: number } = {}
+): { message: string; retry: boolean; needsAccount: boolean; retryAfterMs?: number } {
   const text = (code || "").toLowerCase();
-  if (status === 401 || status === 403) {
-    return { message: "Мастерская работает для подтверждённого аккаунта. Войди в личный кабинет и привяжи диагностику.", retry: false, needsAccount: true };
+  const authenticated = options.authenticated === true;
+  if (status === 401) {
+    return {
+      message: authenticated
+        ? "Сессия входа истекла — войди заново, диалог сохранится."
+        : "Для этого вопроса нужна сессия диагностики. Начни маршрут на главной и вернись в мастерскую.",
+      retry: true,
+      needsAccount: false,
+    };
+  }
+  if (status === 403 && text === "assistant_age_restricted") {
+    return { message: "Примерочная открывается с 6 класса: для 1–5 классов мы показываем интересы и занятия.", retry: false, needsAccount: false };
+  }
+  if (status === 403 && text === "session_mismatch") {
+    return { message: "Диалог открыт другой сессией. Обнови страницу — вопросы продолжат свою историю.", retry: false, needsAccount: false };
+  }
+  if (status === 403) {
+    return {
+      message: "Открой сервис по своей ссылке: сессия не совпадает с той, в которой начат диалог.",
+      retry: false,
+      needsAccount: false,
+    };
   }
   if (status === 404 || text === "conversation_not_found") {
     return { message: "Диалог по этой профессии не найден. Начни новый — вопросы о других профессиях ведутся отдельно.", retry: true, needsAccount: false };
@@ -79,10 +126,16 @@ export function workshopError(status: number, code?: string): { message: string;
   }
   if (status === 422) return { message: "Сервер не принял вопрос. Проверь текст и длину (до 500 символов).", retry: false, needsAccount: false };
   if (status === 429) {
-    return { message: "Слишком много вопросов подряд. Подожди немного — история сохранится.", retry: true, needsAccount: false };
+    if (!options.retryAfterMs || options.retryAfterMs <= 60_000) {
+      return { message: "Слишком много запросов подряд. Подожди немного и попробуй ещё раз.", retry: true, needsAccount: false };
+    }
+    const message = authenticated
+      ? "Лимит вопросов по профессии или за сутки исчерпан. Можно продолжить изучение в карточке профессии."
+      : `Лимит вопросов по этой профессии исчерпан (${ANONYMOUS_PER_PROFESSION} без входа). Войди в аккаунт, чтобы продолжить.`;
+    return { message, retry: false, needsAccount: !authenticated, retryAfterMs: options.retryAfterMs };
   }
   if (status === 502 || text === "assistant_provider_unavailable") {
-    return { message: "Сервис ответов временно недоступен — вопрос не сохранён. Повтори через минуту.", retry: true, needsAccount: false };
+    return { message: "Не успел ответить — попробуй ещё раз. Лимит за этот вопрос не списан.", retry: true, needsAccount: false };
   }
   if (status === 503) {
     return { message: "Мастерская пока выключена на сервере. Ниже работает прототип — он показывает, как будет выглядеть диалог.", retry: false, needsAccount: false };
@@ -143,7 +196,7 @@ function csrfToken(): string {
 
 export type QuestionOutcome =
   | { ok: true; response: MessageResponse }
-  | { ok: false; status: number; code?: string };
+  | { ok: false; status: number; code?: string; retryAfterMs?: number };
 
 /**
  * Один запрос к мастерской. request_id создаётся вызывающей стороной и
@@ -173,7 +226,14 @@ export async function postQuestion(
     const body = await response.json().catch(() => null);
     if (!response.ok) {
       const code = record(body)?.error;
-      return { ok: false, status: response.status, ...(typeof code === "string" ? { code } : {}) };
+      const retryAfterSeconds = Number(response.headers.get("retry-after"));
+      return {
+        ok: false,
+        status: response.status,
+        ...(typeof code === "string" ? { code } : {}),
+        ...(Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? { retryAfterMs: retryAfterSeconds * 1000 } : {}),
+      };
     }
     const parsed = parseMessageResponse(body);
     if (!parsed) return { ok: false, status: response.status };
@@ -203,11 +263,11 @@ export function suggestedQuestions(professionName: string): string[] {
 export function statusNote(status: AssistantStatus): string {
   switch (status) {
     case "out_of_domain":
-      return "Вопрос вне темы профессии — мастерская отвечает только про карьеру и обучение.";
+      return "Вопрос вне темы профессии — примерочная отвечает только про карьеру и обучение.";
     case "needs_clarification":
       return "Ответ будет точнее, если уточнить вопрос.";
     case "insufficient_data":
-      return "В каталоге нет подтверждённых данных по этому вопросу — внешний поиск пока не подключён.";
+      return "В проверенном каталоге пока нет данных по этому вопросу. Спроси иначе или посмотри, что уже есть в карточке профессии.";
     case "success":
       return "";
   }

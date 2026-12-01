@@ -6,6 +6,7 @@
 .workshop-eyebrow{display:block;color:#157c94;font-size:11px;font-weight:800;letter-spacing:1px}
 .workshop-head h2{font-size:clamp(19px,2.4vw,26px);line-height:1.25;margin:8px 0 8px;color:#17224b}
 .workshop-head p{margin:0;color:#536282;font-size:14px;line-height:1.6;max-width:640px}
+.workshop-access{margin:8px 0 0;font-size:12px;line-height:1.5;color:#5a6b91}
 .workshop-head-actions{display:flex;gap:10px;flex-wrap:wrap}
 .workshop-body{margin-top:18px;min-width:0}
 .workshop-banner{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:13px 16px;border-radius:16px;font-size:13px;line-height:1.5;margin-bottom:14px}

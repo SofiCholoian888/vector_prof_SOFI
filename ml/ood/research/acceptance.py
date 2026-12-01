@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from corpus import HERE, dump_json, read_rows
+from corpus import HERE, digest, dump_json, read_rows
 from review import check_challenge
 from serve import Classifier
 from train import TARGETS, evaluate, group_bootstrap, load_corpus
@@ -18,18 +18,35 @@ def gates(result):
     }
 
 
-def run(corpus, results, challenge):
+def run(corpus, results, challenge, external=None):
     candidate = Classifier(results)
-    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
     rows, manifest = load_corpus(corpus)
-    if (candidate.manifest != metrics["model"] or
-            candidate.manifest["corpus_sha256"] != manifest["corpus_sha256"]):
+    if external is None:
+        metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+        test = metrics["test"]
+        matching_corpus = candidate.manifest["corpus_sha256"] == manifest["corpus_sha256"]
+    else:
+        metrics = json.loads((results / "evaluation.json").read_text(encoding="utf-8"))
+        test = metrics["test_comparison"]["mixed_candidate"]["known_synthetic_test"]
+        matching_corpus = (
+            candidate.manifest["base_sha256"] == manifest["corpus_sha256"]
+            and candidate.manifest["external_sha256"] == digest(external)
+            and metrics["corpus_manifest_sha256"] == digest(external.parent / "manifest.json")
+        )
+        rows += read_rows(external)
+    if candidate.manifest != metrics["model"] or not matching_corpus:
         raise ValueError("Evaluation report, dataset and pinned model do not match")
     report = {
-        "model_version": candidate.manifest["model_version"], "test_gates": gates(metrics["test"]),
+        "model_version": candidate.manifest["model_version"], "test_gates": gates(test),
         "challenge": {"status": "blocked", "reason": "Independent human-reviewed challenge required"},
         "approved_for_release": False,
     }
+    if external is not None:
+        hard = metrics["test_comparison"]["mixed_candidate"]["known_hard_ood"]
+        report["known_hard_ood_test"] = {
+            "n": hard["n"], "recall": hard["ood_recall"],
+            "passes_target": hard["ood_recall"] >= TARGETS["ood_recall_min"],
+        }
     if challenge:
         validated = check_challenge(challenge, rows)
         imported = read_rows(challenge)
@@ -46,9 +63,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", type=Path, default=HERE / "corpus.jsonl.gz")
     parser.add_argument("--results", type=Path, default=HERE / "results")
+    parser.add_argument("--external", type=Path, help="External shard for a mixed-corpus classifier")
     parser.add_argument("--challenge", type=Path)
     parser.add_argument("--output", type=Path, default=HERE / "results/acceptance.json")
     args = parser.parse_args()
-    result = run(args.corpus, args.results, args.challenge)
+    result = run(args.corpus, args.results, args.challenge, args.external)
     dump_json(args.output, result)
     print(json.dumps(result, ensure_ascii=False))

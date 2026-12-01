@@ -23,8 +23,8 @@ test("demo recommendations depend on selected profile and six answers", async ()
   assert.equal(page.includes("buildDemoRecommendation"), false);
   assert.match(page, /clarificationAnswers\.length!==6/);
   assert.match(page, /input\.dossier|generateDemoWithBackend\(\{dossier/);
-  assert.match(page, /Для 1–5 классов показываем только интересы и активности/);
-  assert.match(page, /showsProfessions\(grade\)\?"Для 6–8 классов/);
+  // Тиры 1–5 / 6–8 / 9–11 (SA-01 v1.1): пояснение выводится из age-view, без литералов в page.tsx.
+  assert.match(page, /bandExplanation\(grade\)/);
 });
 test("demo displays hypotheses and actionable next steps", async () => {
   const { hasActionableRoute, showsProfessions } = await import("../lib/age-view.ts");
@@ -33,6 +33,7 @@ test("demo displays hypotheses and actionable next steps", async () => {
     nextStepOptions: [{ title: "Кружок", available: false }],
   };
   assert.equal(showsProfessions(10), true);
+  assert.equal(showsProfessions(2), false);
   assert.equal(showsProfessions(5), false);
   assert.equal(showsProfessions(6), true);
   assert.equal(hasActionableRoute(result), true);

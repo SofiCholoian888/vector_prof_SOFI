@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -257,7 +258,7 @@ export default function DiagnosticsImport({ sessionId, grade, onGradeChange, onS
             продолжим с уточняющих вопросов. Анкету заново проходить не нужно.
           </p>
         </div>
-        <img src="/assets/mascots/leshii/leshii_checklist.png" alt="" />
+        <Image src="/assets/mascots/leshii/leshii_checklist.png" alt="" width={1312} height={1199} sizes="(max-width: 700px) 40vw, 260px" />
       </header>
 
       <div className="import-limits" role="note">

@@ -22,8 +22,9 @@ export async function fetchSelfGuidedSteps(input: {
   const response = await (input.fetchImpl ?? fetch)(selfGuidedStepsPath(input), { cache: "no-store" });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = payload && typeof payload === "object" && "error" in payload ? String(payload.error) : `Ошибка сервера ${response.status}`;
-    throw new Error(error);
+    const message = payload && typeof payload === "object" && "error" in payload ? String(payload.error) : `Ошибка сервера ${response.status}`;
+    // Статус нужен вызывающему, чтобы отличить «нет задания» (404) от сбоя (5xx).
+    throw Object.assign(new Error(message), { status: response.status });
   }
   return payload;
 }

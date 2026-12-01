@@ -15,7 +15,9 @@ import {
   FAIL_JOB_SQL,
   KEEP_LEASE_SQL,
   completeGenerationJob,
+  enqueueGenerationJob,
   generationInputHash,
+  READ_JOB_SQL,
 } from "../lib/generation-jobs.ts";
 import { saveEducationRoute } from "../lib/education-route.ts";
 import { consumeLimit, CapacityError } from "../lib/request-limits.ts";
@@ -92,6 +94,36 @@ function recommendationParams(sessionId, jobId) {
 test.after(async () => {
   const { getPool } = await import("../lib/db.ts");
   await getPool().end();
+});
+
+test("PostgreSQL admits 20 running and 30 waiting, then replays an admitted request", async () => {
+  const pool = await openStand();
+  const sessionId = id("000000000e01");
+  const query = pool.query.bind(pool);
+  const inputSnapshot = JSON.parse(snapshot);
+  try {
+    await session(pool, sessionId);
+    await query(`INSERT INTO generation_jobs(session_id, client_request_id, input_hash, input_snapshot,
+      status, attempt_count, locked_by, locked_until)
+      SELECT $1, gen_random_uuid(), 'stand-running', $2::jsonb, 'running', 1, 'stand', now()+interval '1 minute'
+      FROM generate_series(1,20)`, [sessionId, snapshot]);
+    const requests = Array.from({length:31}, (_, index) => ({
+      sessionId, clientRequestId:id(`000000000f${String(index).padStart(2, "0")}`),
+      inputHash:generationInputHash(inputSnapshot), snapshot:inputSnapshot,
+    }));
+    const results = await Promise.all(requests.map(input => enqueueGenerationJob(() => pool.connect(), query, input)));
+    assert.equal(results.filter(result => result.kind === "owned").length, 30);
+    assert.equal(results.filter(result => result.kind === "full").length, 1);
+    const admitted = requests[results.findIndex(result => result.kind === "owned")];
+    assert.equal((await enqueueGenerationJob(() => pool.connect(), query, admitted)).kind, "in_progress");
+    const result = await query(READ_JOB_SQL, [sessionId, admitted.clientRequestId]);
+    assert.equal(result.rows[0].status, "pending");
+    const counts = await query("SELECT status, count(*)::int AS n FROM generation_jobs WHERE session_id=$1 GROUP BY status", [sessionId]);
+    assert.deepEqual(Object.fromEntries(counts.rows.map(row => [row.status, row.n])), {running:20, pending:30});
+  } finally {
+    try { await query("DELETE FROM sessions WHERE id=$1", [sessionId]); }
+    finally { await pool.end(); }
+  }
 });
 
 test("schema constraints, foreign keys, and a rolled-back write", async () => {
