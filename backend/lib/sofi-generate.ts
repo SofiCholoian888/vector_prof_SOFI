@@ -1,3 +1,7 @@
+import { isMissingSchemaError } from "./db.ts";
+import { bvbDiagnosticAnswers } from "./bvb/adapter.ts";
+import { missingClarificationIds } from "./bvb/clarifications.ts";
+import type { BvbImportDocument } from "./bvb/contract.ts";
 import { CapacityError } from "./request-limits.ts";
 import type { PoolClient } from "pg";
 import { loadRuntimeCatalog } from "./runtime-catalog.ts";
@@ -310,17 +314,65 @@ export async function executeGenerate(input: {
      LIMIT 1`,
     [input.sessionId]
   );
-    if (!diagnostic.rowCount) {
-    return {
-      ok: false,
-      status: 409,
-      error: "Complete the diagnostic before generating recommendations",
-      details: { code: "diagnostic_required" },
+    let diagnosticRow = diagnostic.rows[0];
+  let bvbMode = false;
+  if (!diagnostic.rowCount) {
+    let imported;
+    try {
+      imported = await input.deps.query(
+        `SELECT id, profile, clarification_status, extraction_status, updated_at
+         FROM bvb_imports
+         WHERE session_id = $1
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [input.sessionId],
+      );
+    } catch (error) {
+      if (!isMissingSchemaError(error)) throw error;
+      imported = { rowCount: 0, rows: [] };
+    }
+    if (!imported.rowCount) {
+      return {
+        ok: false,
+        status: 409,
+        error: "Complete the diagnostic before generating recommendations",
+        details: { code: "diagnostic_required" },
+      };
+    }
+    const importedRow = imported.rows[0] ?? {};
+    if (importedRow.clarification_status !== "completed") {
+      const answered = await input.deps.query(
+        `SELECT question_id FROM bvb_import_clarification_answers WHERE import_id = $1`,
+        [String(importedRow.id ?? "")],
+      );
+      return {
+        ok: false,
+        status: 409,
+        error: "Answer all six clarification questions before generating recommendations",
+        details: {
+          code: "clarifications_incomplete",
+          missingQuestionIds: missingClarificationIds(answered.rows.map((row) => String(row.question_id ?? ""))),
+        },
+      };
+    }
+    if (importedRow.extraction_status === "failed") {
+      return {
+        ok: false,
+        status: 409,
+        error: "The imported profile does not contain enough data",
+        details: { code: "insufficient_data" },
+      };
+    }
+    const importedProfile = importedRow.profile as BvbImportDocument;
+    bvbMode = true;
+    diagnosticRow = {
+      id: importedRow.id,
+      answers: bvbDiagnosticAnswers(importedProfile),
+      submitted_at: importedRow.updated_at,
     };
   }
 
-  const diagnosticRow = diagnostic.rows[0];
-  if (parsedBody.data.clarificationAnswers) {
+  if (!bvbMode && parsedBody.data.clarificationAnswers) {
     const clarificationErrors = validateClarificationAnswers(
       parsedBody.data.clarificationAnswers
     );
@@ -342,7 +394,14 @@ export async function executeGenerate(input: {
     }
   }
 
-  const clarification = await input.deps.query(CLARIFICATION_LOAD_SQL, [input.sessionId, String(diagnosticRow.id)]);
+  const clarification = bvbMode
+    ? await input.deps.query(
+      `SELECT COALESCE(json_agg(json_build_object('questionId', question_id, 'answer', answer) ORDER BY question_id), '[]'::json) AS answers
+       FROM bvb_import_clarification_answers
+       WHERE import_id = $1`,
+      [String(diagnosticRow.id)],
+    )
+    : await input.deps.query(CLARIFICATION_LOAD_SQL, [input.sessionId, String(diagnosticRow.id)]);
 
   const profileResult = await input.deps.query(
     `SELECT school_grade, municipality
@@ -408,9 +467,11 @@ export async function executeGenerate(input: {
     : null;
   // A keyed request freezes the validated body. The pipeline, snapshot and hash
   // must use that same input. A request without a key keeps the stored reload.
-  const generationClarifications = input.idempotencyKey
-    ? (suppliedClarifications ?? clarificationAnswers)
-    : clarificationAnswers;
+  const generationClarifications = bvbMode
+    ? clarificationAnswers
+    : input.idempotencyKey
+      ? (suppliedClarifications ?? clarificationAnswers)
+      : clarificationAnswers;
   let prepared;
   try {
     prepared = prepareSofiInput({

@@ -166,6 +166,15 @@
 
 Уточнения не обязательны для генерации. Обязательны сессия, диагностика и класс.
 
+## 6.1. Импорт PDF «Билет в будущее» (REVIEW, не V3.1)
+
+**POST** `/api/diagnostics/import`.
+Заголовок `X-Session-ID`. Multipart: `file` (PDF, до 10 МБ, до 20 страниц), `grade` (6–11), необязательный `gradeProvenance`.
+**201** `{ importId, status: "completed", extractionStatus, profileReadiness, profile }`.
+Исходный PDF не сохраняется. **GET** и **DELETE** `/api/diagnostics/import/{importId}` читают и удаляют только импорт своей сессии. **POST** `.../retry` — `409 source_file_expired`. **POST** `.../clarifications` принимает ровно шесть ответов действующей анкеты. Пока они не сданы, `profileReadiness` = `needs_clarification`, а генерация без обычной диагностики отвечает `409 clarifications_incomplete`.
+
+Полный разбор для Димы и Софьи: [docs/BVB_IMPORT_REVIEW.md](../../docs/BVB_IMPORT_REVIEW.md).
+
 ## 7. Генерация рекомендаций
 
 **POST** `/api/recommendations/generate`

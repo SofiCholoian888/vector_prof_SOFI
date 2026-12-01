@@ -223,6 +223,7 @@ function createWorld() {
       return rows([{ id: PROFESSION_ID, title: "Инженер", graph_profession_id: "prof_004" }]);
     }
     if (sql.includes("FROM professional_trials") || sql.includes("FROM education_programs")) return empty();
+    if (sql.includes("bvb_imports")) return empty();
     throw new Error(`Unexpected SQL: ${sql}`);
   };
 

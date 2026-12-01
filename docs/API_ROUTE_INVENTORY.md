@@ -1,6 +1,6 @@
 # Инвентарь backend API
 
-Дата сверки: 28.11.2026. Источник — `origin/main` `68ee74cd79388f7d06b27b5e51627ec852fb6a9c`.
+Дата сверки: 30.11.2026. К `origin/main` добавлен импорт БвБ на ветке `feature/be-07-08-bvb-import`. Контракт импорта — REVIEW V2, не утверждённый V3.1.
 
 Это список маршрутов, у которых в этом коммите есть handler. Поле или HTTP-метод, которого нет в handler, здесь не указан как существующий. Исторические документы не заменяют этот список: [backend/docs/API.md](../backend/docs/API.md), [backend/docs/FRONTEND_API_ADDITIONS.md](../backend/docs/FRONTEND_API_ADDITIONS.md), [docs/release-2026-11-26/API.md](release-2026-11-26/API.md).
 
@@ -33,7 +33,7 @@
 
 ## Маршруты main
 
-Число пар метод+путь считается по экспортам handlers и проверяется `scripts/check-api-route-inventory.mjs`. На этом коммите проверка находит 39 пар. Успешный статус — в колонке STATUS. Ошибки — в разделах ниже.
+Число пар метод+путь считается по экспортам handlers и проверяется `scripts/check-api-route-inventory.mjs`. Проверка находит 44 пары. Успешный статус — в колонке STATUS. Ошибки — в разделах ниже.
 
 | METHOD | PATH | AUTH | REQUEST | RESPONSE | STATUS | SOURCE FILE | FRONTEND USAGE |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -45,6 +45,11 @@
 | GET | `/api/diagnostic/latest` | `X-Session-ID`; proof при флаге | — | `diagnosticId`, `submittedAt`, `answers`, `clarification` | 200 | `backend/app/api/diagnostic/latest/route.ts` | вызова из `app/` и `lib/` нет; есть `backend/app/page.tsx` и скрипты |
 | GET | `/api/clarification/questions` | нет | query `grade` необязателен, целое 1–11 | `{ data, count }` | 200 | `backend/app/api/clarification/questions/route.ts` | `lib/demo-backend.ts` |
 | POST | `/api/clarification/submit` | `X-Session-ID`; proof при флаге | JSON: `answers` обязателен, 1–6 | `clarificationId`, `savedAnswers`, `status: submitted` | 201 | `backend/app/api/clarification/submit/route.ts` | `lib/demo-backend.ts` |
+| POST | `/api/diagnostics/import` | `X-Session-ID`; proof при флаге | multipart: `file`, `grade` 6–11, необязательный `gradeProvenance` | `importId`, `status`, `extractionStatus`, `profileReadiness`, `profile` | 201 | `backend/app/api/diagnostics/import/route.ts` | `lib/diagnostics-import.ts` |
+| GET | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | тот же объект, что у POST | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
+| DELETE | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | `importId`, `status: deleted` | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
+| POST | `/api/diagnostics/import/:importId/retry` | `X-Session-ID`; proof при флаге | — | ошибка `source_file_expired`: исходный PDF не хранится | 409 | `backend/app/api/diagnostics/import/[importId]/retry/route.ts` | `lib/diagnostics-import.ts` |
+| POST | `/api/diagnostics/import/:importId/clarifications` | `X-Session-ID`; proof при флаге | JSON: ровно шесть `answers` живой анкеты | `importId`, `status`, `extractionStatus`, `profileReadiness`, `clarificationStatus: completed` | 200 | `backend/app/api/diagnostics/import/[importId]/clarifications/route.ts` | нет, контракт BE-08 |
 | POST | `/api/recommendations/generate` | `X-Session-ID`; proof при флаге | JSON `{}` или `clarificationAnswers`; заголовок `Idempotency-Key` — UUID, необязателен | сохранённый результат или задача в работе | 201 или 202 | `backend/app/api/recommendations/generate/route.ts` | `lib/demo-backend.ts`, `e2e/journey.spec.ts` |
 | GET | `/api/recommendations/jobs/:requestId` | `X-Session-ID`; proof при флаге | path `requestId` — UUID | задача, ошибка пайплайна или сохранённая рекомендация | 200, 202 или 502 | `backend/app/api/recommendations/jobs/[requestId]/route.ts` | `lib/demo-backend.ts` |
 | GET | `/api/recommendations` | `X-Session-ID`; proof при флаге | — | последняя рекомендация, `status: saved` | 200 | `backend/app/api/recommendations/route.ts` | вызова из `app/` и `lib/` нет |
@@ -91,6 +96,11 @@
 | `GET /api/diagnostic/latest` | да | да, если флаг | нет | да | нет | нет |
 | `GET /api/clarification/questions` | нет | нет | нет | нет | нет | нет |
 | `POST /api/clarification/submit` | да | да, если флаг | нет | да | нет | нет |
+| `POST /api/diagnostics/import` | да | да, если флаг | нет | да, миграция 017 | нет | нет, PDF не уходит во внешний сервис |
+| `GET /api/diagnostics/import/:importId` | да | да, если флаг | нет | да | нет | нет |
+| `DELETE /api/diagnostics/import/:importId` | да | да, если флаг | нет | да | нет | нет |
+| `POST /api/diagnostics/import/:importId/retry` | да | да, если флаг | нет | да | нет | нет |
+| `POST /api/diagnostics/import/:importId/clarifications` | да | да, если флаг | нет | да | нет | нет |
 | `POST /api/recommendations/generate` | да | да, если флаг | нет | да | `GENERATION_WORKER_ENABLED=true` ставит задачу и отвечает 202 | да, если воркер выключен и пайплайн дошёл до модели |
 | `GET /api/recommendations/jobs/:requestId` | да | да, если флаг | нет | да | нет | нет, только чтение |
 | `GET /api/recommendations` | да | да, если флаг | нет | да | нет | нет |
@@ -122,6 +132,16 @@
 | `DELETE /api/profession-assistant/conversations` | нет | нет | да | да | нет | нет |
 | `POST /api/profession-assistant/message` | нет; `session_id` в теле должен принадлежать аккаунту | нет | да | да | `ASSISTANT_ENABLED=true`, иначе 503 `assistant_not_enabled`; нужны `ASSISTANT_DAILY_LIMIT` и `ASSISTANT_RETENTION_DAYS` | да, только если вопрос классифицирован как `relevant` и не про актуальные зарплаты/вакансии |
 | `GET /api/route/export/pdf` | нет | нет | нет | да; маршрут должен принадлежать аккаунту | нет | нет |
+
+## Импорт «Билет в будущее» (REVIEW, не V3.1)
+
+Контракт ответа — временный REVIEW V2, `schema_version` `0.1.0-draft`. Утверждённого JSON Schema V3.1 в репозитории нет. Подробности для Димы и Софьи: [BVB_IMPORT_REVIEW.md](BVB_IMPORT_REVIEW.md).
+
+Загрузка: `POST /api/diagnostics/import`, заголовок `X-Session-ID`, тело `multipart/form-data`. Поле `file` — PDF до 10 МБ и 20 страниц. Поле `grade` — целое 6–11, его подтверждает пользователь или система (`gradeProvenance`: `confirmed_by_user` или `school_system`). Класс не берётся из имени файла. Исходный PDF не пишется в БД и в логи. Повторный разбор — `409 source_file_expired`.
+
+Успех — `201`: `status: completed`, `extractionStatus` (`parsed`, `partial`, `manual_review_required`, `failed`), `profileReadiness` (`needs_clarification`, пока не отвечены шесть вопросов; затем `ready`, `ready_limited` или `insufficient_data`). Ошибки файла: `415 unsupported_media_type`, `413 file_too_large`, `422` с `corrupted_pdf`, `password_protected`, `empty_pdf`, `scan_not_supported`, `not_bvb_document`, `grade_required`, `grade_invalid`, `409 grade_conflict`. Чужая сессия получает `404`.
+
+Шесть вопросов — те же `question_id`, что в `backend/data/agent_clarification.json`, включая `no_constraints` у `agent_q6_constraints`. Ответы хранятся отдельно от PDF. `completed` только после шести валидных ответов без дублей. Генерация рекомендации для сессии без обычной анкеты идёт через существующий pipeline и до `completed` отвечает `409 clarifications_incomplete`. Обычная строка `diagnostics` не перезаписывается.
 
 ## Сложные контракты
 

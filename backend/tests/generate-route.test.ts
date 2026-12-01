@@ -116,6 +116,7 @@ function createHarness(sessions: Record<string, SessionFixture>, options: { empt
       inserts.push(params);
       return result([{ id: REC_ID, created_at: "2026-11-05T00:00:00.000Z" }]);
     }
+    if (sql.includes("bvb_imports")) return result([]);
     throw new Error(`Unexpected SQL: ${sql}`);
   };
 

@@ -197,6 +197,7 @@ function createStore() {
         view().recommendations.push(row);
         return result([{ id: row.id, created_at: "2026-11-10T01:00:00.000Z" }]);
       }
+      if (sql.includes("bvb_imports")) return empty();
       throw new Error(`Unexpected SQL: ${sql}`);
     };
   }
@@ -455,6 +456,7 @@ test("a request without an idempotency key does not take a worker lock", async (
         if (sql.includes("FROM professions")) return result([{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title: "Инженер", graph_profession_id: "prof_004" }]);
         if (sql.includes("FROM clarifications") || sql.includes("FROM professional_trials") || sql.includes("FROM education_programs")) return empty();
         if (sql.includes("INSERT INTO recommendations")) return result([{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", created_at: "2026-11-10T01:00:00.000Z" }]);
+        if (sql.includes("bvb_imports")) return empty();
         throw new Error(`Unexpected SQL: ${sql}`);
       },
       connect: async () => ({ query: async () => empty(), release() {} }),
