@@ -33,7 +33,7 @@
 
 ## Маршруты main
 
-Число пар метод+путь считается по экспортам handlers и проверяется `scripts/check-api-route-inventory.mjs`. Проверка находит 44 пары. Успешный статус — в колонке STATUS. Ошибки — в разделах ниже.
+Число пар метод+путь считается по экспортам handlers и проверяется `scripts/check-api-route-inventory.mjs`. Проверка находит 45 пар. Успешный статус — в колонке STATUS. Ошибки — в разделах ниже.
 
 | METHOD | PATH | AUTH | REQUEST | RESPONSE | STATUS | SOURCE FILE | FRONTEND USAGE |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -81,6 +81,7 @@
 | DELETE | `/api/profession-assistant/conversations` | cookie аккаунта + CSRF | query `conversation_id` обязателен | пустое тело | 204 | `backend/app/api/profession-assistant/conversations/route.ts` | вызова из `app/` и `lib/` нет |
 | POST | `/api/profession-assistant/message` | cookie аккаунта + CSRF | JSON: `profession_id`, `session_id`, `request_id`, `question` | `conversation_id`, `status`, `answer`, `sources`, `source_type` | 200 | `backend/app/api/profession-assistant/message/route.ts` | вызова из `app/` и `lib/` нет |
 | GET | `/api/route/export/pdf` | cookie аккаунта | query `route_id` обязателен, `version` необязателен | байты PDF | 200 | `backend/app/api/route/export/pdf/route.ts` | `app/RouteActions.tsx` |
+| POST | `/api/route/export/pdf` | cookie аккаунта + CSRF | JSON: `route_id`, `request_id`, необязательный `version` | `{ status: sent, replayed }` | 200 | `backend/app/api/route/export/pdf/route.ts` | вызова из `app/` и `lib/` нет |
 
 ## Флаги, PostgreSQL и AI
 
@@ -132,6 +133,7 @@
 | `DELETE /api/profession-assistant/conversations` | нет | нет | да | да | нет | нет |
 | `POST /api/profession-assistant/message` | нет; `session_id` в теле должен принадлежать аккаунту | нет | да | да | `ASSISTANT_ENABLED=true`, иначе 503 `assistant_not_enabled`; нужны `ASSISTANT_DAILY_LIMIT` и `ASSISTANT_RETENTION_DAYS` | да, только если вопрос классифицирован как `relevant` и не про актуальные зарплаты/вакансии |
 | `GET /api/route/export/pdf` | нет | нет | нет | да; маршрут должен принадлежать аккаунту | нет | нет |
+| `POST /api/route/export/pdf` | нет | нет | да | да, миграция `018_report_email.sql`; письмо уходит только на подтверждённую почту владельца | smtp или локальный file, иначе 503 | нет |
 
 ## Импорт «Билет в будущее» (REVIEW, не V3.1)
 
@@ -426,7 +428,17 @@
 
 Четыре оценки — целые 1–5. `comment` до 2000 символов, по умолчанию пустая строка. `route_id` должен принадлежать этой сессии, иначе `404 route_not_found`. Первая запись: `201` `{ "status": "saved", "replayed": false }`. Повтор того же `request_id`: `200`, `replayed: true`, новая строка не пишется. Лимит: 10 запросов в час на сессию.
 
-`GET /api/route/export/pdf?route_id=<uuid>&version=2`. Аккаунт должен владеть сессией маршрута. `version` необязателен; если передан, это положительное целое и оно должно совпасть с текущей версией, иначе `409 route_version_conflict`. Нет маршрута: `404 route_not_found`. Плохой id: `400 invalid_route_id`. Ответ: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="vector-route.pdf"`.
+`GET /api/route/export/pdf?route_id=<uuid>&version=2`. Аккаунт должен владеть сессией маршрута. `version` необязателен; если передан, это положительное целое и оно должно совпасть с текущей версией, иначе `409 route_version_conflict`. Нет маршрута или маршрут чужой: `404 route_not_found`. Плохой id: `400 invalid_route_id`. Ответ: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="vector-route.pdf"`, `Cache-Control: private, no-store`. Лимит скачивания: 5 запросов в минуту на аккаунт.
+
+PDF собирается на сервере из уже сохранённых строк, без нового вызова модели. Внутри: шапка маршрута, диагностика (дата и число ответов, без текста анкеты), последняя рекомендация этой же сессии, если она есть, профессия и до трёх навыков карточки для 6–11 класса, выбранные возможности, профпробы, самостоятельные шаги и пояснения. Для 1–5 класса профессии, профпробы и программы не печатаются. Для 6–8 класса нет программ колледжей и вузов. Нет зарплат, процентов совпадения, RIASEC ученика, почты, ФИО и неутверждённых результатов «Билета в будущее». Если сохранённой диагностики или рекомендации нет, отчёт прямо пишет, что этих данных нет, и не подставляет чужую или выдуманную запись.
+
+`POST /api/route/export/pdf` отправляет тот же PDF на подтверждённую почту владельца аккаунта. Адрес в теле не принимается.
+
+```json
+{ "route_id": "uuid", "request_id": "uuid", "version": 2 }
+```
+
+Нужны cookie `vector_auth_session` и `vector_csrf`, заголовок `x-csrf-token` совпадает с cookie и сессией. Иначе `403 csrf_token_invalid`. Нет сессии или почта не подтверждена: `401 not_authenticated`. Чужой или неизвестный маршрут: `404 route_not_found`. Повтор того же `request_id` после успешной отправки: `200` `{ "status": "sent", "replayed": true }`, второе письмо не уходит. Тот же `request_id` с другим маршрутом или другой версией: `409 request_id_conflict`. Параллельная отправка того же `request_id`, пока первая ещё выполняется: `409 delivery_in_progress`. Зависшая отправка старше двух минут может быть повторена тем же `request_id`. Ошибка SMTP помечает попытку `failed`; тот же `request_id` можно повторить. Лимит новых попыток: 3 в час на аккаунт, `429`. Транспорт — тот же Mail.ru SMTP (`AUTH_EMAIL_TRANSPORT=smtp`). Локальные тесты пишут PDF в file-транспорт и не открывают внешний SMTP. Если транспорт не smtp и не file: `503 email_not_configured`. Отказ получателя: `502 email_recipient_rejected`. Иная ошибка доставки: `503 email_delivery_failed`. В ответе нет адреса почты и текста SMTP. Удаление аккаунта удаляет и записи отправок. Таблица — `018_report_email.sql`. Номер 017 не занят этим отчётом: он остаётся у `017_bvb_imports.sql`.
 
 `POST /api/profession-assistant/message`. Пока `ASSISTANT_ENABLED` не равен `true`, handler отвечает `503 assistant_not_enabled` и модель не вызывает.
 
