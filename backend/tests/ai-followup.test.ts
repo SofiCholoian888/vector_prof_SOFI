@@ -21,6 +21,10 @@ const context: ValidationContext = {
 };
 
 const why = "Интерес к ремонту механизмов можно проверить на практике. Инженер-механик ищет причины поломок оборудования.";
+const longSeniorSummary = [
+  "Тебе интересно разбираться, как устроены механизмы, искать причины поломок и проверять свои догадки на практике, поэтому стоит присмотреться к задачам, связанным с ремонтом оборудования.",
+  "Попробуй изучить схему знакомого устройства.",
+].join(" ");
 const payload = {
   schema_version: "1.0.0", status: "ok", summary: "Тебе интересно, как устроены механизмы.",
   next_step: "Рассмотри схему станка.", warnings: [],
@@ -66,6 +70,57 @@ test("optional metadata repair does not make unsupported evidence valid", async 
       return { text: JSON.stringify(answer), latencyMs: 1 };
     },
   }, [], context, Date.now() + 10000), /LLM_VALIDATION_FAILED.*A99/);
+});
+
+test("the senior pipeline keeps a long summary and its grounded hypothesis on the first attempt", async () => {
+  const prepared = prepareSofiInput({
+    profile: { schoolGrade: 10, municipality: "Екатеринбург" },
+    diagnosticAnswers: [
+      { questionId: "future_direction", answer: "Хочу проектировать механизмы" },
+      { questionId: "tasks", answer: "Хочу попробовать отремонтировать оборудование" },
+    ],
+  });
+  let calls = 0;
+  const result = await runSofiPipeline({ prepared, professions: [] }, {
+    client: {
+      async chat(messages) {
+        calls++;
+        const { candidates } = JSON.parse(messages[1].content) as {
+          candidates: Array<{ profession_id: string; industry_id: string; evidence_refs: string[] }>;
+        };
+        const candidate = candidates.find(({ profession_id }) => profession_id === "prof_001");
+        assert.ok(candidate?.evidence_refs.length);
+        const { profession_id, industry_id, evidence_refs } = candidate;
+        const response = {
+          ...payload,
+          summary: longSeniorSummary,
+          path_note: "",
+          industries: [],
+          hypotheses: [{ ...payload.hypotheses[0], profession_id, industry_id, evidence_refs,
+            activity_links: [], trial_ids: [], program_ids: [] }],
+        };
+        return { text: JSON.stringify(response), latencyMs: 1 };
+      },
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.generation?.mode, "llm");
+  assert.equal(result.generation?.attempts, 1);
+  assert.equal(result.summary, longSeniorSummary);
+  assert.equal(result.hypotheses?.[0]?.why, why);
+  assert.ok(result.warnings?.includes("summary_sentence_too_long"));
+});
+
+test("a long senior summary never masks a fabricated evidence reference", async () => {
+  const answer = { ...payload, summary: longSeniorSummary, path_note: "", industries: [],
+    hypotheses: [{ ...payload.hypotheses[0], evidence_refs: ["A99"] }] };
+  await assert.rejects(generateValidatedResponse({
+    async chat() { return { text: JSON.stringify(answer), latencyMs: 1 }; },
+  }, [], context, Date.now() + 10000), (error: Error) => {
+    assert.match(error.message, /LLM_VALIDATION_FAILED.*выдуманный ref A99/);
+    assert.doesNotMatch(error.message, /предложение превышает/);
+    return true;
+  });
 });
 
 test("retrieval fallback reports both rejected chat attempts", async () => {

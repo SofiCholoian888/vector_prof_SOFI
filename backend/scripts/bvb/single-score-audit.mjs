@@ -15,6 +15,7 @@ const gradeArg = process.argv.find((arg) => arg.startsWith("--grades="));
 const grades = gradeArg ? [...new Set(gradeArg.slice(9).split(",").map(Number))] : [6, 7, 8, 9, 10, 11];
 if (grades.some((grade) => !Number.isInteger(grade) || grade < 6 || grade > 11)) throw new Error("Use grades 6 through 11");
 const maximumOnly = process.argv.includes("--maxima-only");
+const scoreRef = process.argv.find((arg) => arg.startsWith("--ref="))?.slice(6);
 const workers = Number(process.env.BVB_AUDIT_WORKERS ?? 4);
 if (!Number.isInteger(workers) || workers < 1 || workers > 12) throw new Error("BVB_AUDIT_WORKERS must be between 1 and 12");
 const municipality = "Екатеринбург";
@@ -37,7 +38,7 @@ const manifest = {
   sha256: Object.fromEntries(["data/catalog.index.json", "data/export/navigator.json", "prompts/manifest.json",
     "tests/fixtures/bvb/golden-imports.json", "tests/fixtures/bvb/profiles.ts"].map((path) =>
     [path, createHash("sha256").update(readFileSync(path)).digest("hex")])),
-  grades, maximumOnly, workers,
+  grades, maximumOnly, ...(scoreRef === undefined ? {} : { scoreRef }), workers,
 };
 function write(name, value) { writeFileSync(`${out}/${name}.json`, JSON.stringify(value, null, 2) + "\n"); }
 function append(name, value) { appendFileSync(`${out}/${name}.jsonl`, JSON.stringify(value) + "\n"); }
@@ -50,7 +51,9 @@ const pairs = profiles.flatMap(({ grade, source }) => {
     const max = Math.max(...fields.map(({ value }) => value));
     return fields.map(({ key, ref, value }) => ({ grade, group, key, ref, value, highest: value === max }));
   });
-}).filter(({ highest }) => !maximumOnly || highest).sort((a, b) => Number(b.highest) - Number(a.highest));
+}).filter(({ highest, ref }) => (!maximumOnly || highest) && (scoreRef === undefined || ref === scoreRef))
+  .sort((a, b) => Number(b.highest) - Number(a.highest));
+if (!pairs.length) throw new Error("No matching scores for the selected grades and filters");
 write("design", pairs);
 
 async function probe(settings, route, body, read) {
@@ -99,7 +102,8 @@ async function run(source, grade, variant) {
       rank: index + 1, id: hypothesis.profession_id, name: hypothesis.name, why: hypothesis.why,
       refs: hypothesis.evidence_refs, ungroundedRefs: hypothesis.evidence_refs.filter((ref) => !evidence.has(ref)),
     }));
-    return { grade, variant, latencyMs: Date.now() - started, hypotheses, retrievalRefs, generation, events,
+    return { grade, variant, latencyMs: Date.now() - started, summary: recommendation?.summary,
+      hypotheses, retrievalRefs, generation, events,
       live: generation?.retrievalMode === "semantic" && generation?.mode === "llm",
       interpretationMode: tested.interpretation?.status, readiness: tested.readiness, warnings: recommendation?.warnings };
   } catch (error) {

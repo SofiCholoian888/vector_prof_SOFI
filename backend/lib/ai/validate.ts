@@ -48,7 +48,11 @@ export interface ValidationContext {
 }
 
 export type ValidationResult =
-  | { success: true; data: z.infer<typeof Schema15> | z.infer<typeof Schema68> | z.infer<typeof Schema911> }
+  | {
+      success: true;
+      data: z.infer<typeof Schema15> | z.infer<typeof Schema68> | z.infer<typeof Schema911>;
+      warnings: "summary_sentence_too_long"[];
+    }
   | { success: false; errors: string[] };
 
 export function extractDigitWhitelist(candidates: unknown[]): string[] {
@@ -112,6 +116,7 @@ export function validateResponse(rawText: string, ctx: ValidationContext): Valid
 
   const data = zodResult.data;
   const errors: string[] = [];
+  const warnings = new Set<"summary_sentence_too_long">();
   const forbidden = validationPatterns.forbidden_words_by_tier[ctx.tier];
   const caseInsensitive = validationPatterns.forbidden_words_case_insensitive;
   const tierConfig = agePolicy.tiers.find((tier) => tier.id === ctx.tier);
@@ -144,7 +149,11 @@ export function validateResponse(rawText: string, ctx: ValidationContext): Valid
     for (const sentence of sentences) {
       const wordCount = sentence.trim().split(/\s+/).filter(Boolean).length;
       if (wordCount > maxSentenceWords) {
-        errors.push(`${field}: предложение превышает ${maxSentenceWords} слов`);
+        if (field === "summary" && ctx.tier === "9-11") {
+          warnings.add("summary_sentence_too_long");
+        } else {
+          errors.push(`${field}: предложение превышает ${maxSentenceWords} слов`);
+        }
       }
     }
   }
@@ -293,5 +302,5 @@ export function validateResponse(rawText: string, ctx: ValidationContext): Valid
 
   return errors.length > 0
     ? { success: false, errors }
-    : { success: true, data };
+    : { success: true, data, warnings: [...warnings] };
 }

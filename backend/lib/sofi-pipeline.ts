@@ -353,8 +353,8 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
         audit?.maxTokens
       );
       attempts = generated.attempts;
-      const data = generated.validation.data;
-      audit?.onGeneration?.({ status: "validated", data });
+      const { data, warnings: validationWarnings } = generated.validation;
+      audit?.onGeneration?.({ status: "validated", data, warnings: validationWarnings });
 
       if (tier === "1-5" && "interest_tags" in data) {
         for (const tag of data.interest_tags) {
@@ -411,6 +411,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
             ...dossier.warnings,
             ...retrieval.warnings,
             ...data.warnings,
+            ...validationWarnings,
             ...processed.warnings,
             ...(supported.length < data.hypotheses.length ? ["weak_hypotheses_omitted"] : []),
             ...(retrieval.coverageGap ? ["coverage_gap"] : []),
