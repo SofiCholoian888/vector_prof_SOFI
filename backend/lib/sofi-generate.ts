@@ -1,7 +1,7 @@
 import { isMissingSchemaError } from "./db.ts";
-import { bvbDiagnosticAnswers } from "./bvb/adapter.ts";
+import { prepareStoredBvbProfile } from "./bvb/adapter.ts";
 import { missingClarificationIds } from "./bvb/clarifications.ts";
-import type { BvbImportDocument } from "./bvb/contract.ts";
+import type { PreparedBvbProfile } from "./ai/bvb-profile-adapter.ts";
 import { CapacityError } from "./request-limits.ts";
 import type { PoolClient } from "pg";
 import { loadRuntimeCatalog } from "./runtime-catalog.ts";
@@ -149,9 +149,9 @@ const CLARIFICATION_LOAD_SQL = `SELECT
      ORDER BY c.submitted_at DESC
      LIMIT 1`;
 
-function mapClarificationAnswers(value: unknown): Array<{ questionId: string; answer: AnswerValue }> {
+function mapClarificationAnswers(value: unknown, limit = 6): Array<{ questionId: string; answer: AnswerValue }> {
   return (Array.isArray(value) ? value : [])
-    .slice(0, 6)
+    .slice(0, limit)
     .map((item) => {
       const answer = item as Record<string, unknown>;
       return {
@@ -314,13 +314,14 @@ export async function executeGenerate(input: {
      LIMIT 1`,
     [input.sessionId]
   );
-    let diagnosticRow = diagnostic.rows[0];
+  let diagnosticRow = diagnostic.rows[0];
+  let bvbImport: unknown;
   let bvbMode = false;
   if (!diagnostic.rowCount) {
     let imported;
     try {
       imported = await input.deps.query(
-        `SELECT id, profile, clarification_status, extraction_status, updated_at
+        `SELECT id, profile, clarification_status, extraction_status, created_at
          FROM bvb_imports
          WHERE session_id = $1
          ORDER BY created_at DESC
@@ -340,6 +341,14 @@ export async function executeGenerate(input: {
       };
     }
     const importedRow = imported.rows[0] ?? {};
+    if (importedRow.extraction_status === "failed" || importedRow.extraction_status === "manual_review_required") {
+      return {
+        ok: false,
+        status: 409,
+        error: "The imported profile does not contain enough data",
+        details: { code: "insufficient_data", extractionStatus: importedRow.extraction_status },
+      };
+    }
     if (importedRow.clarification_status !== "completed") {
       const answered = await input.deps.query(
         `SELECT question_id FROM bvb_import_clarification_answers WHERE import_id = $1`,
@@ -355,20 +364,12 @@ export async function executeGenerate(input: {
         },
       };
     }
-    if (importedRow.extraction_status === "failed") {
-      return {
-        ok: false,
-        status: 409,
-        error: "The imported profile does not contain enough data",
-        details: { code: "insufficient_data" },
-      };
-    }
-    const importedProfile = importedRow.profile as BvbImportDocument;
+    bvbImport = importedRow.profile;
     bvbMode = true;
     diagnosticRow = {
       id: importedRow.id,
-      answers: bvbDiagnosticAnswers(importedProfile),
-      submitted_at: importedRow.updated_at,
+      answers: [],
+      submitted_at: importedRow.created_at,
     };
   }
 
@@ -461,7 +462,7 @@ export async function executeGenerate(input: {
       questionnaire: storedQuestionnaire || questionnaireName(schoolGrade),
     };
   });
-  const clarificationAnswers = mapClarificationAnswers(clarification.rows[0]?.answers);
+  const clarificationAnswers = mapClarificationAnswers(clarification.rows[0]?.answers, bvbMode ? Infinity : 6);
   const suppliedClarifications = parsedBody.data.clarificationAnswers
     ? mapClarificationAnswers(parsedBody.data.clarificationAnswers)
     : null;
@@ -472,6 +473,20 @@ export async function executeGenerate(input: {
     : input.idempotencyKey
       ? (suppliedClarifications ?? clarificationAnswers)
       : clarificationAnswers;
+  const municipality = typeof profile.municipality === "string" ? profile.municipality : "";
+  let bvbProfile: PreparedBvbProfile | undefined;
+  if (bvbMode) {
+    const external = prepareStoredBvbProfile(bvbImport, generationClarifications, municipality);
+    if (!external || !("profile" in external) || external.profile?.dossier.student.grade !== schoolGrade || external.readiness !== "ready") {
+      return {
+        ok: false,
+        status: 409,
+        error: "The imported profile is not ready for recommendations",
+        details: { code: "insufficient_data", profileReadiness: external?.readiness === "limited" ? "ready_limited" : "insufficient_data" },
+      };
+    }
+    bvbProfile = external.profile;
+  }
   let prepared;
   try {
     prepared = prepareSofiInput({
@@ -501,10 +516,10 @@ export async function executeGenerate(input: {
     const snapshot: GenerationInputSnapshot = {
       schemaVersion: 1,
       schoolGrade,
-      municipality: typeof profile.municipality === "string" ? profile.municipality : "",
+      municipality,
       trackType: typeof trackRow.rows[0]?.track_type === "string" ? trackRow.rows[0].track_type : "",
       diagnosticId: String(diagnosticRow.id),
-      diagnosticSubmittedAt: stampForSnapshot(diagnosticVersion.rows[0]?.submitted_at),
+      diagnosticSubmittedAt: stampForSnapshot(bvbMode ? diagnosticRow.submitted_at : diagnosticVersion.rows[0]?.submitted_at),
       clarificationId: suppliedClarifications || clarificationVersion.rows[0]?.id == null
         ? ""
         : String(clarificationVersion.rows[0].id),
@@ -514,6 +529,7 @@ export async function executeGenerate(input: {
       diagnosticAnswers,
       clarificationAnswers: generationClarifications,
       professionIds: professions.map((item) => item.id),
+      ...(bvbMode && { bvbImport }),
     };
     const inputHash = generationInputHash(snapshot);
     const claim = input.queueEnabled && input.idempotencyKey
@@ -613,6 +629,7 @@ export async function executeGenerate(input: {
     idempotencyKey: input.idempotencyKey ?? null,
     ownedJob,
     prepared,
+    bvbProfile,
     professions,
     tier,
     titles,
@@ -671,6 +688,7 @@ async function finishOwnedGeneration(source: {
   idempotencyKey: string | null;
   ownedJob: GenerationJob | null;
   prepared: PreparedSofiInput;
+  bvbProfile?: PreparedBvbProfile;
   professions: ProfessionCatalogRow[];
   tier: AgeTier;
   titles: Map<string, string>;
@@ -690,7 +708,7 @@ async function finishOwnedGeneration(source: {
   let sofiResult: SofiModuleResult;
   const pipelineStarted = Date.now();
   try {
-    sofiResult = await input.deps.pipeline({ prepared, professions });
+    sofiResult = await input.deps.pipeline({ prepared, professions, ...(source.bvbProfile && { bvbProfile: source.bvbProfile }) });
   } catch (error) {
     const pipelineDurationMs = Date.now() - pipelineStarted;
     console.error(
@@ -1100,6 +1118,17 @@ export async function runFrozenGeneration(args: {
   snapshot: GenerationInputSnapshot;
   job: GenerationJob;
 }): Promise<GenerateOutcome> {
+  let bvbProfile: PreparedBvbProfile | undefined;
+  if (args.snapshot.bvbImport !== undefined || args.snapshot.diagnosticAnswers.some(({ questionnaire }) => questionnaire === "bvb_import")) {
+    const external = prepareStoredBvbProfile(args.snapshot.bvbImport, args.snapshot.clarificationAnswers, args.snapshot.municipality);
+    if (!external || !("profile" in external) || external.profile?.dossier.student.grade !== args.snapshot.schoolGrade || external.readiness !== "ready") {
+      return {
+        ok: false, status: 502, error: "AI service request failed",
+        details: { requestId: args.requestId, jobStatus: "failed", errorCode: "input_unavailable" },
+      };
+    }
+    bvbProfile = external.profile;
+  }
   let prepared: PreparedSofiInput;
   try {
     prepared = prepareSofiInput({
@@ -1145,6 +1174,7 @@ export async function runFrozenGeneration(args: {
     idempotencyKey: args.requestId,
     ownedJob: args.job,
     prepared,
+    bvbProfile,
     professions: databaseMatches
       ? loaded.rows.map((row) => ({
           id: String(row.id),

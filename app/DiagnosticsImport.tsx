@@ -19,13 +19,13 @@ import {
   type DiagnosticsImport,
 } from "@/lib/diagnostics-import";
 import "./import.css";
+import { activateBvbSession, beginBvbImport } from "@/lib/demo-backend";
 
 type Props = {
-  sessionId: string;
   grade: number;
   onGradeChange: (grade: number) => void;
-  /** Возврат к обычной диагностике — единственный доступный путь, пока импорт не включён. */
   onStartQuestionnaire: () => void;
+  onContinue: (importId: string) => void;
   /** Демо-режим: тоже обычный путь, но без анкеты. */
   onOpenDemo: () => void;
 };
@@ -39,7 +39,8 @@ function shortId(id: string): string {
   return id.length > 12 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
 }
 
-export default function DiagnosticsImport({ sessionId, grade, onGradeChange, onStartQuestionnaire, onOpenDemo }: Props) {
+export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestionnaire, onOpenDemo, onContinue }: Props) {
+  const [sessionId, setSessionId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [fileError, setFileError] = useState("");
@@ -132,8 +133,8 @@ export default function DiagnosticsImport({ sessionId, grade, onGradeChange, onS
       setFileError("Сначала выберите PDF-файл.");
       return;
     }
-    if (!(grade >= 1 && grade <= 11)) {
-      setFileError("Укажите класс: без него импорт не продолжится.");
+    if (!(grade >= 6 && grade <= 11)) {
+      setFileError("Импорт доступен для 6–11 классов.");
       return;
     }
     setFileError("");
@@ -145,14 +146,16 @@ export default function DiagnosticsImport({ sessionId, grade, onGradeChange, onS
     abortRef.current = controller;
     const form = new FormData();
     form.append(IMPORT_LIMITS.field, file, file.name);
-    form.append("school_grade", String(grade));
+    form.append("grade", String(grade));
     try {
+      const uploadSession = await beginBvbImport(grade);
+      setSessionId(uploadSession);
       const response = await fetch(importPath(), {
         method: "POST",
         body: form,
         credentials: "same-origin",
         cache: "no-store",
-        headers: sessionId ? { "X-Session-ID": sessionId } : {},
+        headers: { "X-Session-ID": uploadSession },
         signal: controller.signal,
       });
       const body = await response.json().catch(() => null);
@@ -245,7 +248,7 @@ export default function DiagnosticsImport({ sessionId, grade, onGradeChange, onS
   }
 
   const working = phase === "uploading" || phase === "tracking";
-  const readyToContinue = phase === "done" && (current?.profileReadiness === "ready" || current?.profileReadiness === "ready_limited");
+  const readyToContinue = current?.extractionStatus === "parsed" && current.profileReadiness === "needs_clarification";
 
   return (
     <section className="import-card" aria-labelledby="import-title">
@@ -274,10 +277,11 @@ export default function DiagnosticsImport({ sessionId, grade, onGradeChange, onS
 
       <div className="import-grade">
         <label htmlFor="import-grade">В каком ты классе?</label>
-        <select id="import-grade" value={grade} onChange={(event) => onGradeChange(Number(event.target.value))} disabled={working}>
-          {Array.from({ length: 11 }, (_, index) => (
-            <option key={index} value={index + 1}>
-              {index + 1} класс
+        <select id="import-grade" value={grade} onChange={(event) => onGradeChange(Number(event.target.value))} disabled={working || current !== null}>
+          {grade < 6 && <option value={grade}>{grade} класс</option>}
+          {Array.from({ length: 6 }, (_, index) => (
+            <option key={index} value={index + 6}>
+              {index + 6} класс
             </option>
           ))}
         </select>
@@ -396,7 +400,10 @@ export default function DiagnosticsImport({ sessionId, grade, onGradeChange, onS
           {phase === "done" && (
             <div className="import-continue">
               {readyToContinue ? (
-                <button type="button" className="pill primary small" onClick={onStartQuestionnaire}>
+                <button type="button" className="pill primary small" onClick={() => {
+                  activateBvbSession(sessionId);
+                  onContinue(current.importId);
+                }}>
                   Продолжить к уточняющим вопросам →
                 </button>
               ) : (
@@ -404,7 +411,6 @@ export default function DiagnosticsImport({ sessionId, grade, onGradeChange, onS
                   Продолжить с анкетой →
                 </button>
               )}
-              <span className="import-muted">Данные импорта сохраняются на сервере — продолжить можно после перезагрузки.</span>
             </div>
           )}
           <div className="import-status-actions">

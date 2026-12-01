@@ -1,4 +1,5 @@
 import { API_BASE } from "./api";
+import { importPath, parseImportBody } from "./diagnostics-import";
 import { generationConflictKind, presentGeneration, recommendationNotice } from "./generation-result";
 import {
   browserSessionId,
@@ -102,6 +103,17 @@ export async function fetchClarificationQuestions(grade?: number) {
   const response = await backendGet<{ data: ClarificationQuestion[] }>("/api/clarification/questions" + suffix);
   if (response.data.length !== 6) throw new Error("Ожидалось шесть уточняющих вопросов Sofi");
   return response.data;
+}
+
+export async function beginBvbImport(grade: number): Promise<string> {
+  const session = crypto.randomUUID();
+  await request("/api/track/select", session, { trackType: "explore", schoolGrade: grade });
+  return session;
+}
+
+export function activateBvbSession(session: string): void {
+  const scope = { mode: "own" } as const;
+  rotateSessionId(scope, browserStorage(scope), () => session);
 }
 
 export async function fetchStoredSession(
@@ -236,6 +248,7 @@ export async function resumeStoredGeneration(
 
 export async function generateDemoWithBackend(input: {
   dossier?: StudentDossier;
+  bvbImportId?: string;
   grade: number;
   track: string;
   diagnosticAnswers?: Array<{ questionId: string; answer: unknown }>;
@@ -272,28 +285,37 @@ export async function generateDemoWithBackend(input: {
     schoolGrade: input.dossier?.grade ?? input.grade,
     ...(input.dossier ? { demoStudentId: input.dossier.studentId } : {}),
   };
-  try {
-    await request("/api/track/select", session, trackBody);
-  } catch (error) {
-    const status = error instanceof Error ? (error as Error & { status?: number }).status : undefined;
-    if (status !== 409 && status !== 410 && status !== 403) throw error;
-    session = rotateSessionId(scope, storage);
-    // Retry only the initial session selection; never replay diagnostic or
-    // generation writes automatically after a failure on those endpoints.
-    await request("/api/track/select", session, trackBody);
+  if (!input.bvbImportId) {
+    try {
+      await request("/api/track/select", session, trackBody);
+    } catch (error) {
+      const status = error instanceof Error ? (error as Error & { status?: number }).status : undefined;
+      if (status !== 409 && status !== 410 && status !== 403) throw error;
+      session = rotateSessionId(scope, storage);
+      // Retry only session selection here. The generation job has its own recovery path.
+      await request("/api/track/select", session, trackBody);
+    }
   }
   const answers = input.dossier?.answers.map(({ questionId, answer }) => ({ questionId, answer }))
     ?? input.diagnosticAnswers
     ?? [];
-  if (!answers.length) throw new Error("Не заполнена исходная диагностика");
+  if (!input.bvbImportId && !answers.length) throw new Error("Не заполнена исходная диагностика");
   // A 410 at any stage means the server rejected the expired session.
   // Recreate the session and replay the user's already supplied answers once.
   // Never retry a 409 from generation: that can be an idempotency conflict.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (input.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     try {
-      await request("/api/diagnostic/submit", session, { answers });
-      await request("/api/clarification/submit", session, { answers: input.clarificationAnswers });
+      if (input.bvbImportId) {
+        const saved = await request<unknown>(importPath(input.bvbImportId, "clarifications"), session, { answers: input.clarificationAnswers });
+        if (parseImportBody(saved)?.profileReadiness !== "ready") {
+          settleGenerationRequest(scope, storage);
+          throw new Error("Из PDF извлечено недостаточно данных для рекомендаций. Можно продолжить с обычной анкетой.");
+        }
+      } else {
+        await request("/api/diagnostic/submit", session, { answers });
+        await request("/api/clarification/submit", session, { answers: input.clarificationAnswers });
+      }
       const requestId = openGenerationRequest(scope, storage);
       const response = await fetchImpl(`${API_BASE}/api/recommendations/generate`, {
         method: "POST",
@@ -328,7 +350,7 @@ export async function generateDemoWithBackend(input: {
       return { result: presented.body, notice: presented.notice };
     } catch (error) {
       const status = error instanceof Error ? (error as Error & { status?: number }).status : undefined;
-      if (status !== 410 || attempt !== 0 || input.signal?.aborted) throw error;
+      if (input.bvbImportId || status !== 410 || attempt !== 0 || input.signal?.aborted) throw error;
       session = rotateSessionId(scope, storage);
       await request("/api/track/select", session, trackBody);
     }

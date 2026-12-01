@@ -10,7 +10,12 @@ const bridgeResponse = z.object({ results: hitsSchema });
 export type AssistantSearchHit = { url: string; title: string; description?: string; page_age?: string };
 export type AssistantSearch = {
   allowedHosts: ReadonlySet<string>;
-  find: (query: string, signal: AbortSignal) => Promise<readonly AssistantSearchHit[]>;
+  find: (query: string, signal: AbortSignal, target: SearchTarget) => Promise<readonly AssistantSearchHit[]>;
+};
+type SearchTarget = {
+  professionId: string;
+  professionName: string;
+  topic: "salary" | "vacancies" | "cost" | "admission_dates" | "current_information";
 };
 
 const topicQuery: Record<AssistantTopic, string> = {
@@ -37,13 +42,18 @@ export function configuredAssistantSearch(env: NodeJS.ProcessEnv = process.env, 
   if (env.ASSISTANT_SEARCH_URL) {
     const endpoint = sourceUrl(env.ASSISTANT_SEARCH_URL);
     if (!endpoint) return;
+    const usesTeamContract = env.ASSISTANT_SEARCH_ALLOWED_HOSTS === undefined && Boolean(env.ASSISTANT_SEARCH_DOMAINS);
     return {
       allowedHosts,
-      async find(query, signal) {
+      async find(query, signal, target) {
         const token = env.ASSISTANT_SEARCH_TOKEN;
+        const body = usesTeamContract ? {
+          profession_id: target.professionId, profession_name: target.professionName,
+          topic: target.topic, allowed_domains: [...allowedHosts],
+        } : { query, language: "ru", domains: [...allowedHosts] };
         const response = await fetchImpl(endpoint, { method: "POST", redirect: "error", signal,
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({ query, language: "ru", domains: [...allowedHosts] }),
+          body: JSON.stringify(body),
         });
         if (!response.ok) return [];
         const parsed = bridgeResponse.safeParse(await response.json());
@@ -67,18 +77,24 @@ export function configuredAssistantSearch(env: NodeJS.ProcessEnv = process.env, 
 
 export async function findAssistantEvidence(
   search: AssistantSearch | undefined,
-  profession: string,
-  topics: AssistantTopic[]
+  profession: { id: string; name: string },
+  topics: AssistantTopic[],
+  question: string
 ): Promise<AssistantEvidence[]> {
   if (!search?.allowedHosts.size || !topics.length) return [];
   const allowed = [...search.allowedHosts].slice(0, 8).map((host) => `site:${host}`).join(" OR ");
   const signal = AbortSignal.timeout(3500);
   const terms = (value: string) => (value.toLocaleLowerCase("ru").match(/[\p{L}\p{N}]{2,}/gu) ?? [])
     .filter((word) => !["для", "по", "со", "на"].includes(word)).map(stemmer);
-  const professionTerms = terms(profession);
+  const professionTerms = terms(profession.name);
   const hits = await Promise.all(topics.map(async (topic) => {
     try {
-      const result = await search.find(`"${safePromptText(profession, 120)}" ${topicQuery[topic]} (${allowed})`, signal);
+      let intent: SearchTarget["topic"] = "current_information";
+      if (topic === "market") intent = /ваканси/iu.test(question) ? "vacancies" : "salary";
+      else if (/стоимость|цен[аыу]/iu.test(question)) intent = "cost";
+      else if (topic === "education") intent = "admission_dates";
+      const result = await search.find(`"${safePromptText(profession.name, 120)}" ${topicQuery[topic]} (${allowed})`, signal,
+        { professionId: profession.id, professionName: profession.name, topic: intent });
       return result.slice(0, 8).flatMap((item) => {
         const url = sourceUrl(item.url);
         if (!url || !search.allowedHosts.has(new URL(url).hostname)) return [];

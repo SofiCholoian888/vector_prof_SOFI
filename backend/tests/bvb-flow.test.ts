@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { adapterKeepsAbsentMeasuresNull, bvbDiagnosticAnswers } from "../lib/bvb/adapter.ts";
+import { adapterKeepsAbsentMeasuresNull, bvbDiagnosticAnswers, prepareStoredBvbProfile } from "../lib/bvb/adapter.ts";
 import { checkBvbClarifications } from "../lib/bvb/clarifications.ts";
 import type { BvbImportDocument } from "../lib/bvb/contract.ts";
 import { profileReadiness } from "../lib/bvb/store.ts";
-import { executeGenerate, type GenerateDeps } from "../lib/sofi-generate.ts";
+import { completeGolden } from "./fixtures/bvb/profiles.ts";
+import { generationInputHash, type GenerationInputSnapshot, type GenerationJob } from "../lib/generation-jobs.ts";
+import { executeGenerate, runFrozenGeneration, type GenerateDeps } from "../lib/sofi-generate.ts";
 
 const six = [
   { questionId: "agent_q1_likes", answer: { values: ["tech"] } },
@@ -33,7 +35,7 @@ test("six live clarification answers are required and no_constraints stays valid
 test("readiness stays pending until six answers and does not invent a score", () => {
   assert.equal(profileReadiness("parsed", 8, "pending"), "needs_clarification");
   assert.equal(profileReadiness("parsed", 8, "completed"), "ready");
-  assert.equal(profileReadiness("manual_review_required", 8, "completed"), "ready_limited");
+  assert.equal(profileReadiness("manual_review_required", 8, "completed"), "insufficient_data");
   assert.equal(profileReadiness("failed", 8, "completed"), "insufficient_data");
   assert.equal(profileReadiness("parsed", null, "completed"), "needs_grade");
 });
@@ -104,7 +106,9 @@ test("generation is refused until the six BvB clarifications are complete", asyn
   assert.equal(pipelineCalls, 0);
 });
 
-test("a completed BvB import reaches the pipeline without replacing a questionnaire diagnostic", async () => {
+test("a completed BvB import reaches the typed AI pipeline without replacing a questionnaire diagnostic", async () => {
+  const full = { ...document(), ...completeGolden(8) };
+  let pipelineCalls = 0;
   const seen: string[] = [];
   const deps: GenerateDeps = {
     query: async (sql) => {
@@ -115,7 +119,7 @@ test("a completed BvB import reaches the pipeline without replacing a questionna
           id: "11111111-1111-4111-8111-111111111111",
           clarification_status: "completed",
           extraction_status: "parsed",
-          profile: document(),
+          profile: full,
           updated_at: "2026-11-30T00:00:00.000Z",
         }]);
       }
@@ -127,14 +131,61 @@ test("a completed BvB import reaches the pipeline without replacing a questionna
       throw new Error(`Unexpected SQL: ${sql}`);
     },
     connect: async () => { throw new Error("no connection"); },
-    pipeline: async ({ prepared }) => {
-      assert.equal(prepared.normalizedAnswers.some((item) => item.questionId === "bvb_environment_safety" && item.original === 7.5), true);
+    pipeline: async ({ prepared, bvbProfile }) => {
+      pipelineCalls += 1;
+      assert.equal(prepared.normalizedAnswers.some((item) => item.questionId.startsWith("bvb_")), false);
+      assert.equal(bvbProfile?.dossier.origin, "bvb_pdf");
+      assert.equal(bvbProfile?.source.environments.safety, full.environments.safety);
+      assert.equal(bvbProfile?.source.riasec, null);
+      assert.ok(bvbProfile?.source.clarification_answers.some(({ values }) => values.includes("no_constraints")));
       throw new Error("stop-before-model");
     },
   };
   const outcome = await executeGenerate({ sessionId: "22222222-2222-4222-8222-222222222222", body: {}, deps });
   assert.equal(outcome.ok, false);
   if (!outcome.ok) assert.equal(outcome.status, 502);
+  assert.equal(pipelineCalls, 1);
   assert.equal(seen.some((sql) => sql.includes("INSERT INTO diagnostics")), false);
   assert.equal(seen.some((sql) => sql.includes("INSERT INTO clarifications")), false);
+});
+
+test("the stored input accepts bare other without adding an interest and freezes BvB data for the worker", async () => {
+  const full = { ...document(), ...completeGolden(8) };
+  const answers = six.map((answer, index) => index === 0 ? { ...answer, answer: ["other"] } : answer);
+  const stored = prepareStoredBvbProfile(full, answers, "Екатеринбург");
+  assert.ok(stored && "profile" in stored && stored.profile);
+  assert.equal(stored.profile.dossier.answers.some(({ ref }) => ref === "clarification:agent_q1_likes"), false);
+
+  const snapshot: GenerationInputSnapshot = {
+    schemaVersion: 1, schoolGrade: 8, municipality: "Екатеринбург", trackType: "explore",
+    diagnosticId: "import", diagnosticSubmittedAt: "", clarificationId: "", clarificationSubmittedAt: "",
+    diagnosticAnswers: [], clarificationAnswers: answers, professionIds: ["prof_001"], bvbImport: full,
+  };
+  const inputHash = generationInputHash(snapshot);
+  assert.notEqual(inputHash, generationInputHash({ ...snapshot, bvbImport: { ...full, extraction_status: "partial" } }));
+  const job: GenerationJob = {
+    id: "job", sessionId: "session", clientRequestId: "request", inputHash, status: "running",
+    recommendationId: null, errorCode: null, stageTimings: {}, attemptCount: 1,
+    lockedBy: "worker", lockedUntil: null,
+  };
+  let pipelineCalls = 0;
+  const deps: GenerateDeps = {
+    query: async (sql) => {
+      if (sql.includes("FROM professions")) return rows([]);
+      if (sql.includes("UPDATE generation_jobs")) return rows([{ id: "job" }]);
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+    connect: async () => { throw new Error("no connection"); },
+    pipeline: async ({ bvbProfile }) => {
+      pipelineCalls += 1;
+      assert.deepEqual(bvbProfile?.source.interests, full.interests);
+      throw new Error("stop-before-model");
+    },
+  };
+  const args = { deps, sessionId: job.sessionId, requestId: job.clientRequestId, job };
+  assert.equal((await runFrozenGeneration({ ...args, snapshot })).status, 502);
+  assert.equal(pipelineCalls, 1);
+  const incomplete = await runFrozenGeneration({ ...args, snapshot: { ...snapshot, clarificationAnswers: answers.slice(0, 5) } });
+  assert.equal(incomplete.status, 502);
+  assert.equal(pipelineCalls, 1);
 });

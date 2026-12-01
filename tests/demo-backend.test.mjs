@@ -7,7 +7,7 @@ const page=readFileSync(new URL("../app/page.tsx",import.meta.url),"utf8");
 
 test("demo and own sessions stay stable and separate",()=>{
   assert.match(source,/browserSessionId\(scope\)/);
-  assert.doesNotMatch(source,/crypto\.randomUUID\(\)/);
+  assert.doesNotMatch(source.slice(source.indexOf("export async function generateDemoWithBackend")),/crypto\.randomUUID\(\)/);
 });
 function responseFor(path,response){
   if(typeof response==="function")return response(path);

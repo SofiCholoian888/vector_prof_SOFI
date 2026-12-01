@@ -4,6 +4,30 @@ import {
   LEARNING_PROFILE_KEYS,
   type BvbImportDocument,
 } from "./contract.ts";
+import { prepareBvbProfile } from "../ai/bvb-profile-adapter.ts";
+import { checkBvbClarifications, type ClarificationAnswerInput } from "./clarifications.ts";
+
+export function prepareStoredBvbProfile(document: unknown, answers: ClarificationAnswerInput[], municipality: string) {
+  if (!document || typeof document !== "object" || Array.isArray(document)) return null;
+  const check = checkBvbClarifications(answers);
+  if (!check.ok) return null;
+  const report: Partial<BvbImportDocument> = { ...document };
+  delete report.contract_status;
+  delete report.review_notes;
+  delete report.interest_descriptions;
+  const input = {
+    ...report,
+    clarification_status: "completed",
+    clarification_answers: check.answers.map(({ questionId, answer }) => {
+      if (answer && typeof answer === "object" && !Array.isArray(answer) && "values" in answer) {
+        return { question_id: questionId, values: answer.values,
+          ...("customText" in answer ? { custom_text: answer.customText } : {}) };
+      }
+      return { question_id: questionId, values: Array.isArray(answer) ? answer : [answer] };
+    }),
+  };
+  return prepareBvbProfile(input, municipality, { storedImport: true });
+}
 
 export type BvbDiagnosticAnswer = {
   questionId: string;

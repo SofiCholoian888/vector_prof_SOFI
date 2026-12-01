@@ -117,13 +117,6 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
     assert.equal(identity.rows[0].db, "postgres");
     assert.equal(identity.rows[0].usr, STAND_USER);
     assert.notEqual(Number(identity.rows[0].port), 5433);
-    const leftovers = await admin.query("SELECT datname FROM pg_database WHERE datname LIKE 'vector_prof_pdf_be1213_%'");
-    for (const row of leftovers.rows) {
-      const name = String(row.datname);
-      assert.match(name, /^vector_prof_pdf_be1213_\d+$/);
-      await admin.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()", [name]);
-      await admin.query(`DROP DATABASE IF EXISTS ${name}`);
-    }
     await admin.query(`CREATE DATABASE ${dbName} OWNER ${STAND_USER}`);
     const setup = new pg.Pool({
       host: STAND_HOST,

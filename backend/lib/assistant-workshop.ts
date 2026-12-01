@@ -69,7 +69,7 @@ export async function answerProfessionQuestion(input: {
     return present("insufficient_data", "Для твоего возраста здесь можно разобрать задачи профессии и способы попробовать их. О какой задаче хочешь узнать?");
   }
   const needed = topics.filter((topic) => !internal.some((item) => item.topic === topic && item.record));
-  const external = await findAssistantEvidence(input.search, profession.name, needed);
+  const external = await findAssistantEvidence(input.search, profession, needed, question);
   const evidence = internal.filter((item) => item.record && topics.includes(item.topic));
   const externalNotice = "Поиск нашёл страницы по теме. Сведения из выдачи требуют проверки на странице источника.";
   if (!evidence.length) {

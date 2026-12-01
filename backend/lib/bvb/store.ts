@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { BvbImportDocument, ExtractionStatus, GradeProvenance } from "./contract.ts";
 import { parseBvbPdf } from "./parse.ts";
+import { prepareStoredBvbProfile } from "./adapter.ts";
 
 export type Sql = (
   text: string,
@@ -20,9 +21,9 @@ export function profileReadiness(
   grade: number | null,
   clarificationStatus: "pending" | "completed",
 ): ProfileReadiness {
+  if (extractionStatus === "failed" || extractionStatus === "manual_review_required") return "insufficient_data";
   if (grade == null) return "needs_grade";
   if (clarificationStatus !== "completed") return "needs_clarification";
-  if (extractionStatus === "failed") return "insufficient_data";
   if (extractionStatus === "parsed") return "ready";
   return "ready_limited";
 }
@@ -121,12 +122,18 @@ export async function readOwnedImport(sql: Sql, sessionId: string, importId: str
   );
   const document = row.profile as BvbImportDocument;
   const clarificationStatus = row.clarification_status === "completed" ? "completed" : "pending";
+  const readiness = profileReadiness(document.extraction_status, numberOrNull(row.confirmed_grade), clarificationStatus);
+  const interpreted = clarificationStatus === "completed" && readiness !== "insufficient_data"
+    ? prepareStoredBvbProfile(document, answers.rows.map((answer) => ({ questionId: String(answer.question_id), answer: answer.answer })), "")
+    : null;
   return {
     importId: String(row.id),
     document: { ...document, clarification_status: clarificationStatus, clarification_answers: answers.rows },
     clarificationStatus,
     extractionStatus: document.extraction_status,
-    profileReadiness: profileReadiness(document.extraction_status, numberOrNull(row.confirmed_grade), clarificationStatus),
+    profileReadiness: clarificationStatus === "pending" || readiness === "needs_grade" ? readiness
+      : interpreted?.readiness === "ready" ? "ready"
+      : interpreted?.readiness === "limited" ? "ready_limited" : "insufficient_data",
   };
 }
 

@@ -27,7 +27,7 @@ export type PreparedBvbProfile = {
 
 const unmeasured = ["riasec", "student_skill_levels", "academic_performance_and_abilities"];
 
-export function prepareBvbProfile(input: unknown, municipality?: string, options: { useV31Review?: boolean } = {}) {
+export function prepareBvbProfile(input: unknown, municipality?: string, options: { useV31Review?: boolean; storedImport?: boolean } = {}) {
   const checked = validateBvbImport(input, options);
   if (!checked.valid) return { valid: false as const, readiness: "not_ready" as const, reason: "invalid_import", errors: checked.errors };
 
@@ -68,7 +68,9 @@ export function prepareBvbProfile(input: unknown, municipality?: string, options
     return { ...meta, readiness: "needs_clarification" as const, reason: "clarification_incomplete" };
   }
 
-  if (options.useV31Review && !canInterpret) return { ...meta, readiness: "not_ready" as const, reason: "insufficient_data" };
+  if ((options.useV31Review || options.storedImport) && !canInterpret) {
+    return { ...meta, readiness: "not_ready" as const, reason: "insufficient_data" };
+  }
   const completeScoreBlocks = complete.size;
   const evidence: BvbEvidence[] = [];
   const answers: DossierAnswer[] = [];
@@ -139,8 +141,16 @@ export async function runBvbAssessment(input: unknown, options: BvbInterpretatio
   if (!("profile" in prepared) || !prepared.profile) return { ...prepared, recommendation: null, interpretation: null };
   const { profile } = prepared;
   const interpretation = await interpretBvbProfile(profile, options);
-  const recommendation = profile.readiness === "ready" || options.allowPreliminary === true
-    ? await runRecommendationPipeline(profile.dossier, options.recommendationAudit)
+  let recommendation = profile.readiness === "ready" || options.allowPreliminary === true
+    ? await runRecommendationPipeline(profile.dossier, options.recommendationAudit,
+      interpretation.status === "interpreted" ? interpretation.interpretation.profileSummary : undefined)
     : null;
-  return { ...prepared, interpretation, recommendation, preliminary: profile.readiness === "limited" };
+  const preliminary = profile.readiness === "limited";
+  if (preliminary && recommendation?.hypotheses) {
+    recommendation = { ...recommendation, hypotheses: recommendation.hypotheses.map((hypothesis) =>
+      (hypothesis.match_strength ?? hypothesis.matchStrength) === "strong"
+        ? { ...hypothesis, match_strength: "moderate", ...(hypothesis.matchStrength && { matchStrength: "moderate" }) }
+        : hypothesis) };
+  }
+  return { ...prepared, interpretation, recommendation, preliminary };
 }

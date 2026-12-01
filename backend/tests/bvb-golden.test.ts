@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
+import { prepareStoredBvbProfile } from "../lib/bvb/adapter.ts";
 import type { BvbImportDocument } from "../lib/bvb/contract.ts";
 import { parseBvbPdf } from "../lib/bvb/parse.ts";
 
-const aliceDir = "C:/Users/kates/Desktop/архив алиса";
+const aliceDir = process.env.BVB_FIXTURES_DIR;
 const goldenPath = `${aliceDir}/VECTOR_BVB_GOLDEN_EXAMPLES.json`;
 const available = existsSync(goldenPath);
 
@@ -45,7 +46,7 @@ type GoldenExample = {
   };
 };
 
-test("six redacted BvB PDFs match the golden numeric contract", { skip: available ? false : "Alice fixtures are not on this machine" }, async () => {
+test("six redacted BvB PDFs match the golden numeric contract", { skip: available ? false : "Set BVB_FIXTURES_DIR to the redacted team fixtures" }, async () => {
   const golden = JSON.parse(readFileSync(goldenPath, "utf8")) as { examples: GoldenExample[] };
   assert.equal(golden.examples.length, 6);
   for (const example of golden.examples) {
@@ -92,10 +93,24 @@ test("six redacted BvB PDFs match the golden numeric contract", { skip: availabl
     assert.deepEqual(parsed.clarification_answers, []);
     assert.equal(parsed.student_context.grade, example.grade);
     assert.equal(parsed.source.file_name, null);
+    const prepared = prepareStoredBvbProfile(parsed, [
+      { questionId: "agent_q1_likes", answer: ["tech"] },
+      { questionId: "agent_q2_work_style", answer: ["hybrid"] },
+      { questionId: "agent_q3_tasks", answer: ["analytical"] },
+      { questionId: "agent_q4_experience", answer: ["none"] },
+      { questionId: "agent_q5_format", answer: ["any"] },
+      { questionId: "agent_q6_constraints", answer: ["no_constraints"] },
+    ], "Екатеринбург");
+    assert.equal(prepared?.readiness, profileMissing ? "not_ready" : "ready", `grade ${example.grade} AI readiness`);
+    if (prepared && "profile" in prepared && prepared.profile) {
+      assert.equal(prepared.profile.dossier.origin, "bvb_pdf");
+      assert.deepEqual(prepared.profile.source.learning_profiles, parsed.learning_profiles);
+      assert.equal(prepared.profile.source.riasec, null);
+    }
   }
 });
 
-test("the confirmed grade is stored separately from the PDF contents", { skip: available ? false : "Alice fixtures are not on this machine" }, async () => {
+test("the confirmed grade is stored separately from the PDF contents", { skip: available ? false : "Set BVB_FIXTURES_DIR to the redacted team fixtures" }, async () => {
   const bytes = readFileSync(`${aliceDir}/BVB_grade_6_sample_redacted.pdf`);
   const parsed = await parseBvbPdf({
     bytes,

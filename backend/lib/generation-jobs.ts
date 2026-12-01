@@ -169,6 +169,7 @@ export type GenerationInputSnapshot = {
   diagnosticAnswers: Array<{ questionId: string; answer: unknown; questionnaire?: string }>;
   clarificationAnswers: Array<{ questionId: string; answer: unknown }>;
   professionIds: string[];
+  bvbImport?: unknown;
 };
 
 export type JobStatus = "pending" | "running" | "completed" | "failed";
@@ -237,6 +238,7 @@ export function generationInputHash(input: {
   diagnosticAnswers: Array<{ questionId: string; answer: unknown; questionnaire?: string }>;
   clarificationAnswers: Array<{ questionId: string; answer: unknown }>;
   professionIds: string[];
+  bvbImport?: unknown;
 }): string {
   const diagnosticAnswers = [...input.diagnosticAnswers]
     .map((item) => ({
@@ -259,6 +261,7 @@ export function generationInputHash(input: {
     diagnosticAnswers: digest(diagnosticAnswers),
     clarificationAnswers: digest(clarificationAnswers),
     professionIds: [...input.professionIds].sort(),
+    ...(input.bvbImport !== undefined && { bvbImport: digest(input.bvbImport) }),
   });
 }
 

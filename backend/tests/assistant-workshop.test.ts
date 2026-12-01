@@ -9,6 +9,7 @@ import dialogues from "./fixtures/assistant/dialogues.json" with { type: "json" 
 
 const { catalog } = loadRuntimeCatalog();
 const profession = catalog.professions.find(({ profession_id }) => profession_id === "prof_001")!;
+const searchProfession = { id: profession.profession_id, name: profession.name };
 const marketHits = [
   { url: "https://news.invalid/market", title: "Инженер-механик: зарплата", description: "Непроверенная страница." },
   { url: "https://official.invalid.evil.invalid/market", title: "Инженер-механик: зарплата", description: "Похожее имя домена." },
@@ -104,12 +105,12 @@ test("search without approved configuration or a usable response yields no exter
       assert.ok(signal instanceof AbortSignal);
       throw new DOMException("Search timed out", "TimeoutError");
     },
-  }, profession.name, ["market"]), []);
+  }, searchProfession, ["market"], "Какая зарплата?"), []);
   let searches = 0;
   assert.deepEqual(await findAssistantEvidence({
     allowedHosts: new Set(),
     async find() { searches++; return []; },
-  }, profession.name, ["market"]), []);
+  }, searchProfession, ["market"], "Какая зарплата?"), []);
   assert.equal(searches, 0);
   assert.ok((await loadAssistantPrompt()).includes("отдельно показать ссылки"));
   assert.equal(assistantResponseFormat.json_schema.schema.additionalProperties, false);
@@ -215,7 +216,26 @@ test("the HTTPS search bridge receives only the canonical query, language and pe
     });
     return Response.json({ results: [{ title: "Зарплата инженера-механика", url: "https://official.invalid/page" }] });
   });
-  const evidence = await findAssistantEvidence(bridge, profession.name, ["market"]);
+  const evidence = await findAssistantEvidence(bridge, searchProfession, ["market"], "Какая зарплата?");
   assert.equal(evidence[0].source.verified, false);
   assert.equal(evidence[0].source.url, "https://official.invalid/page");
+});
+
+test("the team search adapter gets a structured topic and never gets the pupil's question", async () => {
+  const bridge = configuredAssistantSearch({
+    ASSISTANT_EXTERNAL_SEARCH: "true",
+    ASSISTANT_SEARCH_URL: "https://gateway.invalid/search",
+    ASSISTANT_SEARCH_DOMAINS: "official.invalid",
+  }, async (_url, options) => {
+    assert.deepEqual(JSON.parse(String(options?.body)), {
+      profession_id: "prof_001", profession_name: "Инженер-механик",
+      topic: "vacancies", allowed_domains: ["official.invalid"],
+    });
+    return Response.json({ results: [
+      { title: "Вакансии инженера-механика", url: "https://official.invalid/page" },
+      { title: "Вакансии программиста", url: "https://official.invalid/other" },
+    ] });
+  });
+  const result = await findAssistantEvidence(bridge, searchProfession, ["market"], "Есть вакансии? Моя почта learner@example.invalid");
+  assert.deepEqual(result.map(({ source }) => [source.url, source.verified]), [["https://official.invalid/page", false]]);
 });

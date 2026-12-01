@@ -9,6 +9,8 @@ import { getFromCache, makeCacheKey, setCache } from "@/lib/ai/cache";
 import { type NormalizedCatalog, type NormalizedProfession } from "@/lib/ai/catalog";
 import { buildDossier, careerAnswers, retrievalAnswers, type Dossier } from "@/lib/ai/dossier";
 import { fitsBvbRoute } from "@/lib/ai/bvb-route-policy";
+import { interpretBvbProfile } from "@/lib/ai/bvb-interpretation";
+import type { PreparedBvbProfile } from "@/lib/ai/bvb-profile-adapter";
 import { buildFallbackResponse } from "@/lib/ai/fallback";
 import { buildElementaryTargets } from "@/lib/ai/elementary";
 import { EmbeddingQueryConfigError, embeddingQueryVersion, readEmbeddingQueryMode } from "@/lib/ai/embedding-query";
@@ -26,6 +28,7 @@ import type { AgeTier, PreparedSofiInput, SofiModuleResult } from "./sofi-adapte
 
 export type SofiPipelineInput = {
   prepared: PreparedSofiInput;
+  bvbProfile?: PreparedBvbProfile;
   professions: Array<{ id: string; graphProfessionId: string | null }>;
 };
 
@@ -94,11 +97,16 @@ export async function runSofiPipeline(
   input: SofiPipelineInput,
   audit?: SofiAudit
 ): Promise<SofiModuleResult> {
-  const { prepared } = input;
+  const { prepared, bvbProfile } = input;
+  if (bvbProfile) {
+    const interpretation = await interpretBvbProfile(bvbProfile, { client: audit?.client });
+    return runRecommendationPipeline(bvbProfile.dossier, audit,
+      interpretation.status === "interpreted" ? interpretation.interpretation.profileSummary : undefined);
+  }
   return runRecommendationPipeline(buildDossier(prepared.rawAnswers, prepared.student), audit);
 }
 
-export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAudit): Promise<SofiModuleResult> {
+export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAudit, profileInterpretation?: string): Promise<SofiModuleResult> {
   assertNoMockEmbeddingsInProduction();
   const { grade, tier, municipality = "" } = dossier.student;
   const external = dossier.origin === "bvb_pdf";
@@ -159,7 +167,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
     // Разные режимы инструкции не должны переиспользовать кэш друг друга.
     `+emb-${embeddingQueryVersion(readEmbeddingQueryMode())}`;
   const cacheKey = makeCacheKey(
-    [dossier, { ...retrieval, embeddingDurationMs: undefined }, readChatGateway(process.env)?.model],
+    [dossier, { ...retrieval, embeddingDurationMs: undefined }, readChatGateway(process.env)?.model, profileInterpretation],
     promptVersion,
     catalogVersion,
     configVersion
@@ -300,7 +308,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
         audit?.client ?? new OpenAICompatibleClient(),
         [
           { role: "system", content: (await buildPrompt(tier)) + (external
-            ? "\nПрофиль из БвБ. Используй стиль работы и самоотчёт об опыте только как контекст. Сошлись хотя бы на одном поисковом доказательстве самой профессии. Говори о том, что ученику интересно или что он пробовал, и не утверждай, что он уже умеет это делать. Оставь trial_ids и program_ids пустыми. Маршрут подбирает отдельный этап."
+            ? "\nПрофиль из БвБ. Используй интерпретацию профиля, стиль работы и самоотчёт об опыте как контекст. Доказательства бери из переданных исходных сигналов. Сошлись хотя бы на одном поисковом доказательстве самой профессии. Говори о том, что ученику интересно или что он пробовал, и не утверждай, что он уже умеет это делать. Оставь trial_ids и program_ids пустыми. Маршрут подбирает отдельный этап."
             : "") },
           {
             role: "user",
@@ -315,6 +323,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
                 ref, signal_type: signalType, selected,
                 ...(external && { provenance, usage: usage ?? "retrieval" }),
               })),
+              ...(profileInterpretation && { profile_interpretation: profileInterpretation }),
               constraints: external ? {} : dossier.constraints,
               industries: industryCandidateIds.map((industryId) => ({
                 industry_id: industryId,

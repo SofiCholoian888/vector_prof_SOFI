@@ -239,8 +239,8 @@ export function canRetry(current: DiagnosticsImport | null, attempts: number): b
   return current?.status === "failed" || current?.extractionStatus === "failed";
 }
 
-export function importPath(importId?: string, action?: "retry"): string {
+export function importPath(importId?: string, action?: "retry" | "clarifications"): string {
   const base = "/api/diagnostics/import";
   if (!importId) return base;
-  return action === "retry" ? `${base}/${encodeURIComponent(importId)}/retry` : `${base}/${encodeURIComponent(importId)}`;
+  return `${base}/${encodeURIComponent(importId)}${action ? `/${action}` : ""}`;
 }
