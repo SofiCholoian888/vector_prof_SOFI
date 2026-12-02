@@ -70,7 +70,7 @@ test("FE-02: интерфейс показывает имя файла, стат
   assert.match(importer, /file\.name/);
   assert.match(importer, /Заменить/);
   assert.match(importer, /Отменить импорт/);
-  assert.match(importer, /Повторить обработку/);
+  assert.match(importer, /Повторить чтение файла/);
   assert.match(importer, /readinessLabel\(current\.profileReadiness\)/);
   assert.match(importer, /extractionLabel\(current\.extractionStatus\)/);
   assert.match(importer, /statusLabel\(current\.status\)/);

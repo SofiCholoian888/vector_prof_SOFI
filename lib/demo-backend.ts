@@ -40,6 +40,7 @@ export type GeneratedRecommendation = {
   result: Record<string, unknown>;
   notice: string | null;
   bvbReview?: BvbPreliminaryResult | true;
+  bvbRetryImportId?: string;
 };
 
 const BVB_REVIEW_KEY = "vector-bvb-review";
@@ -53,6 +54,7 @@ export function generationScreenFromResume(
   notice: string;
   view: "results" | "profile" | "bvbReview" | null;
   preliminaryBvbResult?: BvbPreliminaryResult;
+  bvbRetryImportId?: string;
 } {
   if (!restored || "ok" in restored) {
     return {
@@ -63,7 +65,7 @@ export function generationScreenFromResume(
     };
   }
   if (restored.bvbReview) return {
-    result: null, error: "", notice: "", view: "bvbReview",
+    result: null, error: "", notice: "", view: "bvbReview", bvbRetryImportId: restored.bvbRetryImportId,
     ...(restored.bvbReview === true ? {} : { preliminaryBvbResult: restored.bvbReview }),
   };
   return {
@@ -87,7 +89,7 @@ function requestFailure(message: string, terminal: boolean): Error {
   return error;
 }
 
-function isTerminalJobError(error: unknown): boolean {
+export function isTerminalJobError(error: unknown): boolean {
   return error instanceof Error && (error as Error & { terminalJob?: boolean }).terminalJob === true;
 }
 
@@ -135,7 +137,8 @@ export async function beginBvbImport(grade: number): Promise<string> {
 
 export function activateBvbSession(session: string): void {
   const scope = { mode: "own" } as const;
-  rotateSessionId(scope, browserStorage(scope), () => session);
+  const storage = browserStorage(scope);
+  if (sessionHeader(scope, storage)?.["X-Session-ID"] !== session) rotateSessionId(scope, storage, () => session);
 }
 
 export async function fetchStoredSession(
@@ -221,8 +224,8 @@ export async function resumeStoredGeneration(
       cache: "no-store", headers, signal: options.signal,
     });
     const saved = response.ok && parseImportBody(await response.json().catch(() => null));
-    return saved && (saved.preliminaryResult || saved.profileReadiness === "ready_limited")
-      ? { result: {}, notice: null, bvbReview: saved.preliminaryResult ?? true } : null;
+    return saved && (saved.profileReadiness === "ready" || saved.profileReadiness === "ready_limited")
+      ? { result: {}, notice: null, bvbReview: saved.preliminaryResult ?? true, bvbRetryImportId: saved.importId } : null;
   };
   const response = await fetchImpl(`${API_BASE}/api/session`, { cache: "no-store", headers, signal: options.signal });
   const raw = await response.text();
@@ -339,7 +342,7 @@ export async function generateDemoWithBackend(input: {
   // A 410 at any stage means the server rejected the expired session.
   // Recreate the session and replay the user's already supplied answers once.
   // Never retry a 409 from generation: that can be an idempotency conflict.
-  let preliminaryBvbResult: BvbPreliminaryResult | undefined;
+  let savedBvb: { importId: string; preliminaryResult?: BvbPreliminaryResult } | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (input.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     try {
@@ -350,8 +353,8 @@ export async function generateDemoWithBackend(input: {
           settleGenerationRequest(scope, storage);
           throw new Error("Пока не удалось подготовить профиль для рекомендаций.");
         }
-        preliminaryBvbResult = saved.preliminaryResult;
-        if (preliminaryBvbResult) storage.setItem(BVB_REVIEW_KEY, `${session}:${input.bvbImportId}`);
+        savedBvb = saved;
+        storage.setItem(BVB_REVIEW_KEY, `${session}:${input.bvbImportId}`);
       } else {
         await request("/api/diagnostic/submit", session, { answers });
         await request("/api/clarification/submit", session, { answers: input.clarificationAnswers });
@@ -361,7 +364,7 @@ export async function generateDemoWithBackend(input: {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-Session-ID": session, "Idempotency-Key": requestId },
-        body: JSON.stringify({}),
+        body: JSON.stringify(input.bvbImportId ? { bvbImportId: input.bvbImportId } : {}),
         signal: input.signal,
       });
       if (response.status === 410) {
@@ -391,8 +394,8 @@ export async function generateDemoWithBackend(input: {
       return { result: presented.body, notice: presented.notice };
     } catch (error) {
       const status = error instanceof Error ? (error as Error & { status?: number }).status : undefined;
-      if (preliminaryBvbResult && status !== 410 && !input.signal?.aborted) {
-        return { result: {}, notice: null, bvbReview: preliminaryBvbResult };
+      if (savedBvb && status !== 410 && !input.signal?.aborted) {
+        return { result: {}, notice: null, bvbReview: savedBvb.preliminaryResult ?? true, bvbRetryImportId: savedBvb.importId };
       }
       if (input.bvbImportId || status !== 410 || attempt !== 0 || input.signal?.aborted) throw error;
       session = rotateSessionId(scope, storage);
@@ -400,4 +403,36 @@ export async function generateDemoWithBackend(input: {
     }
   }
   throw new Error("Не удалось восстановить сессию.");
+}
+
+export async function retryBvbAnalysis(importId: string, key: string, options: {
+  signal?: AbortSignal;
+  onProgress?: (progress: GenerationQueueUpdate) => void;
+} = {}): Promise<GeneratedRecommendation> {
+  const scope = { mode: "own" } as const;
+  const session = browserSessionId(scope);
+  if (!session) throw new Error("Сессия истекла. Открой сохранённый профиль.");
+  const storage = browserStorage(scope);
+  storage.setItem(BVB_REVIEW_KEY, `${session}:${importId}`);
+  const response = await fetch(`${API_BASE}${importPath(importId, "retry-analysis")}`, {
+    method: "POST", cache: "no-store", signal: options.signal,
+    headers: { "X-Session-ID": session, "Idempotency-Key": key },
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || typeof body?.requestId !== "string") {
+    if (body?.code === "retry_limit_exceeded") throw new Error("Обе попытки анализа использованы. Профиль и ответы сохранены.");
+    if (response.status === 429) throw new Error("Сервис занят. Подожди немного и попробуй снова.");
+    if (response.status === 410) throw new Error("Срок действия сессии истёк.");
+    throw new Error("Не удалось запустить анализ. Попробуй позже.");
+  }
+  settleGenerationRequest(scope, storage);
+  openGenerationRequest(scope, storage, () => body.requestId);
+  try {
+    const result = await pollGenerationJob(session, body.requestId, options.signal, fetch, options.onProgress);
+    settleGenerationRequest(scope, storage);
+    return result;
+  } catch (error) {
+    if (isTerminalJobError(error)) settleGenerationRequest(scope, storage);
+    throw error;
+  }
 }

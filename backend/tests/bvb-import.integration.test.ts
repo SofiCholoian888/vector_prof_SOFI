@@ -8,7 +8,11 @@ import { fileURLToPath } from "node:url";
 
 import { STAND_HOST, STAND_PASSWORD, STAND_PORT, STAND_USER } from "../scripts/generation-stand-lib.mjs";
 import { checkBvbClarifications } from "../lib/bvb/clarifications.ts";
-import { deleteOwnedImport, parseAndStoreImport, readOwnedImport, saveOwnedClarifications, type Sql } from "../lib/bvb/store.ts";
+import { deleteOwnedImport, readOwnedImport, saveOwnedClarifications, type Sql } from "../lib/bvb/store.ts";
+import { randomUUID } from "node:crypto";
+import { cleanupBvbSources, extractionState, queueExtractionRetry, runQueuedExtraction, stageBvbUpload } from "../lib/bvb/recovery.ts";
+import { reserveBvbAnalysis } from "../lib/bvb/analysis-recovery.ts";
+import { completeGolden } from "./fixtures/bvb/profiles.ts";
 
 const require = createRequire(new URL("../package.json", import.meta.url));
 const pg = require("pg");
@@ -86,21 +90,29 @@ test("bvb import is private to the session and does not replace a diagnostic", {
     page.drawText("Среды", { font, x: 48, y: 720, size: 14 });
     page.drawText("Твои интересы", { font, x: 48, y: 680, size: 14 });
     page.drawText("Короткий файл без баллов, только для проверки хранения.", { font, x: 48, y: 640, size: 12 });
-    const stored = await parseAndStoreImport(sql, {
-      sessionId: owner,
-      bytes: await doc.save(),
-      declaredType: "application/pdf",
-      grade: 8,
-      provenance: "confirmed_by_user",
-    });
-    assert.equal(stored.ok, true);
-    if (!stored.ok) return;
-    assert.equal(stored.document.extraction_status, "failed");
-    assert.equal(stored.profileReadiness, "insufficient_data");
-    const own = await readOwnedImport(sql, owner, stored.importId);
-    const foreign = await readOwnedImport(sql, stranger, stored.importId);
-    assert.ok(own);
+    const bytes = await doc.save();
+    const upload = { sessionId: owner, bytes, declaredType: "application/pdf", grade: 8, provenance: "confirmed_by_user" as const };
+    const staged = await stageBvbUpload(sql, upload);
+    assert.ok(staged);
+    const stored = { importId: staged };
+    await runQueuedExtraction(sql, staged, async () => { throw new Error("Synthetic extraction crash"); });
+    const interrupted = await extractionState(sql, owner, staged);
+    assert.equal(interrupted.extraction_error, "extraction_failed");
+    assert.equal(interrupted.has_artifact, false);
+    const extractionKey = randomUUID();
+    assert.equal(await queueExtractionRetry(sql, stranger, staged), "import_not_found");
+    assert.equal(await queueExtractionRetry(sql, owner, staged, undefined, extractionKey), "queued");
+    assert.equal(await queueExtractionRetry(sql, owner, staged, undefined, extractionKey), "completed");
+    await Promise.all([runQueuedExtraction(sql, staged), runQueuedExtraction(sql, staged)]);
+    const own = await readOwnedImport(sql, owner, staged);
+    const foreign = await readOwnedImport(sql, stranger, staged);
+    assert.equal(own?.extractionStatus, "failed");
+    assert.equal(own?.profileReadiness, "insufficient_data");
     assert.equal(foreign, null);
+    assert.equal((await extractionState(sql, owner, staged)).retries, 1);
+    assert.equal(await queueExtractionRetry(sql, owner, staged, undefined, randomUUID()), "queued");
+    await runQueuedExtraction(sql, staged);
+    assert.equal(await queueExtractionRetry(sql, owner, staged, undefined, randomUUID()), "retry_limit_exceeded");
     const five = checkBvbClarifications([
       { questionId: "agent_q1_likes", answer: { values: ["tech"] } },
       { questionId: "agent_q2_work_style", answer: "solo" },
@@ -124,28 +136,36 @@ test("bvb import is private to the session and does not replace a diagnostic", {
     const again = await readOwnedImport(sql, owner, stored.importId);
     assert.equal(again?.clarificationStatus, "pending");
     assert.equal(again?.profileReadiness, "insufficient_data");
-    const repeated = await parseAndStoreImport(sql, {
-      sessionId: owner,
-      bytes: await doc.save(),
-      declaredType: "application/pdf",
-      grade: 8,
-      provenance: "confirmed_by_user",
-    });
-    assert.equal(repeated.ok, true);
-    if (repeated.ok) assert.notEqual(repeated.importId, stored.importId);
+    const repeated = await stageBvbUpload(sql, upload);
+    assert.ok(repeated && repeated !== stored.importId);
+    const artifact = completeGolden(8);
+    await sql(`UPDATE bvb_imports SET profile = $2::jsonb, extraction_status = 'parsed' WHERE id = $1`, [repeated, JSON.stringify(artifact)]);
+    assert.equal(await saveOwnedClarifications(sql, owner, repeated, six.answers), "saved");
+    await sql(`UPDATE bvb_import_sources SET uploaded_at = clock_timestamp() - interval '61 minutes' WHERE import_id = $1`, [repeated]);
+    await cleanupBvbSources(sql);
+    assert.equal((await sql("SELECT id FROM bvb_imports WHERE id = $1", [repeated])).rowCount, 1);
+    assert.equal((await sql("SELECT import_id FROM bvb_import_sources WHERE import_id = $1", [repeated])).rowCount, 1);
+    await sql(`UPDATE bvb_import_sources SET uploaded_at = clock_timestamp() - interval '24 hours 1 minute' WHERE import_id = $1`, [repeated]);
+    await cleanupBvbSources(sql);
+    assert.equal((await sql("SELECT import_id FROM bvb_import_sources WHERE import_id = $1", [repeated])).rowCount, 0);
+    assert.equal(await queueExtractionRetry(sql, owner, repeated), "source_file_expired");
+    assert.equal((await reserveBvbAnalysis(sql, stranger, repeated, randomUUID(), true)).code, "import_not_found");
+    const retryKey = randomUUID();
+    const first = await reserveBvbAnalysis(sql, owner, repeated, retryKey, true);
+    assert.ok(first.requestId);
+    assert.equal((await reserveBvbAnalysis(sql, owner, repeated, retryKey, true)).requestId, first.requestId);
+    await sql(`INSERT INTO generation_jobs (session_id, client_request_id, input_hash, status)
+      VALUES ($1, $2, $3, 'failed')`, [owner, first.requestId, "retry-test-first"]);
+    const second = await reserveBvbAnalysis(sql, owner, repeated, randomUUID(), true);
+    assert.ok(second.requestId && second.requestId !== first.requestId);
+    await sql(`INSERT INTO generation_jobs (session_id, client_request_id, input_hash, status)
+      VALUES ($1, $2, $3, 'failed')`, [owner, second.requestId, "retry-test-second"]);
+    assert.equal((await reserveBvbAnalysis(sql, owner, repeated, randomUUID(), true)).code, "retry_limit_exceeded");
     const after = await sql("SELECT count(*)::int AS total FROM diagnostics WHERE session_id = $1", [owner]);
     assert.equal(after.rows[0]?.total, before.rows[0]?.total);
     assert.equal(await deleteOwnedImport(sql, stranger, stored.importId), false);
     assert.equal(await deleteOwnedImport(sql, owner, stored.importId), true);
-    const gradeConflict = await parseAndStoreImport(sql, {
-      sessionId: owner,
-      bytes: await doc.save(),
-      declaredType: "application/pdf",
-      grade: 9,
-      provenance: "confirmed_by_user",
-    });
-    assert.equal(gradeConflict.ok, false);
-    if (!gradeConflict.ok) assert.equal(gradeConflict.code, "grade_conflict");
+    assert.equal(await stageBvbUpload(sql, { ...upload, grade: 9 }), null);
 
     const account = "33333333-3333-4333-8333-333333333333";
     await sql(
@@ -158,7 +178,7 @@ test("bvb import is private to the session and does not replace a diagnostic", {
     const answersBefore = await sql(
       `INSERT INTO bvb_import_clarification_answers (import_id, question_id, answer)
        SELECT id, 'agent_q1_likes', '{"values":["tech"]}'::jsonb FROM bvb_imports WHERE session_id = $1
-       RETURNING id`,
+       ON CONFLICT (import_id, question_id) DO UPDATE SET answer = EXCLUDED.answer RETURNING id`,
       [owner],
     );
     assert.ok((answersBefore.rowCount ?? 0) >= 1);

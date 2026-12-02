@@ -280,6 +280,7 @@ export function freezeProfessionRows(professions: Array<{ profession_id: string;
 export async function executeGenerate(input: {
   sessionId: string;
   body: unknown;
+  bvbImportId?: string;
   idempotencyKey?: string | null;
   deps: GenerateDeps;
   queueEnabled?: boolean;
@@ -294,7 +295,7 @@ export async function executeGenerate(input: {
     };
   }
 
-  const diagnostic = await input.deps.query(
+  const diagnostic = input.bvbImportId ? { rowCount: 0, rows: [] } : await input.deps.query(
     `SELECT
        d.id,
        json_agg(
@@ -323,10 +324,10 @@ export async function executeGenerate(input: {
       imported = await input.deps.query(
         `SELECT id, profile, clarification_status, extraction_status, created_at
          FROM bvb_imports
-         WHERE session_id = $1
+         WHERE session_id = $1 ${input.bvbImportId ? "AND id = $2" : ""}
          ORDER BY created_at DESC
          LIMIT 1`,
-        [input.sessionId],
+        input.bvbImportId ? [input.sessionId, input.bvbImportId] : [input.sessionId],
       );
     } catch (error) {
       if (!isMissingSchemaError(error)) throw error;

@@ -48,7 +48,8 @@
 | POST | `/api/diagnostics/import` | `X-Session-ID`; proof при флаге | multipart: `file`, `grade` 6–11, необязательный `gradeProvenance` | `importId`, `status`, `extractionStatus`, `profileReadiness`, `profile` | 201 | `backend/app/api/diagnostics/import/route.ts` | `lib/diagnostics-import.ts` |
 | GET | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | тот же объект, что у POST | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
 | DELETE | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | `importId`, `status: deleted` | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
-| POST | `/api/diagnostics/import/:importId/retry` | `X-Session-ID`; proof при флаге | — | ошибка `source_file_expired`: исходный PDF не хранится | 409 | `backend/app/api/diagnostics/import/[importId]/retry/route.ts` | `lib/diagnostics-import.ts` |
+| POST | `/api/diagnostics/import/:importId/retry-extraction` и `/retry` | `X-Session-ID`, `Idempotency-Key` (рекомендуется) | пусто или `multipart file` | `{importId,status}` | 201, 404, 409 | `backend/app/api/diagnostics/import/[importId]/retry-extraction/route.ts` | `app/DiagnosticsImport.tsx` |
+| POST | `/api/diagnostics/import/:importId/retry-analysis` | `X-Session-ID`, `Idempotency-Key` (рекомендуется) | — | `{importId,status,requestId}` | 201, 404, 409, 422 | `backend/app/api/diagnostics/import/[importId]/retry-analysis/route.ts` | `lib/demo-backend.ts` |
 | POST | `/api/diagnostics/import/:importId/clarifications` | `X-Session-ID`; proof при флаге | JSON: ровно шесть `answers` живой анкеты | `importId`, `status`, `extractionStatus`, `profileReadiness`, `clarificationStatus: completed` | 200 | `backend/app/api/diagnostics/import/[importId]/clarifications/route.ts` | нет, контракт BE-08 |
 | POST | `/api/recommendations/generate` | `X-Session-ID`; proof при флаге | JSON `{}` или `clarificationAnswers`; заголовок `Idempotency-Key` — UUID, необязателен | сохранённый результат или задача в работе | 201 или 202 | `backend/app/api/recommendations/generate/route.ts` | `lib/demo-backend.ts`, `e2e/journey.spec.ts` |
 | GET | `/api/recommendations/jobs/:requestId` | `X-Session-ID`; proof при флаге | path `requestId` — UUID | задача, ошибка пайплайна или сохранённая рекомендация | 200, 202 или 502 | `backend/app/api/recommendations/jobs/[requestId]/route.ts` | `lib/demo-backend.ts` |
@@ -100,7 +101,7 @@
 | `POST /api/diagnostics/import` | да | да, если флаг | нет | да, миграция 017 | нет | нет, PDF не уходит во внешний сервис |
 | `GET /api/diagnostics/import/:importId` | да | да, если флаг | нет | да | нет | нет |
 | `DELETE /api/diagnostics/import/:importId` | да | да, если флаг | нет | да | нет | нет |
-| `POST /api/diagnostics/import/:importId/retry` | да | да, если флаг | нет | да | нет | нет |
+| `POST /api/diagnostics/import/:importId/retry-extraction`, `/retry` и `/retry-analysis` | да | да, если флаг | нет | да | нет | нет |
 | `POST /api/diagnostics/import/:importId/clarifications` | да | да, если флаг | нет | да | нет | нет |
 | `POST /api/recommendations/generate` | да | да, если флаг | нет | да | `GENERATION_WORKER_ENABLED=true` ставит задачу и отвечает 202 | да, если воркер выключен и пайплайн дошёл до модели |
 | `GET /api/recommendations/jobs/:requestId` | да | да, если флаг | нет | да | нет | нет, только чтение |

@@ -26,6 +26,7 @@ type Props = {
   onGradeChange: (grade: number) => void;
   onStartQuestionnaire: () => void;
   onContinue: (importId: string) => void;
+  onRetryAnalysis: (importId: string) => void;
   /** Демо-режим: тоже обычный путь, но без анкеты. */
   onOpenDemo: () => void;
 };
@@ -33,19 +34,20 @@ type Props = {
 type Phase = "idle" | "uploading" | "tracking" | "done" | "failed" | "unavailable";
 
 const POLL_DELAY = 2500;
-const POLL_LIMIT = 60;
+const POLL_LIMIT = 90;
+const UPLOAD_RECOVERY_KEY = "vector-bvb-upload";
 
 function shortId(id: string): string {
   return id.length > 12 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
 }
 
-export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestionnaire, onOpenDemo, onContinue }: Props) {
+export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestionnaire, onOpenDemo, onContinue, onRetryAnalysis }: Props) {
   const [sessionId, setSessionId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [fileError, setFileError] = useState("");
   const [message, setMessage] = useState("");
-  const [attempts, setAttempts] = useState(0);
+  const [clock, setClock] = useState(0);
   const [current, setCurrent] = useState<DiagnosticsImport | null>(null);
   const [notice, setNotice] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -53,6 +55,47 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
   const inputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const pollsRef = useRef(0);
+  const targetRef = useRef<{ importId: string; sessionId: string } | null>(null);
+  const retryKey = useRef<string | null>(null);
+  const replacementRef = useRef(false);
+
+  function showImport(next: DiagnosticsImport) {
+    setCurrent(next);
+    setPhase(next.status === "completed" ? "done" : next.status === "failed" ? "failed" : "tracking");
+    if (next.status === "failed") setMessage(importErrorText(422, next.extractionError));
+  }
+
+  useEffect(() => {
+    const stored = sessionStorage.getItem(UPLOAD_RECOVERY_KEY);
+    if (!stored) return;
+    const [session, id] = stored.split(":");
+    if (!session || !id) return;
+    const controller = new AbortController();
+    setSessionId(session);
+    targetRef.current = { importId: id, sessionId: session };
+    setPhase("tracking");
+    void fetch(importPath(id), { cache: "no-store", headers: { "X-Session-ID": session }, signal: controller.signal })
+      .then(async (response) => {
+        const parsed = response.ok && parseImportBody(await response.json().catch(() => null));
+        if (controller.signal.aborted) return;
+        if (parsed) {
+          if (parsed.confirmedGrade) onGradeChange(parsed.confirmedGrade);
+          showImport(parsed);
+        } else {
+          if (response.status === 404 || response.status === 410) sessionStorage.removeItem(UPLOAD_RECOVERY_KEY);
+          setPhase("idle");
+        }
+      }).catch(() => { if (!controller.signal.aborted) setPhase("idle"); });
+    return () => controller.abort();
+  }, [onGradeChange]);
+
+  useEffect(() => {
+    if (!current?.sourceExpiresAt) return;
+    const until = Date.parse(current.sourceExpiresAt) - Date.now();
+    if (until <= 0) return;
+    const timer = window.setTimeout(() => setClock(Date.now()), until + 50);
+    return () => window.clearTimeout(timer);
+  }, [current?.sourceExpiresAt, clock]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -91,9 +134,7 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
           setMessage("Сервер вернул неожиданный ответ. Повторите проверку статуса позже.");
           return;
         }
-        setCurrent(parsed);
-        if (parsed.status === "completed") setPhase("done");
-        else if (parsed.status === "failed") setPhase("failed");
+        showImport(parsed);
       } catch (error) {
         if ((error as { name?: string })?.name !== "AbortError") {
           setPhase("failed");
@@ -123,8 +164,7 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
       return;
     }
     setFile(next);
-    setCurrent(null);
-    setAttempts(0);
+    if (!replacementRef.current) setCurrent(null);
     setPhase("idle");
   }
 
@@ -135,6 +175,10 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
     }
     if (!(grade >= 6 && grade <= 11)) {
       setFileError("Импорт доступен для 6–11 классов.");
+      return;
+    }
+    if (replacementRef.current && current) {
+      await retryImport(file);
       return;
     }
     setFileError("");
@@ -149,13 +193,17 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
     form.append("grade", String(grade));
     try {
       const uploadSession = await beginBvbImport(grade);
+      if (controller.signal.aborted) return;
+      const importId = crypto.randomUUID();
+      targetRef.current = { importId, sessionId: uploadSession };
+      sessionStorage.setItem(UPLOAD_RECOVERY_KEY, `${uploadSession}:${importId}`);
       setSessionId(uploadSession);
       const response = await fetch(importPath(), {
         method: "POST",
         body: form,
         credentials: "same-origin",
         cache: "no-store",
-        headers: { "X-Session-ID": uploadSession },
+        headers: { "X-Session-ID": uploadSession, "Idempotency-Key": importId },
         signal: controller.signal,
       });
       const body = await response.json().catch(() => null);
@@ -167,15 +215,10 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
       }
       if (outcome.kind === "rejected") {
         setPhase("failed");
-        setAttempts((value) => value + 1);
         setMessage(outcome.message);
         return;
       }
-      setCurrent(outcome.import);
-      setPhase(outcome.import.status === "completed" ? "done" : outcome.import.status === "failed" ? "failed" : "tracking");
-      if (outcome.import.status === "failed") {
-        setMessage(outcome.import.error || "Документ не удалось разобрать. Можно загрузить другой файл или пройти анкету.");
-      }
+      showImport(outcome.import);
     } catch (error) {
       if ((error as { name?: string })?.name === "AbortError") {
         setPhase("idle");
@@ -183,51 +226,63 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
         return;
       }
       setPhase("failed");
-      setAttempts((value) => value + 1);
-      setMessage("Нет связи с сервером. Проверьте интернет и повторите — файл не отправлен.");
+      const target = targetRef.current;
+      const recovered = target && await fetch(importPath(target.importId), {
+        cache: "no-store", headers: { "X-Session-ID": target.sessionId },
+      }).then(async (response) => response.ok && parseImportBody(await response.json())).catch(() => null);
+      if (recovered && !controller.signal.aborted) showImport(recovered);
+      else setMessage("Связь прервалась. Обнови страницу, чтобы проверить загрузку.");
     }
   }
 
-  async function retryImport() {
-    if (!current) {
-      await send();
-      return;
-    }
-    if (attempts >= IMPORT_LIMITS.maxRetries) return;
+  async function retryImport(replacement?: File) {
+    if (!current) return;
     setMessage("");
     setPhase("uploading");
-    setAttempts((value) => value + 1);
     pollsRef.current = 0;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const form = replacement ? new FormData() : undefined;
+    if (replacement) form?.append("file", replacement);
+    retryKey.current ??= crypto.randomUUID();
     try {
-      const response = await fetch(importPath(current.importId, "retry"), {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: sessionId ? { "X-Session-ID": sessionId } : {},
+      const response = await fetch(importPath(current.importId, "retry-extraction"), {
+        method: "POST", body: form, credentials: "same-origin", cache: "no-store", signal: controller.signal,
+        headers: { "X-Session-ID": sessionId, "Idempotency-Key": retryKey.current },
       });
       const body = await response.json().catch(() => null);
+      retryKey.current = null;
+      if (controller.signal.aborted) return;
       const outcome = readImportResponse(response.status, body);
       if (outcome.kind === "imported") {
-        setCurrent(outcome.import);
-        setPhase(outcome.import.status === "queued" || outcome.import.status === "processing" ? "tracking" : outcome.import.status === "completed" ? "done" : "failed");
-        if (outcome.import.status === "failed") setMessage(outcome.import.error || "Повторная обработка не помогла.");
+        replacementRef.current = false;
+        const next = outcome.import.status === "queued" ? { ...current, status: "queued" as const } : outcome.import;
+        showImport(next);
         return;
       }
+      if (outcome.kind === "rejected") {
+        if (outcome.code === "source_file_expired") setCurrent({ ...current, sourceExpiresAt: null });
+        if (outcome.code === "retry_limit_exceeded") setCurrent({ ...current, extractionRetriesRemaining: 0 });
+      }
       setPhase(outcome.kind === "unavailable" ? "unavailable" : "failed");
-      setMessage(outcome.kind === "unavailable" ? outcome.message : outcome.message);
+      setMessage(outcome.message);
     } catch {
+      if (controller.signal.aborted) return;
       setPhase("failed");
-      setMessage("Нет связи с сервером. Повторите позже.");
+      setMessage("Нет связи с сервером. Повтори попытку.");
     }
   }
 
   async function cancelImport() {
     abortRef.current?.abort();
-    const target = current;
+    const target = targetRef.current;
+    targetRef.current = null;
+    sessionStorage.removeItem(UPLOAD_RECOVERY_KEY);
+    replacementRef.current = false;
+    retryKey.current = null;
     setCurrent(null);
     setPhase("idle");
     setMessage("");
-    setAttempts(0);
     setNotice(
       target
         ? "Импорт отменён. Сессия и выбранный класс сохранены — можно пройти обычную анкету."
@@ -239,7 +294,7 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
           method: "DELETE",
           credentials: "same-origin",
           cache: "no-store",
-          headers: sessionId ? { "X-Session-ID": sessionId } : {},
+          headers: { "X-Session-ID": target.sessionId },
         });
       } catch {
         // Отмена импорта не должна ломать сценарий: сессия остаётся рабочей.
@@ -248,6 +303,8 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
   }
 
   const working = phase === "uploading" || phase === "tracking";
+  const retryAvailable = canRetry(current, 0);
+  const canReplace = current && ["failed", "manual_review_required"].includes(current.extractionStatus);
   const unreadProfile = current?.details?.unreadLearningProfile;
   const readyToContinue = current?.profileReadiness === "needs_clarification" &&
     (current.extractionStatus === "parsed" || current.extractionStatus === "partial");
@@ -417,6 +474,11 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
                 }}>
                   Продолжить к уточняющим вопросам →
                 </button>
+              ) : current.clarificationStatus === "completed" && ["ready", "ready_limited"].includes(current.profileReadiness) ? (
+                <button type="button" className="pill primary small" onClick={() => {
+                  activateBvbSession(sessionId);
+                  onRetryAnalysis(current.importId);
+                }}>Открыть рекомендации →</button>
               ) : (
                 <button type="button" className="pill primary small" onClick={onStartQuestionnaire}>
                   Продолжить с анкетой →
@@ -425,13 +487,17 @@ export default function DiagnosticsImport({ grade, onGradeChange, onStartQuestio
             </div>
           )}
           <div className="import-status-actions">
-            {canRetry(current, attempts) && (
+            {retryAvailable && (
               <button type="button" className="import-link" onClick={() => void retryImport()} disabled={working}>
-                Повторить обработку ({IMPORT_LIMITS.maxRetries - attempts} из {IMPORT_LIMITS.maxRetries})
+                Повторить чтение файла
               </button>
             )}
-            <button type="button" className="import-link" onClick={() => inputRef.current?.click()} disabled={working}>
-              Загрузить другой файл
+            <button type="button" className="import-link" onClick={() => {
+              replacementRef.current = Boolean(canReplace);
+              if (inputRef.current) inputRef.current.value = "";
+              inputRef.current?.click();
+            }} disabled={working}>
+              {canReplace && !retryAvailable ? "Загрузить файл снова" : "Загрузить другой файл"}
             </button>
             <button type="button" className="import-link import-link-quiet" onClick={() => void cancelImport()} disabled={working}>
               Отменить импорт

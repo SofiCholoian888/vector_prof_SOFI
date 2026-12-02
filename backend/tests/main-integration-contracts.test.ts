@@ -18,7 +18,7 @@ test("a stored generation does not spend another request budget", () => {
   assert.equal(generationBudgetApplies("pending"), false);
   assert.equal(generationBudgetApplies("running"), false);
   assert.match(source("../app/api/recommendations/generate/route.ts"), /generationBudgetApplies\(existingJob\?\.status\)/);
-  assert.match(source("../app/api/recommendations/generate/route.ts"), /if \(idempotency\.key\)/);
+  assert.match(source("../app/api/recommendations/generate/route.ts"), /readGenerationJob\(query, session\.sessionId, requestId\)/);
 });
 
 test("ownership stays off outside production unless the explicit flag is set", () => {

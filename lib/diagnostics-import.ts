@@ -45,6 +45,11 @@ export type DiagnosticsImport = {
   error?: string;
   code?: string;
   details?: Record<string, unknown>;
+  extractionError?: string;
+  sourceExpiresAt?: string | null;
+  extractionRetriesRemaining?: number;
+  clarificationStatus?: "pending" | "completed";
+  confirmedGrade?: number;
   preliminaryResult?: BvbPreliminaryResult;
 };
 
@@ -125,6 +130,11 @@ export function parseImportBody(value: unknown): DiagnosticsImport | null {
     profileReadiness: READINESS.includes(body.profileReadiness as ProfileReadiness)
       ? (body.profileReadiness as ProfileReadiness)
       : "insufficient_data",
+    ...(typeof body.extractionError === "string" ? { extractionError: body.extractionError } : {}),
+    ...(typeof body.sourceExpiresAt === "string" || body.sourceExpiresAt === null ? { sourceExpiresAt: body.sourceExpiresAt } : {}),
+    ...(typeof body.extractionRetriesRemaining === "number" ? { extractionRetriesRemaining: body.extractionRetriesRemaining } : {}),
+    ...(body.clarificationStatus === "pending" || body.clarificationStatus === "completed" ? { clarificationStatus: body.clarificationStatus } : {}),
+    ...(typeof body.confirmedGrade === "number" ? { confirmedGrade: body.confirmedGrade } : {}),
     ...(typeof body.error === "string" ? { error: body.error } : {}),
     ...(typeof body.code === "string" ? { code: body.code } : {}),
     ...(asRecord(body.details) ? { details: asRecord(body.details) as Record<string, unknown> } : {}),
@@ -135,6 +145,14 @@ export function parseImportBody(value: unknown): DiagnosticsImport | null {
 /** Тексты по кодам SA-02. Незнакомый код не прячем — показываем нейтрально. */
 export function importErrorText(status: number, code?: string): string {
   switch (code) {
+    case "source_file_expired":
+      return "Срок хранения PDF истёк. Загрузи файл снова. Сохранённые ответы останутся в профиле.";
+    case "retry_limit_exceeded":
+      return "Обе попытки использованы. Можно загрузить PDF снова.";
+    case "extraction_failed":
+      return "Чтение файла прервалось. Его можно повторить, пока PDF хранится на сервере.";
+    case "password_protected":
+      return "PDF защищён паролем. Сохрани копию без пароля и загрузи её.";
     case "unsupported_media_type":
       return "Сервер принимает только PDF. Проверьте формат файла и выберите документ заново.";
     case "corrupted_pdf":
@@ -258,11 +276,13 @@ export function readinessActions(readiness: ProfileReadiness): string[] {
 }
 
 export function canRetry(current: DiagnosticsImport | null, attempts: number): boolean {
-  if (attempts >= IMPORT_LIMITS.maxRetries) return false;
-  return current?.status === "failed" || current?.extractionStatus === "failed";
+  if (!current) return false;
+  if (current.sourceExpiresAt === null || (current.sourceExpiresAt && Date.parse(current.sourceExpiresAt) <= Date.now())) return false;
+  if ((current.extractionRetriesRemaining ?? IMPORT_LIMITS.maxRetries - attempts) <= 0) return false;
+  return current.status === "failed" || ["failed", "manual_review_required"].includes(current.extractionStatus);
 }
 
-export function importPath(importId?: string, action?: "retry" | "clarifications"): string {
+export function importPath(importId?: string, action?: "retry" | "retry-extraction" | "retry-analysis" | "clarifications"): string {
   const base = "/api/diagnostics/import";
   if (!importId) return base;
   return `${base}/${encodeURIComponent(importId)}${action ? `/${action}` : ""}`;

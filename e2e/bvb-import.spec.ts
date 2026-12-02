@@ -1,4 +1,6 @@
 import path from "node:path";
+import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
 const fixtures = process.env.BVB_FIXTURES_DIR;
@@ -99,10 +101,64 @@ test("V3.1 gives a result for a PDF with one unreadable learning-profile score",
   expect(body.profile.learning_profiles.humanities).toBeNull();
   expect(body.preliminaryResult).toEqual(completed.preliminaryResult);
 
+  const require = createRequire(path.resolve("backend/package.json"));
+  const { Client } = require("pg");
+  const database = new Client({ connectionString: "postgresql://generation_stand:generation_stand_local_only@127.0.0.1:55432/vector_prof_clean_20261125" });
+  await database.connect();
+  try {
+    await database.query("UPDATE bvb_import_sources SET uploaded_at = clock_timestamp() - interval '61 minutes' WHERE import_id = $1", [result.importId]);
+    const expired = await page.request.post(`/api/diagnostics/import/${result.importId}/retry-extraction`, { headers: { "X-Session-ID": sessionId! } });
+    expect(expired.status()).toBe(409);
+    expect((await expired.json()).code).toBe("source_file_expired");
+    await database.query("DELETE FROM bvb_import_sources WHERE import_id = $1", [result.importId]);
+  } finally {
+    await database.end();
+  }
   await page.unroute("**/api/recommendations/generate");
-  const direct = await page.request.post("/api/recommendations/generate", { headers: { "X-Session-ID": sessionId! }, data: {} });
-  expect(direct.status()).toBe(201);
-  expect((await direct.json()).hypotheses.length).toBeGreaterThan(0);
+  await page.reload();
+  const retryResponse = page.waitForResponse((response) => response.url().endsWith(`/import/${result.importId}/retry-analysis`));
+  await page.getByRole("button", { name: "Получить рекомендации ещё раз" }).click();
+  const retried = await retryResponse;
+  expect(retried.status()).toBe(201);
+  const { requestId } = await retried.json();
+  await expect(page.getByRole("heading", { name: "Мой профиль интересов" })).toBeVisible();
+  const replay = await page.request.post(`/api/diagnostics/import/${result.importId}/retry-analysis`, {
+    headers: { "X-Session-ID": sessionId!, "Idempotency-Key": randomUUID() },
+  });
+  expect(replay.status()).toBe(201);
+  expect((await replay.json()).requestId).toBe(requestId);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Мой профиль интересов" })).toBeVisible();
+});
+
+test("BvB retries interrupted PDF reading without uploading the file again", async ({ page }) => {
+  const { readFile } = await import("node:fs/promises");
+  const pdf = await readFile(path.join(fixtures!, "BVB_grade_8_sample_redacted.pdf"));
+  const { Client } = createRequire(path.resolve("backend/package.json"))("pg");
+  const database = new Client({ connectionString: "postgresql://generation_stand:generation_stand_local_only@127.0.0.1:55432/vector_prof_clean_20261125" });
+  await database.connect();
+  let originalUploads = 0;
+  await page.route("**/api/diagnostics/import", async (route) => {
+    originalUploads++;
+    const headers = await route.request().allHeaders();
+    const importId = headers["idempotency-key"];
+    const sessionId = headers["x-session-id"];
+    // Persist the state left by an interrupted reader after the original upload was committed.
+    await database.query(`INSERT INTO bvb_imports (id, session_id, confirmed_grade, grade_provenance, extraction_status, profile, extraction_error)
+      VALUES ($1, $2, 8, 'confirmed_by_user', 'failed', '{}', 'extraction_failed')`, [importId, sessionId]);
+    await database.query("INSERT INTO bvb_import_sources (import_id,pdf) VALUES ($1,$2)", [importId, pdf]);
+    const saved = await page.request.get(`/api/diagnostics/import/${importId}`, { headers: { "X-Session-ID": sessionId! } });
+    await route.fulfill({ status: 201, json: await saved.json() });
+  });
+  try {
+    const failed = await upload(page, 8);
+    expect(failed.status).toBe("failed");
+    const retry = page.waitForResponse((response) => response.url().endsWith(`/import/${failed.importId}/retry-extraction`));
+    await page.getByRole("button", { name: "Повторить чтение файла" }).click();
+    expect(await (await retry).json()).toEqual({ importId: failed.importId, status: "queued" });
+    await expect(page.getByRole("button", { name: /Продолжить к уточняющим вопросам/ })).toBeVisible();
+    expect(originalUploads).toBe(1);
+  } finally {
+    await database.end();
+  }
 });

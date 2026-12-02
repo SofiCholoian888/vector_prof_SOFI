@@ -1,9 +1,6 @@
-import { randomUUID } from "node:crypto";
-
 import { bvbScaleLabels } from "../ai/bvb-import.ts";
 import { deriveBvbV31Readiness, type BvbV31Readiness } from "../ai/bvb-import-v31.ts";
 import { BVB_CONTRACT_STATUS, BVB_SCHEMA_VERSION, ENVIRONMENT_KEYS, INTEREST_KEYS, LEARNING_PROFILE_KEYS, type BvbImportDocument, type ClarificationStatus, type GradeProvenance } from "./contract.ts";
-import { parseBvbPdf } from "./parse.ts";
 import { bvbV31Artifact, prepareStoredBvbProfile, storedBvbAnswers } from "./adapter.ts";
 import { missingClarificationIds } from "./clarifications.ts";
 import { buildBvbPreliminaryResult } from "./preliminary-result.ts";
@@ -54,69 +51,6 @@ export function readProvenance(value: unknown): GradeProvenance | null {
   if (value == null || value === "") return "confirmed_by_user";
   if (value === "confirmed_by_user" || value === "school_system") return value;
   return null;
-}
-
-export async function parseAndStoreImport(
-  sql: Sql,
-  input: {
-    sessionId: string;
-    bytes: Uint8Array;
-    declaredType: string | null;
-    grade: number;
-    provenance: Exclude<GradeProvenance, "unknown">;
-  },
-): Promise<
-  | { ok: true; importId: string; document: BvbImportDocument; profileReadiness: ProfileReadiness }
-  | { ok: false; status: number; code: string; message: string }
-> {
-  const existing = await sql("SELECT school_grade FROM profiles WHERE session_id = $1", [input.sessionId]);
-  const storedGrade = existing.rows[0]?.school_grade;
-  if (typeof storedGrade === "number" && storedGrade !== input.grade) {
-    return {
-      ok: false,
-      status: 409,
-      code: "grade_conflict",
-      message: "Confirmed grade does not match the session profile",
-    };
-  }
-  const document = await parseBvbPdf({
-    bytes: input.bytes,
-    declaredType: input.declaredType,
-    uploadId: randomUUID(),
-    fileName: null,
-    grade: input.grade,
-    gradeProvenance: input.provenance,
-  });
-  const inserted = await sql(
-    `INSERT INTO bvb_imports (
-       session_id, confirmed_grade, grade_provenance, source_system,
-       extraction_status, assessment_type, profile
-     )
-     VALUES ($1, $2, $3, 'bilet_v_budushchee', $4, $5, $6::jsonb)
-     RETURNING id`,
-    [
-      input.sessionId,
-      input.grade,
-      input.provenance,
-      document.extraction_status,
-      document.assessment_type,
-      JSON.stringify(document),
-    ],
-  );
-  await sql(
-    `INSERT INTO profiles (session_id, school_grade)
-     VALUES ($1, $2)
-     ON CONFLICT (session_id) DO UPDATE
-     SET school_grade = COALESCE(profiles.school_grade, EXCLUDED.school_grade)`,
-    [input.sessionId, input.grade],
-  );
-  const importId = String(inserted.rows[0]?.id ?? "");
-  return {
-    ok: true,
-    importId,
-    document,
-    profileReadiness: profileReadiness(document, input.grade, "pending"),
-  };
 }
 
 export async function readOwnedImport(sql: Sql, sessionId: string, importId: string) {
@@ -181,11 +115,12 @@ export async function saveOwnedClarifications(
   answers: Array<{ questionId: string; answer: unknown }>,
 ): Promise<"saved" | "not_found" | "not_ready"> {
   const owned = await sql(
-    "SELECT profile, confirmed_grade FROM bvb_imports WHERE id = $1 AND session_id = $2 FOR UPDATE",
+    "SELECT profile, confirmed_grade, extraction_status FROM bvb_imports WHERE id = $1 AND session_id = $2 FOR UPDATE",
     [importId, sessionId],
   );
   const row = owned.rows[0];
   if (!row) return "not_found";
+  if (row.extraction_status === "failed" || row.extraction_status === "manual_review_required") return "not_ready";
   if (profileReadiness(row.profile as BvbImportDocument, numberOrNull(row.confirmed_grade), "pending") !== "needs_clarification") {
     return "not_ready";
   }
