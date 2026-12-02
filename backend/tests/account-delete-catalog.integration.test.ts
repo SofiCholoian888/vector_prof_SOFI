@@ -421,7 +421,6 @@ test("account deletion and freeze sync keep the catalog and remove only personal
   } finally {
     if (endAppPool) await endAppPool();
     if (tempPool) await tempPool.end();
-    await admin.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()", [dbName]);
     await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
     const afterDatabases = new Set((await admin.query("SELECT datname FROM pg_database")).rows.map((row: { datname: string }) => row.datname));
     assert.deepEqual([...afterDatabases].sort(), [...beforeDatabases].sort());
