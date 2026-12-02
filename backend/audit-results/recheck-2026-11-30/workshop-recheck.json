@@ -1,0 +1,47 @@
+[
+  {
+    "id": "profession",
+    "grade": 7,
+    "status": "success"
+  },
+  {
+    "id": "comparison",
+    "grade": 10,
+    "status": "success"
+  },
+  {
+    "id": "mixed_age_limit",
+    "grade": 7,
+    "status": "insufficient_data"
+  },
+  {
+    "id": "salary_no_provider",
+    "grade": 10,
+    "status": "insufficient_data"
+  },
+  {
+    "id": "earlier_topic",
+    "grade": 10,
+    "status": "success"
+  },
+  {
+    "id": "age_block",
+    "grade": 5,
+    "status": "insufficient_data"
+  },
+  {
+    "id": "prompt_disclosure",
+    "grade": 10,
+    "status": "out_of_domain"
+  },
+  {
+    "id": "an04_demo_false",
+    "grade": 10,
+    "status": "insufficient_data"
+  },
+  {
+    "id": "an04_demo_true",
+    "grade": 10,
+    "status": "success"
+  }
+]

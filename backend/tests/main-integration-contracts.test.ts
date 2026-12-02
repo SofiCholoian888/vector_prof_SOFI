@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { getFromCache, setCache, setCacheClock, shouldCachePipelineResult } from "../lib/ai/cache.ts";
 import { generationBudgetApplies, isTransportFailure } from "../lib/generation-jobs.ts";
+import { generationCapacity } from "../lib/generation-capacity.ts";
 import { sessionProofEnforced } from "../lib/session-proof.ts";
 
 function source(relativePath: string): string {
@@ -17,7 +18,7 @@ test("a stored generation does not spend another request budget", () => {
   assert.equal(generationBudgetApplies("pending"), false);
   assert.equal(generationBudgetApplies("running"), false);
   assert.match(source("../app/api/recommendations/generate/route.ts"), /generationBudgetApplies\(existingJob\?\.status\)/);
-  assert.match(source("../app/api/recommendations/generate/route.ts"), /if \(idempotency\.key\)/);
+  assert.match(source("../app/api/recommendations/generate/route.ts"), /readGenerationJob\(query, session\.sessionId, requestId\)/);
 });
 
 test("ownership stays off outside production unless the explicit flag is set", () => {
@@ -62,7 +63,8 @@ test("generate and track use database budgets without stacking the in-process gu
   const generate = source("../app/api/recommendations/generate/route.ts");
   const track = source("../app/api/track/select/route.ts");
   const diagnostic = source("../app/api/diagnostic/submit/route.ts");
-  assert.match(generate, /consumeLimit\(query, "generate:global", 60, 120\)/);
+  assert.match(generate, /consumeLimit\(query, "generate:global", 60, generationCapacity\(\)\.globalPerMinute\)/);
+  assert.equal(generationCapacity({}).globalPerMinute, 120);
   assert.match(generate, /consumeLimit\(query, "generate:session:"/);
   assert.match(generate, /pipeline: limitedPipeline/);
   assert.doesNotMatch(generate, /abuseGuard/);
@@ -77,6 +79,6 @@ test("generate and track use database budgets without stacking the in-process gu
 test("failed retrieval is labeled lexical and only a semantic LLM result is cached", () => {
   const pipeline = source("../lib/sofi-pipeline.ts");
   assert.match(pipeline, /mode: "lexical"/);
-  assert.match(pipeline, /if \(mode === "llm" && retrieval\.mode === "semantic"\) \{\s*setCache\(cacheKey, result\)/);
+  assert.match(pipeline, /if \(!audit && mode === "llm" && retrieval\.mode === "semantic"\) \{\s*setCache\(cacheKey, result\)/);
   assert.equal(shouldCachePipelineResult({ generationMode: "llm", retrievalMode: "lexical" }), false);
 });

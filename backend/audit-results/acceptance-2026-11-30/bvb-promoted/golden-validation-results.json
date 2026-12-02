@@ -1,0 +1,134 @@
+[
+  {
+    "sample": "BVB-G06",
+    "grade": 6,
+    "schemaPass": true,
+    "pendingReadiness": "needs_clarification",
+    "completedReadiness": "ready",
+    "counts": {
+      "environments": 9,
+      "learning_profiles": 8,
+      "interests": 10
+    },
+    "ugsn": 7,
+    "additionalEducation": 0,
+    "numericAndNullPreserved": true,
+    "unmeasuredNull": true,
+    "pendingMissingFields": [
+      "academic_performance_and_abilities",
+      "clarification_answers",
+      "riasec",
+      "student_skill_levels"
+    ]
+  },
+  {
+    "sample": "BVB-G07",
+    "grade": 7,
+    "schemaPass": true,
+    "pendingReadiness": "needs_clarification",
+    "completedReadiness": "ready",
+    "counts": {
+      "environments": 9,
+      "learning_profiles": 8,
+      "interests": 10
+    },
+    "ugsn": 7,
+    "additionalEducation": 3,
+    "numericAndNullPreserved": true,
+    "unmeasuredNull": true,
+    "pendingMissingFields": [
+      "academic_performance_and_abilities",
+      "clarification_answers",
+      "riasec",
+      "student_skill_levels"
+    ]
+  },
+  {
+    "sample": "BVB-G08",
+    "grade": 8,
+    "schemaPass": true,
+    "pendingReadiness": "needs_clarification",
+    "completedReadiness": "ready",
+    "counts": {
+      "environments": 9,
+      "learning_profiles": 8,
+      "interests": 10
+    },
+    "ugsn": 7,
+    "additionalEducation": 0,
+    "numericAndNullPreserved": true,
+    "unmeasuredNull": true,
+    "pendingMissingFields": [
+      "academic_performance_and_abilities",
+      "clarification_answers",
+      "riasec",
+      "student_skill_levels"
+    ]
+  },
+  {
+    "sample": "BVB-G09",
+    "grade": 9,
+    "schemaPass": true,
+    "pendingReadiness": "needs_clarification",
+    "completedReadiness": "ready",
+    "counts": {
+      "environments": 9,
+      "learning_profiles": 8,
+      "interests": 10
+    },
+    "ugsn": 7,
+    "additionalEducation": 0,
+    "numericAndNullPreserved": true,
+    "unmeasuredNull": true,
+    "pendingMissingFields": [
+      "academic_performance_and_abilities",
+      "clarification_answers",
+      "riasec",
+      "student_skill_levels"
+    ]
+  },
+  {
+    "sample": "BVB-G10",
+    "grade": 10,
+    "schemaPass": true,
+    "pendingReadiness": "needs_clarification",
+    "completedReadiness": "ready",
+    "counts": {
+      "environments": 9,
+      "learning_profiles": 8,
+      "interests": 10
+    },
+    "ugsn": 7,
+    "additionalEducation": 0,
+    "numericAndNullPreserved": true,
+    "unmeasuredNull": true,
+    "pendingMissingFields": [
+      "academic_performance_and_abilities",
+      "clarification_answers",
+      "riasec",
+      "student_skill_levels"
+    ]
+  },
+  {
+    "sample": "BVB-G11",
+    "grade": 11,
+    "schemaPass": true,
+    "pendingReadiness": "needs_clarification",
+    "completedReadiness": "ready",
+    "counts": {
+      "environments": 9,
+      "learning_profiles": 8,
+      "interests": 10
+    },
+    "ugsn": 7,
+    "additionalEducation": 8,
+    "numericAndNullPreserved": true,
+    "unmeasuredNull": true,
+    "pendingMissingFields": [
+      "academic_performance_and_abilities",
+      "clarification_answers",
+      "riasec",
+      "student_skill_levels"
+    ]
+  }
+]

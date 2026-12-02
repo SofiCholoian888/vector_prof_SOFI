@@ -9,7 +9,7 @@ Backend MVP для школьной профориентации (Екатери
 - PostgreSQL 16 (Docker Compose), аддитивные миграции, seed каталога из Excel.
 - Сессии, диагностика, уточняющие ответы, рекомендации, рефлексия.
 - JSON-данные: `data/agent_clarification.json` (6 вопросов), `data/bilet_questions_master.json`, `data/mock_students_data.json` (15 учеников), `data/navigator_full_graph.json` (overlay графа).
-- API (см. `docs/API.md`):
+- Актуальный список маршрутов: `../docs/API_ROUTE_INVENTORY.md`. Исторический путь ученика (`docs/API.md`):
   - `GET /api/health`
   - `POST /api/track/select`
   - `GET /api/session`
@@ -147,3 +147,8 @@ curl -X POST http://localhost:3000/api/recommendations/generate \
 - Перед реальными школьниками нужны 152-ФЗ, согласия и политика хранения.
 - `.env.local` и секреты не коммитить.
 - Деплой в облако не выполнялся из этой ветки; см. `docs/DEPLOY.md`.
+
+
+## Очередь и нагрузка — актуализация 1 декабря 2026
+
+Мы предусмотрели `GENERATION_WORKER_ENABLED=true`, `GENERATION_QUEUE_LIMIT=180` и ограниченную параллельность `GENERATION_CONCURRENCY=20`. Без проверки gateway нельзя повышать concurrency свыше 20. `GET /api/recommendations/jobs/{requestId}` возвращает собственные статус, позицию и приблизительное ожидание; 429 означает отказ в постановке при заполнении очереди, **не потерю сохранённой диагностики**. Конфигурация, переменные Railway, план PERF-01—PERF-10 и критерии приёмки находятся в [общей документации](../docs/performance-2026-12-01/README.md). Эта цель не является результатом live-теста.

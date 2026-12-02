@@ -4,6 +4,7 @@ export type GenerationPresentation =
   | { ok: false; message: string };
 
 const CATALOG_NOTICE = "Рекомендации собраны по каталогу: ответ модели сейчас не использован. Результат сохранён.";
+const TEXT_SEARCH_NOTICE = "Для подбора использован поиск по тексту ответов. Семантический поиск был недоступен.";
 const JSON_FAILURE = "Не удалось собрать рекомендации. Попробуй ещё раз.";
 const PROXY_FAILURE = "Сервис рекомендаций временно недоступен. Попробуй ещё раз.";
 const IDEMPOTENCY_CONFLICT = "Этот запрос уже использован с другими ответами. Запусти генерацию ещё раз.";
@@ -32,6 +33,20 @@ function generationMode(body: Record<string, unknown>): unknown {
   return body.model;
 }
 
+export function recommendationNotice(body: Record<string, unknown>): string | null {
+  const generation = body.generation;
+  const lexicalFallback = generation && typeof generation === "object" &&
+    "retrievalMode" in generation && generation.retrievalMode === "lexical" &&
+    Array.isArray(body.warnings) && body.warnings.some((warning: unknown) =>
+      typeof warning === "string" && warning.endsWith("_lexical_fallback")
+    );
+  const notices = [lexicalFallback ? TEXT_SEARCH_NOTICE : null,
+    Array.isArray(body.warnings) && body.warnings.includes("limited_profile")
+      ? "Часть данных отчёта отсутствует. Гипотезы предварительные." : null,
+    generationMode(body) === "retrieval_only" ? CATALOG_NOTICE : null];
+  return notices.filter(Boolean).join(" ") || null;
+}
+
 export function presentGeneration(
   status: number,
   payload: unknown,
@@ -43,7 +58,7 @@ export function presentGeneration(
   const body = payload as Record<string, unknown>;
   if (status === 201) {
     const fallback = generationMode(body) === "retrieval_only";
-    return { ok: true, fallback, body, notice: fallback ? CATALOG_NOTICE : null };
+    return { ok: true, fallback, body, notice: recommendationNotice(body) };
   }
   if (status === 202 && typeof body.requestId === "string") {
     const retryAfterMs = typeof body.retryAfterMs === "number" ? body.retryAfterMs : 2000;

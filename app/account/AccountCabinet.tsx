@@ -332,6 +332,16 @@ export function AccountCabinet({ onSignedOut }: Props) {
                           >
                             Продолжить в этом браузере →
                           </button>
+                          {session.hasRoute && <button
+                            type="button"
+                            className="pill outline small"
+                            onClick={() => {
+                              adoptOwnSessionId(session.id, { grade: session.grade });
+                              window.location.href = "/?view=route";
+                            }}
+                          >
+                            Открыть маршрут
+                          </button>}
                         </div>
                         <p className="account-muted">
                           Сессия станет активной на этом устройстве. Полные ответы диагностики читаются на главной

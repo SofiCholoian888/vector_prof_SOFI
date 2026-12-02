@@ -51,8 +51,8 @@ function metricsFor(records, baseline) {
     .filter((rank) => rank != null)
     .sort((left, right) => left - right);
 
-  // В тире 1–4 гипотез нет по устройству ответа: там направления и занятия.
-  const gradable = mocks.filter((record) => record.tier !== "1-4");
+  // В тире 1–5 гипотез нет по устройству ответа: там направления и занятия.
+  const gradable = mocks.filter((record) => !["1-4", "1-5"].includes(record.tier));
   const mockEmpty = gradable.filter((record) => (record.hypotheses?.length ?? 0) === 0);
   const mockTop1 = gradable.map(top1Hypothesis).filter(Boolean);
   const topScores = mocks
@@ -61,7 +61,7 @@ function metricsFor(records, baseline) {
 
   const industryCounts = new Map();
   for (const record of mocks) {
-    if (record.tier === "1-4") continue;
+    if (["1-4", "1-5"].includes(record.tier)) continue;
     for (const hypothesis of (record.hypotheses ?? []).slice(0, 5)) {
       industryCounts.set(hypothesis.industry_id, (industryCounts.get(hypothesis.industry_id) ?? 0) + 1);
     }

@@ -1,5 +1,7 @@
 # API-контракты — Профессиональный навигатор
 
+Актуальный список маршрутов `main`, включая аккаунт, отзывы, PDF и мастерскую: [docs/API_ROUTE_INVENTORY.md](../../docs/API_ROUTE_INVENTORY.md). Этот файл оставлен как историческое описание пути ученика. Расхождения с кодом перечислены в инвентаре.
+
 Статус: рабочая документация по фактически реализованным маршрутам. Поле, которого нет в ответе кода, здесь не описано как готовое.
 
 Локальный адрес: `http://localhost:3000`. Формат JSON, UTF-8.
@@ -163,6 +165,15 @@
 Если диагностики ещё нет — 409 `Complete the diagnostic before submitting clarification answers`. Неизвестный вопрос или чужое значение — 422. Также возможны 400, 401, 404 и 500.
 
 Уточнения не обязательны для генерации. Обязательны сессия, диагностика и класс.
+
+## 6.1. Импорт PDF «Билет в будущее» (REVIEW, не V3.1)
+
+**POST** `/api/diagnostics/import`.
+Заголовок `X-Session-ID`. Multipart: `file` (PDF, до 10 МБ, до 20 страниц), `grade` (6–11), необязательный `gradeProvenance`.
+**201** `{ importId, status: "completed", extractionStatus, profileReadiness, profile }`.
+Исходный PDF не сохраняется. **GET** и **DELETE** `/api/diagnostics/import/{importId}` читают и удаляют только импорт своей сессии. **POST** `.../retry` — `409 source_file_expired`. **POST** `.../clarifications` принимает ровно шесть ответов действующей анкеты. Пока они не сданы, `profileReadiness` = `needs_clarification`, а генерация без обычной диагностики отвечает `409 clarifications_incomplete`.
+
+Полный разбор для Димы и Софьи: [docs/BVB_IMPORT_REVIEW.md](../../docs/BVB_IMPORT_REVIEW.md).
 
 ## 7. Генерация рекомендаций
 
@@ -329,3 +340,8 @@
 ## 13. Добавления 11.11.2026
 
 Контракт для frontend без смены старых полей лежит в `FRONTEND_API_ADDITIONS.md`: срок сессии, 410 и 409, выключенный HMAC proof, 429, шаги рефлексии 1–4 и блок `readiness` у health.
+
+
+## Дополнение 01.12.2026: очередь генерации (PERF-02/04/05/06)
+
+Мы используем асинхронный путь только при `GENERATION_WORKER_ENABLED=true` на Backend. `POST /api/recommendations/generate` с `Idempotency-Key` возвращает `202` с `requestId` и `jobStatus`; завершение — `GET /api/recommendations/jobs/{requestId}` с той же сессией. Для `pending` возвращаются `queuePosition`, `estimatedWaitSeconds`, `estimateIsApproximate=true`; при `running` позиция равна `null`. `429` с `details.code=queue_full` и `Retry-After` означает, что новая задача не поставлена, но ранее сохранённая диагностика не удалена. Позиция агрегатная, идентификаторы чужих задач не выдаются. При повторном запросе с тем же ключом не создаём вторую задачу. Документировать кодовое изменение отдельно от подтверждения нагрузки: [PERF](../../docs/performance-2026-12-01/README.md).

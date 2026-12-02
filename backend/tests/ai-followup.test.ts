@@ -1,0 +1,276 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { generateValidatedResponse } from "../lib/ai/generate.ts";
+import { buildPrompt } from "../lib/ai/prompts.ts";
+import type { ValidationContext } from "../lib/ai/validate.ts";
+import { prepareSofiInput } from "../lib/sofi-adapter.ts";
+import { runSofiPipeline } from "../lib/sofi-pipeline.ts";
+
+const context: ValidationContext = {
+  tier: "9-11",
+  catalogProfessionIds: new Set(["prof_001"]),
+  candidateProfessionIds: new Set(["prof_001"]),
+  industryIds: new Set(["ind_001"]),
+  answerRefs: new Set(["A1"]),
+  candidateEvidenceRefs: { prof_001: new Set(["A1"]) },
+  professionIndustryById: { prof_001: "ind_001" },
+  candidateTrialIds: { prof_001: new Set(["trial_024"]) },
+  candidateProgramIds: { prof_001: new Set() },
+  activityTypes: new Set(),
+};
+
+const why = "Интерес к ремонту механизмов можно проверить на практике. Инженер-механик ищет причины поломок оборудования.";
+const longSeniorSummary = [
+  "Тебе интересно разбираться, как устроены механизмы, искать причины поломок и проверять свои догадки на практике, поэтому стоит присмотреться к задачам, связанным с ремонтом оборудования.",
+  "Попробуй изучить схему знакомого устройства.",
+].join(" ");
+const payload = {
+  schema_version: "1.0.0", status: "ok", summary: "Тебе интересно, как устроены механизмы.",
+  next_step: "Рассмотри схему станка.", warnings: [],
+  path_note: "Очень ".repeat(30) + "длинная рекомендация.",
+  industries: [{ industry_id: "ind_001", why: "Поддерживает интерес.", evidence_refs: [] }],
+  hypotheses: [{
+    profession_id: "prof_001", industry_id: "ind_001", why, evidence_refs: ["A1"],
+    activity_links: [{ type: "trial_099", evidence_refs: ["A1"] }],
+    match_strength: "moderate", what_to_try: "Найди узлы на чертеже.",
+    trial_ids: ["trial_024", "trial_999"], program_ids: ["prog_999"], watch_out: "",
+  }],
+};
+
+test("prompt hashes validate with platform-specific line endings", async () => {
+  for (const tier of ["1-5", "6-8", "9-11"] as const) {
+    assert.ok((await buildPrompt(tier)).length > 0);
+  }
+});
+
+test("a transient chat timeout gets a second attempt within the deadline without exposing invalid links", async () => {
+  let calls = 0;
+  const generated = await generateValidatedResponse({
+    async chat() {
+      if (++calls === 1) throw new Error("LLM_FAILED_ALL_ATTEMPTS: ECONNABORTED");
+      return { text: JSON.stringify(payload), latencyMs: 1 };
+    },
+  }, [], context, Date.now() + 10000);
+  const data = generated.validation.data;
+  assert.equal(generated.attempts, 2);
+  assert.ok("hypotheses" in data && "path_note" in data);
+  assert.equal(data.hypotheses[0].why, why);
+  assert.deepEqual(data.hypotheses[0].trial_ids, ["trial_024"]);
+  assert.deepEqual(data.hypotheses[0].program_ids, []);
+  assert.deepEqual(data.hypotheses[0].activity_links, []);
+  assert.deepEqual(data.industries, []);
+  assert.equal(data.path_note, "");
+});
+
+test("optional metadata repair does not make unsupported evidence valid", async () => {
+  const answer = { ...payload, hypotheses: [{ ...payload.hypotheses[0], evidence_refs: ["A99"] }] };
+  await assert.rejects(generateValidatedResponse({
+    async chat() {
+      return { text: JSON.stringify(answer), latencyMs: 1 };
+    },
+  }, [], context, Date.now() + 10000), /LLM_VALIDATION_FAILED.*A99/);
+});
+
+test("the senior pipeline keeps a long summary and its grounded hypothesis on the first attempt", async () => {
+  const prepared = prepareSofiInput({
+    profile: { schoolGrade: 10, municipality: "Екатеринбург" },
+    diagnosticAnswers: [
+      { questionId: "future_direction", answer: "Хочу проектировать механизмы" },
+      { questionId: "tasks", answer: "Хочу попробовать отремонтировать оборудование" },
+    ],
+  });
+  let calls = 0;
+  const result = await runSofiPipeline({ prepared, professions: [] }, {
+    client: {
+      async chat(messages) {
+        calls++;
+        const { candidates } = JSON.parse(messages[1].content) as {
+          candidates: Array<{ profession_id: string; industry_id: string; evidence_refs: string[] }>;
+        };
+        const candidate = candidates.find(({ profession_id }) => profession_id === "prof_001");
+        assert.ok(candidate?.evidence_refs.length);
+        const { profession_id, industry_id, evidence_refs } = candidate;
+        const response = {
+          ...payload,
+          summary: longSeniorSummary,
+          path_note: "",
+          industries: [],
+          hypotheses: [{ ...payload.hypotheses[0], profession_id, industry_id, evidence_refs,
+            activity_links: [], trial_ids: [], program_ids: [] }],
+        };
+        return { text: JSON.stringify(response), latencyMs: 1 };
+      },
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.generation?.mode, "llm");
+  assert.equal(result.generation?.attempts, 1);
+  assert.equal(result.summary, longSeniorSummary);
+  assert.equal(result.hypotheses?.[0]?.why, why);
+  assert.ok(result.warnings?.includes("summary_sentence_too_long"));
+});
+
+test("a long senior summary never masks a fabricated evidence reference", async () => {
+  const answer = { ...payload, summary: longSeniorSummary, path_note: "", industries: [],
+    hypotheses: [{ ...payload.hypotheses[0], evidence_refs: ["A99"] }] };
+  await assert.rejects(generateValidatedResponse({
+    async chat() { return { text: JSON.stringify(answer), latencyMs: 1 }; },
+  }, [], context, Date.now() + 10000), (error: Error) => {
+    assert.match(error.message, /LLM_VALIDATION_FAILED.*выдуманный ref A99/);
+    assert.doesNotMatch(error.message, /предложение превышает/);
+    return true;
+  });
+});
+
+test("retrieval fallback reports both rejected chat attempts", async () => {
+  const prepared = prepareSofiInput({
+    profile: { schoolGrade: 9, municipality: "Екатеринбург" },
+    diagnosticAnswers: [
+      { questionId: "future_direction", answer: "Хочу проектировать механизмы" },
+      { questionId: "tasks", answer: "Хочу попробовать отремонтировать оборудование" },
+    ],
+  });
+  let calls = 0;
+  const result = await runSofiPipeline({ prepared, professions: [] }, {
+    client: { async chat() { calls++; return { text: "{}", latencyMs: 1 }; } },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.generation?.mode, "retrieval_only");
+  assert.equal(result.generation?.attempts, 2);
+});
+
+test("lexical fallback ranks a changed interest above the repeated generic answer", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const oldModel = process.env.LLM_EMBEDDINGS_MODEL;
+  const oldMock = process.env.USE_MOCK_EMBEDDINGS;
+  delete process.env.LLM_EMBEDDINGS_MODEL;
+  process.env.USE_MOCK_EMBEDDINGS = "false";
+  t.after(() => {
+    if (oldModel === undefined) delete process.env.LLM_EMBEDDINGS_MODEL;
+    else process.env.LLM_EMBEDDINGS_MODEL = oldModel;
+    if (oldMock === undefined) delete process.env.USE_MOCK_EMBEDDINGS;
+    else process.env.USE_MOCK_EMBEDDINGS = oldMock;
+  });
+  const pairs = [
+    ["Хочу проектировать механизмы, ремонтировать станки и разбираться в оборудовании", "ind_001"],
+    ["Хочу создавать логотипы, макеты книг и оформление плакатов", "ind_012"],
+    ["Хочу выращивать сельскохозяйственные растения, изучать плодородие и повышать урожайность", "ind_015"],
+    ["Хочу измерять загрязнение воды и воздуха и проводить экологический мониторинг", "ind_016"],
+  ];
+  for (const [interest, expected] of pairs) {
+    const prepared = prepareSofiInput({
+      profile: { schoolGrade: 8, municipality: "Екатеринбург" },
+      diagnosticAnswers: [
+        { questionId: "future_direction", answer: interest },
+        { questionId: "tasks", answer: "Хочу попробовать реальную задачу и обсудить, что получилось" },
+      ],
+    });
+    const result = await runSofiPipeline({ prepared, professions: [] }, { retrievalOnly: true });
+    assert.equal(result.generation?.retrievalMode, "lexical");
+    const hypothesis = result.hypotheses?.[0] as { industry_id: string } | undefined;
+    assert.equal(hypothesis?.industry_id, expected);
+  }
+});
+
+test("age-specific schemas reject professions in grade five and education routes or salary in grades six to eight", async () => {
+  const { validateResponse } = await import("../lib/ai/validate.ts");
+  const { getRecommendationResponseFormat } = await import("../lib/ai/output-json-schema.ts");
+  const middle = { ...context, tier: "6-8" as const };
+  const { program_ids, watch_out, ...hypothesis } = payload.hypotheses[0];
+  const { path_note, ...base } = payload;
+  const valid = { ...base, industries: [], hypotheses: [{ ...hypothesis, trial_ids: [], activity_links: [] }] };
+  assert.equal(validateResponse(JSON.stringify(valid), middle).success, true);
+  assert.equal(validateResponse(JSON.stringify({ ...valid, hypotheses: [...valid.hypotheses, ...valid.hypotheses] }), middle).success, false);
+  assert.equal(validateResponse(JSON.stringify({ ...valid, hypotheses: [{ ...valid.hypotheses[0], program_ids: [] }] }), middle).success, false);
+  assert.equal(validateResponse(JSON.stringify({ ...valid, next_step: "Узнай об университете и заработке." }), middle).success, false);
+  const junior = { ...context, tier: "1-5" as const };
+  const { hypotheses, industries, ...common } = valid;
+  const interests = { ...common, status: "no_match", interest_tags: [], activity_ids: [] };
+  assert.equal(validateResponse(JSON.stringify(interests), junior).success, true);
+  assert.equal(validateResponse(JSON.stringify({ ...interests, hypotheses }), junior).success, false);
+  const middleFormat = getRecommendationResponseFormat("6-8").json_schema.schema.properties as Record<string, { maxItems?: number }>;
+  assert.equal(middleFormat.hypotheses.maxItems, 5);
+});
+
+test("duplicate LLM entries are collapsed without fabricating a replacement", async () => {
+  const clean = { ...payload, path_note: "", industries: [] };
+  const generated = await generateValidatedResponse({
+    async chat() {
+      return { text: JSON.stringify({ ...clean, hypotheses: Array(6).fill(clean.hypotheses[0]) }), latencyMs: 1 };
+    },
+  }, [], context, Date.now() + 10000);
+  const data = generated.validation.data;
+  assert.ok("hypotheses" in data);
+  assert.equal(generated.attempts, 1);
+  assert.equal(data.hypotheses.length, 1);
+  assert.equal(data.hypotheses[0].why, why);
+});
+
+test("an overlong optional next step keeps supported hypotheses in the first LLM response", async () => {
+  const clean = { ...payload, path_note: "", industries: [] };
+  const next_step = "Рассмотри схему станка. " + "Потом ".repeat(26) + "обсуди её.";
+  const generated = await generateValidatedResponse({
+    async chat() { return { text: JSON.stringify({ ...clean, next_step }), latencyMs: 1 }; },
+  }, [], context, Date.now() + 10000);
+  const data = generated.validation.data;
+  assert.equal(generated.attempts, 1);
+  assert.equal(data.next_step, "Рассмотри схему станка.");
+  assert.ok("hypotheses" in data);
+  assert.equal(data.hypotheses[0].why, why);
+  assert.deepEqual(data.hypotheses[0].evidence_refs, ["A1"]);
+});
+
+test("elementary answers retain supported prose when the model adds unknown catalog IDs", async () => {
+  const junior: ValidationContext = { ...context, tier: "1-5", activityTypes: new Set(["trial_024"]) };
+  const supported = { industry_id: "ind_001", tag: "Механизмы", why: "Тебе интересно собирать модели.", evidence_refs: ["A1"] };
+  const unknown = { ...supported, industry_id: "ind_017" };
+  const raw = {
+    schema_version: "1.0.0", status: "ok", summary: "Тебе нравится собирать модели.",
+    interest_tags: [supported, unknown], activity_ids: ["trial_024", "trial_100"],
+    next_step: "Собери модель вместе со взрослым.", warnings: [],
+  };
+  const generate = (value: typeof raw) => generateValidatedResponse({
+    async chat() { return { text: JSON.stringify(value), latencyMs: 1 }; },
+  }, [], junior, Date.now() + 10000);
+  const result = await generate(raw);
+  assert.equal(result.attempts, 1);
+  assert.deepEqual(result.validation.data, { ...raw, interest_tags: [supported], activity_ids: ["trial_024"] });
+  const tooLong = { ...supported, why: "Дома можно попробовать построить мост из бумаги, карандашей, картона и деревянных палочек." };
+  const repaired = await generate({ ...raw, interest_tags: [supported, tooLong, unknown] });
+  assert.deepEqual(repaired.validation.data, result.validation.data);
+  const longSummary = "Тебе может быть интересно создавать простые модели роботов и придумывать свои игры.";
+  const summaryRepaired = await generate({ ...raw, summary: raw.summary + " " + longSummary });
+  assert.deepEqual(summaryRepaired.validation.data, result.validation.data);
+  assert.equal(summaryRepaired.attempts, 1);
+  await assert.rejects(generate({ ...raw, summary: longSummary }), /summary: предложение превышает/);
+  await assert.rejects(generate({ ...raw, summary: raw.summary + " " + longSummary + " Зарплата высокая." }), /summary: запрещенное слово/);
+  await assert.rejects(generate({ ...raw, interest_tags: [unknown] }), /LLM_VALIDATION_FAILED/);
+  await assert.rejects(generate({ ...raw, interest_tags: [{ ...supported, evidence_refs: ["A99"] }, unknown] }), /A99/);
+});
+
+test("explanations reject visible evidence aliases and unsupported occupational AI claims", async () => {
+  const { validateResponse } = await import("../lib/ai/validate.ts");
+  const clean = { ...payload, path_note: "", industries: [], hypotheses: [{ ...payload.hypotheses[0], activity_links: [], trial_ids: [], program_ids: [] }] };
+  const input = (why: string) => JSON.stringify({ ...clean, hypotheses: [{ ...clean.hypotheses[0], why }] });
+  const conditions = { ...context, candidateDescriptions: { prof_001: "Разрабатывает механизмы и диагностирует оборудование." } };
+  const alias = validateResponse(input("Ответ на Aдва указывает на интерес к механизмам."), conditions);
+  assert.ok(!alias.success && alias.errors.some((error) => error.includes("техническую ссылку")));
+  const unsupported = validateResponse(input("Инженер использует искусственный интеллект для ремонта."), conditions);
+  assert.ok(!unsupported.success && unsupported.errors.some((error) => error.includes("не подтверждено карточкой")));
+  assert.equal(validateResponse(input("Тебе интересно, как работает искусственный интеллект. В механике можно исследовать устройство станка."), conditions).success, true);
+  assert.equal(validateResponse(input(why), conditions).success, true);
+});
+
+test("removes leaked technical citation wording without replacing the explanation", async () => {
+  const whyWithAlias = "Ответ на Aдва указывает на интерес к ремонту. Инженер ищет причины поломок.";
+  const raw = { ...payload, path_note: "", industries: [], hypotheses: [{ ...payload.hypotheses[0], why: whyWithAlias }] };
+  const result = await generateValidatedResponse({
+    async chat() { return { text: JSON.stringify(raw), latencyMs: 1 }; },
+  }, [], context, Date.now() + 10000);
+  const data = result.validation.data;
+  assert.ok("hypotheses" in data);
+  assert.equal(result.attempts, 1);
+  assert.equal(data.hypotheses[0].why, "Ответ указывает на интерес к ремонту. Инженер ищет причины поломок.");
+  assert.deepEqual(data.hypotheses[0].evidence_refs, ["A1"]);
+});

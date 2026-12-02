@@ -46,7 +46,7 @@ export function buildDemoRecommendation(profile: Profile, answers: Answers) {
   const chosen=top.length?top:ranked.slice(0,2);
   const constraints=(answers[5]||[]).map(i=>demoQuestions[5].options[i]);
   const format=demoQuestions[4].options[answers[4]?.[0]??2];
-  const young=profile.grade<=4;
+  const young=profile.grade<=5;
   const hypotheses=chosen.map(d=>({
     title:d.title,
     reason:evidence[d.id].slice(0,3).join(". ")||"Направление для дополнительного исследования",

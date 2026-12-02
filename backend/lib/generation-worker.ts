@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { generationCapacity } from "./generation-capacity.ts";
 
 import {
   JOB_LOCK,
@@ -31,7 +32,7 @@ LEFT JOIN recommendations r
 WHERE j.status IN ('pending', 'running')
   AND (j.status = 'pending' OR j.locked_until < now())
   AND (j.recommendation_id IS NOT NULL OR r.id IS NOT NULL)
-ORDER BY j.created_at
+ORDER BY j.created_at, j.id
 FOR UPDATE OF j SKIP LOCKED
 LIMIT 1`;
 
@@ -58,7 +59,7 @@ WHERE attempt_count < $1
     status = 'pending'
     OR (status = 'running' AND locked_until < now())
   )
-ORDER BY created_at
+ORDER BY created_at, id
 FOR UPDATE SKIP LOCKED
 LIMIT 1`;
 
@@ -270,7 +271,7 @@ export function startGenerationWorker(deps: WorkerDeps): () => Promise<void> {
   const abort = new AbortController();
   // Claim distinct jobs with SKIP LOCKED. The advisory locks in limitedPipeline
   // remain the global ceiling across API requests and worker replicas.
-  const concurrency = Math.max(1, Math.min(20, Math.floor(deps.concurrency ?? 20)));
+  const concurrency = Math.max(1, Math.min(generationCapacity().concurrency, Math.floor(deps.concurrency ?? generationCapacity().concurrency)));
   const loops = Array.from({ length: concurrency }, (_, index) => (async () => {
     const workerDeps = { ...deps, workerId: `${deps.workerId ?? "generation"}-${index}` };
     while (!abort.signal.aborted) {

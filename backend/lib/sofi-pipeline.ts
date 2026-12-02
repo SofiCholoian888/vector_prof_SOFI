@@ -4,36 +4,47 @@ import ragConfig from "@/config/rag.config.json" with { type: "json" };
 import validationPatterns from "@/config/validation_patterns.json" with { type: "json" };
 import promptManifest from "@/prompts/manifest.json" with { type: "json" };
 import { estimateAgeFromGrade, isTrialEligibleForGrade } from "@/lib/ai/age";
+import { readChatGateway } from "@/lib/ai/gateway-env";
 import { getFromCache, makeCacheKey, setCache } from "@/lib/ai/cache";
 import { type NormalizedCatalog, type NormalizedProfession } from "@/lib/ai/catalog";
-import { buildDossier } from "@/lib/ai/dossier";
+import { buildDossier, careerAnswers, retrievalAnswers, type Dossier } from "@/lib/ai/dossier";
+import { fitsBvbRoute } from "@/lib/ai/bvb-route-policy";
+import { interpretBvbProfile } from "@/lib/ai/bvb-interpretation";
+import type { PreparedBvbProfile } from "@/lib/ai/bvb-profile-adapter";
 import { buildFallbackResponse } from "@/lib/ai/fallback";
 import { buildElementaryTargets } from "@/lib/ai/elementary";
 import { EmbeddingQueryConfigError, embeddingQueryVersion, readEmbeddingQueryMode } from "@/lib/ai/embedding-query";
 import { AiConfigError, assertNoMockEmbeddingsInProduction } from "@/lib/ai/runtime-guards";
 import { generateValidatedResponse } from "@/lib/ai/generate";
 import { OpenAICompatibleClient } from "@/lib/ai/llm/openaiCompatible";
-import { evidenceReason, postprocess, type PostprocessContext } from "@/lib/ai/postprocess";
+import { postprocess, type PostprocessContext } from "@/lib/ai/postprocess";
 import { buildPrompt } from "@/lib/ai/prompts";
-import { retrieve } from "@/lib/ai/retrieval";
+import { retrieve, type RetrievalResult } from "@/lib/ai/retrieval";
 import { loadRuntimeCatalog } from "@/lib/runtime-catalog";
 import { extractDigitWhitelist, type ValidationContext } from "@/lib/ai/validate";
 
-import type { PreparedSofiInput, SofiModuleResult } from "./sofi-adapter.ts";
+import type { LLMClient } from "./ai/llm/client";
+import type { AgeTier, PreparedSofiInput, SofiModuleResult } from "./sofi-adapter.ts";
 
 export type SofiPipelineInput = {
   prepared: PreparedSofiInput;
+  bvbProfile?: PreparedBvbProfile;
   professions: Array<{ id: string; graphProfessionId: string | null }>;
 };
 
 function buildCandidates(
   catalog: NormalizedCatalog,
-  grade: number
+  grade: number,
+  tier: AgeTier
 ): Record<string, NormalizedProfession> {
+  const institutionIds = new Set(catalog.organizations
+    .filter(({ org_type }) => /^(вуз|колледж)$/iu.test(org_type?.trim() ?? ""))
+    .map(({ organization_id }) => organization_id));
   return Object.fromEntries(
     catalog.professions.map((profession) => {
       const trials = profession.trials.filter((trial) =>
-        isTrialEligibleForGrade(trial, grade)
+        isTrialEligibleForGrade(trial, grade) && (tier !== "6-8" ||
+          !institutionIds.has(String(trial.organization_id ?? trial.organization?.organization_id ?? "")))
       );
       return [
         profession.profession_id,
@@ -72,21 +83,50 @@ function isSofiResult(value: unknown): value is SofiModuleResult {
   );
 }
 
+export type SofiAudit = {
+  onRetrieval?: (retrieval: RetrievalResult) => void;
+  onGeneration?: (event: Record<string, unknown>) => void;
+  retrievalOnly?: boolean;
+  diversification?: PostprocessContext["auditDiversification"];
+  client?: LLMClient;
+  maxTokens?: number;
+  candidateLimit?: number;
+};
+
 export async function runSofiPipeline(
-  input: SofiPipelineInput
+  input: SofiPipelineInput,
+  audit?: SofiAudit
 ): Promise<SofiModuleResult> {
+  const { prepared, bvbProfile } = input;
+  if (bvbProfile) {
+    const interpretation = await interpretBvbProfile(bvbProfile, { client: audit?.client });
+    return runRecommendationPipeline(bvbProfile.dossier, audit,
+      interpretation.status === "interpreted" ? interpretation.interpretation.profileSummary : undefined);
+  }
+  return runRecommendationPipeline(buildDossier(prepared.rawAnswers, prepared.student), audit);
+}
+
+export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAudit, profileInterpretation?: string): Promise<SofiModuleResult> {
   assertNoMockEmbeddingsInProduction();
-  const { prepared } = input;
-  const grade = prepared.student.school_grade;
-  const dossier = buildDossier(prepared.rawAnswers, prepared.student);
-  const tier = dossier.student.tier;
+  const { grade, tier, municipality = "" } = dossier.student;
+  const external = dossier.origin === "bvb_pdf";
+  const signalAnswers = careerAnswers(dossier);
+  const sufficientSearchSignals = retrievalAnswers(dossier).length >= agePolicy.min_signal_answers;
   const catalog = loadRuntimeCatalog().catalog;
   if (catalog.schema_version !== "hybrid_v2") {
     throw new Error(`Ожидалась схема каталога hybrid_v2, получена ${catalog.schema_version}`);
   }
 
-  const candidates = buildCandidates(catalog, grade);
-  const elementary = tier === "1-4" ? buildElementaryTargets(dossier, catalog) : null;
+  const candidates = buildCandidates(catalog, grade, tier);
+  if (external) {
+    for (const candidate of Object.values(candidates)) {
+      candidate.trials = candidate.trials.filter((trial) => fitsBvbRoute(trial, dossier.constraints, municipality));
+      candidate.trial_ids = candidate.trials.map(({ trial_id }) => trial_id);
+      candidate.programs = candidate.programs.filter((program) => fitsBvbRoute(program, dossier.constraints, municipality));
+      candidate.program_ids = candidate.programs.map(({ program_id }) => program_id);
+    }
+  }
+  const elementary = tier === "1-5" ? buildElementaryTargets(dossier, catalog) : null;
   const elementaryActivityIds = new Set(elementary?.targets.flatMap(target=>target.activity_ids) ?? []);
   const industriesMap = Object.fromEntries(
     catalog.industries.map((industry) => [industry.slug, industry.name])
@@ -118,6 +158,7 @@ export async function runSofiPipeline(
     retrieval = emptyRetrieval("retrieval_failed");
   }
 
+  audit?.onRetrieval?.(retrieval);
   const catalogVersion = catalog.version;
   const promptVersion = promptManifest[tier].prompt;
   const configVersion =
@@ -126,19 +167,20 @@ export async function runSofiPipeline(
     // Разные режимы инструкции не должны переиспользовать кэш друг друга.
     `+emb-${embeddingQueryVersion(readEmbeddingQueryMode())}`;
   const cacheKey = makeCacheKey(
-    [dossier, retrieval],
+    [dossier, { ...retrieval, embeddingDurationMs: undefined }, readChatGateway(process.env)?.model, profileInterpretation],
     promptVersion,
     catalogVersion,
     configVersion
   );
   const cached = getFromCache(cacheKey);
-  if (isSofiResult(cached)) {
+  if (!audit && isSofiResult(cached)) {
     return cached;
   }
 
   const postprocessContext: PostprocessContext = {
     tier,
-    dossierRefs: new Set(dossier.answers.map((answer) => answer.ref)),
+    auditDiversification: audit?.diversification,
+    dossierRefs: new Set(signalAnswers.map((answer) => answer.ref)),
     answersMap,
     candidatesMap: candidates,
     industriesMap,
@@ -155,8 +197,10 @@ export async function runSofiPipeline(
   let result: SofiModuleResult;
   let mode: "llm" | "retrieval_only" = "llm";
   let attempts = 0;
+  const juniorWhy = new Map<string, string>();
 
-  if (dossier.answers.length < agePolicy.min_signal_answers) {
+  if (audit?.retrievalOnly || !sufficientSearchSignals) {
+    audit?.onGeneration?.({ status: !sufficientSearchSignals ? "low_signal" : "retrieval_only_requested" });
     mode = "retrieval_only";
     result = await buildFallbackResponse({
       dossier,
@@ -167,14 +211,19 @@ export async function runSofiPipeline(
   } else {
     try {
       const fullCatalog = catalog.professions.length <= ragConfig.full_catalog_threshold;
-      const candidateIds = fullCatalog
+      const candidateIds = elementary ? [] : fullCatalog
         ? catalog.professions.map((profession) => profession.profession_id)
-        : retrieval.professionIds.slice(0, ragConfig.top_k_professions);
-      const industryCandidateIds = fullCatalog
+        : retrieval.professionIds.slice(0, audit?.candidateLimit ?? llmConfig.candidate_limit);
+      const industryCandidateIds = elementary
+        ? elementary.targets.map((target) => target.industry_id)
+        : fullCatalog
         ? Object.keys(industriesMap)
-        : retrieval.industryIds.slice(0, ragConfig.top_k_industries);
+        : [...new Set([
+            ...retrieval.industryIds.slice(0, ragConfig.top_k_industries),
+            ...candidateIds.map((id) => candidates[id].industry_id),
+          ])];
       const candidateSet = new Set(candidateIds);
-      const tierCandidates = tier === "1-4"
+      const tierCandidates = tier === "1-5"
         ? []
         : candidateIds.flatMap((id) => {
             const candidate = candidates[id];
@@ -183,45 +232,39 @@ export async function runSofiPipeline(
               profession_id: candidate.profession_id,
               industry_id: candidate.industry_id,
               name: candidate.name,
-              description: tier === "5-8"
+              description: tier === "6-8"
                 ? candidate.description_5_8
                 : candidate.description_9_11,
               key_skills: candidate.key_skills,
-              trials: candidate.trials.map((trial) => ({
+              evidence_refs: (retrieval.evidence[id] ?? []).filter((ref) => postprocessContext.dossierRefs.has(ref)),
+              trials: (external ? [] : candidate.trials.slice(0, 2)).map((trial) => ({
                 trial_id: trial.trial_id,
                 title: trial.title,
-                description: tier === "5-8"
-                  ? trial.description_5_8
-                  : trial.description_9_11,
                 trial_type: trial.trial_type,
                 fit_level: trial.fit_level,
-                format: trial.format,
-                age_min: trial.age_min,
-                age_max: trial.age_max,
-                municipality: trial.municipality,
-                cost: trial.cost,
-                organization: trial.organization,
-                skills_checked: trial.skills_checked,
               })),
-              programs: candidate.programs.map((program) => ({
-                program_id: program.program_id,
-                title: program.name,
-                level: program.level ?? "",
-                fit_level: program.fit_level,
-                organization: program.organization,
-              })),
+              programs: !external && tier === "9-11" ? candidate.programs.slice(0, 2).map((program) => ({
+                program_id: program.program_id, title: program.name, fit_level: program.fit_level,
+              })) : [],
             }];
           });
-      const juniorActivities = tier === "1-4"
+      const supportingRefs = new Set(tierCandidates.flatMap((candidate) => candidate.evidence_refs));
+      const promptAnswers = elementary
+        ? signalAnswers
+        : signalAnswers.filter((answer) => supportingRefs.has(answer.ref) || answer.signalType === "interest" || answer.usage === "ranking");
+      const juniorActivities = tier === "1-5"
         ? catalog.trials.filter((trial) => elementaryActivityIds.has(trial.trial_id) && isTrialEligibleForGrade({ ...trial, trial_type: trial.trial_type ?? null }, grade))
         : [];
+      const activityOptions = tier === "1-5" ? juniorActivities : [];
       const validationContext: ValidationContext = {
         tier,
         catalogProfessionIds: new Set(Object.keys(candidates)),
         candidateProfessionIds: candidateSet,
         industryIds: new Set(industryCandidateIds),
-        answerRefs: postprocessContext.dossierRefs,
-        activityTypes: new Set((tier === "1-4" ? juniorActivities : catalog.trials.filter(trial => isTrialEligibleForGrade({ ...trial, trial_type: trial.trial_type ?? null }, grade))).map(trial => trial.trial_id)),
+        answerRefs: new Set(promptAnswers.map((answer) => answer.ref)),
+        activityTypes: new Set(activityOptions.map((trial) => trial.trial_id)),
+        candidateEvidenceRefs: Object.fromEntries(tierCandidates.map((p) => [p.profession_id, new Set(p.evidence_refs)])),
+
         professionIndustryById: Object.fromEntries(
           catalog.professions.map((profession) => [
             profession.profession_id,
@@ -229,10 +272,10 @@ export async function runSofiPipeline(
           ])
         ),
         candidateTrialIds: Object.fromEntries(
-          [...candidateSet].map((id) => [id, new Set(candidates[id]?.trial_ids ?? [])])
+          tierCandidates.map((p) => [p.profession_id, new Set(p.trials.map((trial) => trial.trial_id))])
         ),
         candidateProgramIds: Object.fromEntries(
-          [...candidateSet].map((id) => [id, new Set(candidates[id]?.program_ids ?? [])])
+          tierCandidates.map((p) => [p.profession_id, new Set(p.programs.map((program) => program.program_id))])
         ),
         candidateTrialFitLevels: Object.fromEntries(
           [...candidateSet].map((id) => [
@@ -256,37 +299,46 @@ export async function runSofiPipeline(
             ),
           ])
         ),
+        candidateDescriptions: Object.fromEntries(tierCandidates.map(({ profession_id, description, key_skills }) =>
+          [profession_id, [description, ...key_skills].join(" ")])),
         digitWhitelist: extractDigitWhitelist(tierCandidates),
+        ...(external && { selfReportOnly: true }),
       };
       const generated = await generateValidatedResponse(
-        new OpenAICompatibleClient(),
+        audit?.client ?? new OpenAICompatibleClient(),
         [
-          { role: "system", content: await buildPrompt(tier) },
+          { role: "system", content: (await buildPrompt(tier)) + (external
+            ? "\nПрофиль из БвБ. Используй интерпретацию профиля, стиль работы и самоотчёт об опыте как контекст. Доказательства бери из переданных исходных сигналов. Сошлись хотя бы на одном поисковом доказательстве самой профессии. Говори о том, что ученику интересно или что он пробовал, и не утверждай, что он уже умеет это делать. Оставь trial_ids и program_ids пустыми. Маршрут подбирает отдельный этап."
+            : "") + (dossier.warnings.includes("limited_profile")
+              ? "\nДанные отчёта неполны. Отметь предварительный характер гипотез и не используй match_strength strong."
+              : "") },
           {
             role: "user",
             content: JSON.stringify({
               student: {
-                ...dossier.student,
+                tier,
+                grade,
+                in_region: dossier.student.in_region,
                 estimated_age: estimateAgeFromGrade(grade),
               },
-              answers: dossier.answers.map(({ ref, source, question, selected }) => ({
-                ref,
-                source,
-                question,
-                selected,
+              answers: promptAnswers.map(({ ref, signalType, selected, provenance, usage }) => ({
+                ref, signal_type: signalType, selected,
+                ...(external && { provenance, usage: usage ?? "retrieval" }),
               })),
-              constraints: dossier.constraints,
+              ...(profileInterpretation && { profile_interpretation: profileInterpretation }),
+              constraints: external ? {} : dossier.constraints,
               industries: industryCandidateIds.map((industryId) => ({
                 industry_id: industryId,
                 name: industriesMap[industryId] ?? industryId,
+                ...(elementary && { evidence_refs: elementary.targets.find((target) => target.industry_id === industryId)?.evidence_refs }),
                 hit_strength: retrieval.industryScores[industryId] ?? 0,
               })),
               candidates: tierCandidates,
               activity_link_contract: "activity_links[].type must be an activity_id from activity_types; use only supplied evidence refs",
-              activity_types: (tier === "1-4" ? juniorActivities : catalog.trials.filter(trial => isTrialEligibleForGrade({ ...trial, trial_type: trial.trial_type ?? null }, grade))).map((trial) => ({
+              activity_types: activityOptions.map((trial) => ({
                 activity_id: trial.trial_id,
                 title: trial.title,
-                description: tier === "1-4" ? trial.description_1_4 : tier === "5-8" ? trial.description_5_8 : trial.description_9_11,
+                description: tier === "1-5" ? trial.description_1_4 : tier === "6-8" ? trial.description_5_8 : trial.description_9_11,
                 format: trial.format,
                 municipality: trial.municipality,
                 cost: trial.cost,
@@ -295,12 +347,24 @@ export async function runSofiPipeline(
           },
         ],
         validationContext,
-        Date.now() + llmConfig.total_deadline_ms
+        Date.now() + llmConfig.total_deadline_ms,
+        (event) => {
+          if (typeof event.attempt === "number") attempts = event.attempt;
+          audit?.onGeneration?.(event);
+        },
+        audit?.maxTokens
       );
       attempts = generated.attempts;
-      const data = generated.validation.data;
+      const { data, warnings: validationWarnings } = generated.validation;
+      audit?.onGeneration?.({ status: "validated", data, warnings: validationWarnings });
 
-      if (tier === "1-4" && "interest_tags" in data) {
+      if (tier === "1-5" && "interest_tags" in data) {
+        for (const tag of data.interest_tags) {
+          const target = elementary?.targets.find((item) => item.industry_id === tag.industry_id);
+          if (tag.why.trim() && target && tag.evidence_refs.every((ref) => target.evidence_refs.includes(ref))) {
+            juniorWhy.set(tag.industry_id, tag.why);
+          }
+        }
         result = {
           status: data.interest_tags.length === 0 && data.status === "ok"
             ? "no_match"
@@ -319,7 +383,16 @@ export async function runSofiPipeline(
           disclaimer: "Это предварительная подсказка, а не диагностика.",
         };
       } else if ("hypotheses" in data && "industries" in data) {
-        const processed = await postprocess(data.hypotheses, postprocessContext);
+        const supported = data.hypotheses.filter((hypothesis) => hypothesis.match_strength !== "weak");
+        const routed = external ? supported.map((hypothesis) => {
+          const candidate = candidates[hypothesis.profession_id];
+          return {
+            ...hypothesis,
+            trial_ids: candidate.trial_ids.slice(0, 2),
+            ...(tier === "9-11" ? { program_ids: candidate.program_ids.slice(0, 2) } : {}),
+          };
+        }) : supported;
+        const processed = await postprocess(routed, postprocessContext);
         const nextStep = "path_note" in data
           ? `${data.path_note} ${data.next_step}`.trim()
           : data.next_step;
@@ -334,18 +407,15 @@ export async function runSofiPipeline(
             why: industry.why,
           })),
           interest_tags: [],
-          // Explain each recommendation using the exact answers referenced by the model.
-          // Do not infer interests from the profession title or fabricate evidence.
-          hypotheses: processed.hypotheses.map((hypothesis) => ({
-            ...hypothesis,
-            why: evidenceReason(hypothesis) || hypothesis.why,
-          })),
+          hypotheses: processed.hypotheses,
           next_step: nextStep,
           warnings: [...new Set([
             ...dossier.warnings,
             ...retrieval.warnings,
             ...data.warnings,
+            ...validationWarnings,
             ...processed.warnings,
+            ...(supported.length < data.hypotheses.length ? ["weak_hypotheses_omitted"] : []),
             ...(retrieval.coverageGap ? ["coverage_gap"] : []),
           ])],
           disclaimer: "Это предварительная подсказка, а не диагностика.",
@@ -355,6 +425,7 @@ export async function runSofiPipeline(
       }
     } catch (error) {
       mode = "retrieval_only";
+      audit?.onGeneration?.({ status: "fallback", reason: error instanceof Error ? error.message : "unknown" });
       console.warn(
         "[AI] Генерация не прошла; включён retrieval-only fallback.",
         error instanceof Error ? error.message : "unknown error"
@@ -370,11 +441,12 @@ export async function runSofiPipeline(
 
   // Preserve the ZIP elementary.ts evidence threshold and explicit trial mappings.
   // The LLM writes age-friendly explanations, not the final catalog ID selection.
-  if (elementary && dossier.answers.length >= agePolicy.min_signal_answers) {
+  if (elementary && signalAnswers.length >= agePolicy.min_signal_answers) {
+
     const mappedTags = elementary.targets.map(target=>({
       industry_id:target.industry_id,
       tag:target.tag,
-      why:"Это направление связано с твоими ответами.",
+      why: juniorWhy.get(target.industry_id) || "Это направление связано с твоими ответами.",
       evidence_refs:target.evidence_refs
     }));
     const selectedIds = [...new Set(elementary.targets.flatMap(target=>target.activity_ids))].slice(0,3);
@@ -382,6 +454,9 @@ export async function runSofiPipeline(
     result.activity_ids = selectedIds;
     result.warnings = [...new Set([...(result.warnings ?? []),...elementary.warnings])];
     if (!mappedTags.length) result.status = "no_match";
+  }
+  if (external && dossier.constraints.needs_helper === true && result.hypotheses?.length) {
+    result.next_step = [result.next_step, "Попроси взрослого помочь выбрать занятие или записаться."].filter(Boolean).join(" ");
   }
   result.generation = {
     retrievalMode: retrieval.mode,
@@ -394,7 +469,7 @@ export async function runSofiPipeline(
   };
   // Do not cache degraded retrieval-only responses: a transient gateway outage
   // must not keep masking a recovered LLM or semantic retrieval service.
-  if (mode === "llm" && retrieval.mode === "semantic") {
+  if (!audit && mode === "llm" && retrieval.mode === "semantic") {
     setCache(cacheKey, result);
   }
   return result;

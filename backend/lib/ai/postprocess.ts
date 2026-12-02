@@ -38,7 +38,7 @@ export interface PostprocessResult {
 }
 
 export interface PostprocessContext {
-  tier: "1-4" | "5-8" | "9-11";
+  tier: "1-5" | "6-8" | "9-11";
   dossierRefs: Set<string>;
   answersMap: Record<string, {
     question: string;
@@ -57,6 +57,7 @@ export interface PostprocessContext {
   inRegion: boolean;
   catalogVersion?: string | null;
   diversify?: boolean;
+  auditDiversification?: "mmr" | "soft" | "hard";
 }
 
 interface CandidateRecord {
@@ -170,6 +171,12 @@ function diversifyWithMmr(
   return selected;
 }
 
+export function compareProfessionRank(left: string, right: string, ctx: Pick<PostprocessContext, "retrievalScores" | "retrievalRawScores">): number {
+  return (ctx.retrievalScores?.[right] ?? 0) - (ctx.retrievalScores?.[left] ?? 0) ||
+    (ctx.retrievalRawScores?.[right] ?? 0) - (ctx.retrievalRawScores?.[left] ?? 0) ||
+    left.localeCompare(right);
+}
+
 export async function postprocess(
   rawHypotheses: RawHypothesis[],
   ctx: PostprocessContext
@@ -182,11 +189,14 @@ export async function postprocess(
 
   const warnings = new Set<string>();
   const enriched: CleanHypothesis[] = [];
+  const seenProfessions = new Set<string>();
 
   for (const hypothesis of rawHypotheses) {
     const candidate = ctx.candidatesMap[hypothesis.profession_id];
     if (
       !candidate ||
+      seenProfessions.has(hypothesis.profession_id) ||
+      !hypothesis.evidence_refs.length ||
       candidate.industry_id !== hypothesis.industry_id ||
       !ctx.industryIds.has(hypothesis.industry_id) ||
       !hypothesis.evidence_refs.every((ref) => ctx.dossierRefs.has(ref))
@@ -194,6 +204,8 @@ export async function postprocess(
       continue;
     }
 
+    seenProfessions.add(hypothesis.profession_id);
+    const { program_ids, watch_out, ...baseHypothesis } = hypothesis;
     const showSalary = tierConfig.show.salary === true;
     const showPrograms = tierConfig.show.programs === true;
     const allowedTrialIds = new Set(
@@ -208,7 +220,7 @@ export async function postprocess(
     );
     const trialIds = hypothesis.trial_ids.filter((id) => allowedTrialIds.has(id));
     const programIds = showPrograms
-      ? (hypothesis.program_ids ?? []).filter((id) => allowedProgramIds.has(id))
+      ? (program_ids ?? []).filter((id) => allowedProgramIds.has(id))
       : [];
     const trials = asRecords(candidate.trials ?? candidate.trial_ids)
       .filter((trial) => trialIds.includes(String(trial.trial_id)));
@@ -226,7 +238,7 @@ export async function postprocess(
       if (!ctx.inRegion) warnings.add("trials_only_offline_out_of_region");
     }
 
-    const evidence = hypothesis.evidence_refs
+    const evidence = [...new Set(hypothesis.evidence_refs)]
       .map((ref) => ctx.answersMap[ref])
       .filter((answer): answer is NonNullable<typeof answer> => Boolean(answer))
       .map((answer) => ({
@@ -247,7 +259,7 @@ export async function postprocess(
     });
 
     const topTypes = Object.entries(candidate.riasec_profile ?? {})
-      .filter((entry): entry is [string, number] => typeof entry[1] === "number")
+      .filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]) && entry[1] > 0)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
       .map(([code]) => {
@@ -270,9 +282,9 @@ export async function postprocess(
     ];
 
     enriched.push({
-      ...hypothesis,
+      ...baseHypothesis,
       trial_ids: trialIds,
-      ...(showPrograms ? { program_ids: programIds } : {}),
+      ...(showPrograms ? { program_ids: programIds, watch_out } : {}),
       rank: 0,
       name: candidate.name,
       industry_name: candidate.industry_name ?? ctx.industriesMap?.[candidate.industry_id] ?? candidate.industry_id,
@@ -298,41 +310,20 @@ export async function postprocess(
     });
   }
 
-  const strengthRank = { strong: 3, moderate: 2, weak: 1 };
-  const confidenceRank = { high: 3, medium: 2, low: 1 };
-  const scoreOf = (id: string) => ctx.retrievalScores?.[id] ?? 0;
-  const rawScoreOf = (id: string) => ctx.retrievalRawScores?.[id] ?? 0;
-  // RRF scores live in a narrow band (about 1/61..1/16), so a fixed absolute
-  // epsilon marked almost every pair as equal and left profession_id to decide
-  // the order. Compare with a share of the best score instead.
-  const bestScore = Math.max(0, ...Object.values(ctx.retrievalScores ?? {}));
-  const tolerance = bestScore * ragConfig.epsilon_relative;
-  enriched.sort((a, b) => {
-    const strengthDiff = strengthRank[b.match_strength] - strengthRank[a.match_strength];
-    if (strengthDiff !== 0) return strengthDiff;
+  enriched.sort((a, b) => compareProfessionRank(a.profession_id, b.profession_id, ctx));
 
-    const scoreDiff = scoreOf(b.profession_id) - scoreOf(a.profession_id);
-    if (Math.abs(scoreDiff) > tolerance) return scoreDiff;
-
-    const rawDiff = rawScoreOf(b.profession_id) - rawScoreOf(a.profession_id);
-    if (rawDiff !== 0) return rawDiff;
-
-    const confidenceDiff =
-      confidenceRank[b.confidence?.level ?? "low"] -
-      confidenceRank[a.confidence?.level ?? "low"];
-    if (confidenceDiff !== 0) return confidenceDiff;
-    return a.profession_id.localeCompare(b.profession_id);
-  });
-
-  const maxPerIndustry = 2;
-  const ranked = ragConfig.enable_riasec_mmr && ctx.diversify !== false
-    ? diversifyWithMmr(enriched, tierConfig.max_items, ctx.candidatesMap)
-    : enriched.filter((hypothesis, index, list) =>
-        list
-          .slice(0, index + 1)
-          .filter((prior) => prior.industry_id === hypothesis.industry_id)
-          .length <= maxPerIndustry
-      );
+  let ranked = enriched;
+  if (ctx.auditDiversification === "hard") {
+    const industryCounts = new Map<string, number>();
+    ranked = enriched.filter(({ industry_id }) => {
+      const count = (industryCounts.get(industry_id) ?? 0) + 1;
+      industryCounts.set(industry_id, count);
+      return count <= 2;
+    });
+  } else if (ctx.diversify !== false && (ctx.auditDiversification === "mmr" ||
+    (ctx.auditDiversification !== "soft" && ragConfig.enable_riasec_mmr))) {
+    ranked = diversifyWithMmr(enriched, tierConfig.max_items, ctx.candidatesMap);
+  }
   const hypotheses = ranked.slice(0, tierConfig.max_items);
   hypotheses.forEach((hypothesis, index) => {
     hypothesis.rank = index + 1;
@@ -344,8 +335,7 @@ export async function postprocess(
 
 /**
  * Explanation built only from the answers that produced the hypothesis.
- * Both the LLM path and the retrieval-only path use it, so the visible reason
- * always quotes real input instead of a generic phrase.
+ * The retrieval-only path can show concrete inputs without inferring traits.
  */
 export function evidenceReason(hypothesis: CleanHypothesis): string {
   const selected = [...new Set(hypothesis.evidence.flatMap((item) => item.selected)

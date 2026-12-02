@@ -3,9 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { createAccountApi, createMemoryAccountStore } from "../lib/auth/account-api.ts";
-import { createEmailDelivery, emailTransportPlan, productionDeliveryReady, smtpExchange, type EmailMessage } from "../lib/auth/email-delivery.ts";
+import { spawnSync } from "node:child_process";
+
+import { createEmailDelivery, DeliveryError, emailTransportPlan, productionDeliveryReady, smtpExchange, smtpReplyComplete, type EmailMessage } from "../lib/auth/email-delivery.ts";
 import { NextRequest } from "next/server";
 
 const message: EmailMessage = { to: "student@example.test", purpose: "verify", code: "123456" };
@@ -95,4 +98,113 @@ test("smtp dialogue sends the code without logging credentials", async () => {
   assert.match(transcript, /AUTH PLAIN /);
   assert.match(transcript, new RegExp(message.code));
   assert.equal(transcript.includes("local-only-secret"), false);
+});
+
+test("smtp reply is complete only on the final line", () => {
+  assert.equal(smtpReplyComplete("250-smtp.mail.ru\r\n"), false);
+  assert.equal(smtpReplyComplete("250-smtp.mail.ru\r\n250 AUTH PLAIN\r\n"), true);
+  assert.equal(smtpReplyComplete("220 ready\r\n"), true);
+});
+
+test("smtp classifies auth and recipient failures without exposing the password", async () => {
+  const plan = {
+    transport: "smtp" as const,
+    host: "smtp.mail.ru",
+    port: 465,
+    from: "vector@example.test",
+    user: "mailer",
+    password: "local-only-secret",
+    secure: true,
+  };
+  await assert.rejects(
+    () => smtpExchange({ write: () => undefined, read: async () => "535 denied\r\n", close: () => undefined }, plan, message),
+    (error: unknown) => error instanceof DeliveryError && error.category === "auth" && !String(error).includes("local-only-secret")
+  );
+  const replies = ["220 local\r\n", "250 hello\r\n", "235 ok\r\n", "250 from\r\n", "550 unknown\r\n"];
+  await assert.rejects(
+    () => smtpExchange({
+      write: () => undefined,
+      read: async () => replies.shift() ?? "",
+      close: () => undefined,
+    }, plan, message),
+    (error: unknown) => error instanceof DeliveryError && error.category === "recipient"
+  );
+});
+
+test("smtp report attachment keeps the pdf and does not print the password", async () => {
+  const pdf = Buffer.from("%PDF-1.4 report");
+  const sent: string[] = [];
+  const replies = ["220 local\r\n", "250 hello\r\n", "235 ok\r\n", "250 from\r\n", "250 to\r\n", "354 go\r\n", "250 queued\r\n"];
+  await smtpExchange({
+    write: (chunk) => sent.push(chunk),
+    read: async () => replies.shift() ?? "",
+    close: () => undefined,
+  }, {
+    transport: "smtp",
+    host: "127.0.0.1",
+    port: 2525,
+    from: "vector@example.test",
+    user: "mailer",
+    password: "local-only-secret",
+    secure: false,
+  }, {
+    to: "student@example.test",
+    purpose: "report",
+    code: "",
+    subject: "Вектор — индивидуальный маршрут",
+    text: "Во вложении маршрут.",
+    attachment: { filename: "vector-route.pdf", contentType: "application/pdf", bytes: pdf },
+  });
+  const transcript = sent.join("");
+  assert.match(transcript, /Content-Disposition: attachment; filename="vector-route.pdf"/);
+  assert.match(transcript, new RegExp(pdf.toString("base64").slice(0, 24)));
+  assert.equal(transcript.includes("local-only-secret"), false);
+  assert.equal(transcript.includes("student@example.test\r\n\r\n"), false);
+});
+
+test("file transport stores a report pdf without sending smtp", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "vector-report-"));
+  const pdf = Buffer.from("%PDF-1.4 local-report");
+  const { deliverReportEmail } = await import("../lib/auth/email-delivery.ts");
+  await deliverReportEmail({
+    NODE_ENV: "test",
+    AUTH_EMAIL_TRANSPORT: "file",
+    AUTH_EMAIL_FILE_DIR: directory,
+  }, {
+    to: "student@example.test",
+    purpose: "report",
+    code: "",
+    text: "Во вложении маршрут.",
+    attachment: { filename: "vector-route.pdf", contentType: "application/pdf", bytes: pdf },
+  });
+  const files = fs.readdirSync(directory);
+  assert.equal(files.length, 1);
+  assert.equal(fs.readFileSync(path.join(directory, files[0] ?? "")).equals(pdf), true);
+  assert.equal(files[0]?.includes("student@example.test"), false);
+});
+
+test("smtp test command does not connect or print the password", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "vector-smtp-"));
+  const envFile = path.join(directory, "smtp.env");
+  fs.writeFileSync(envFile, [
+    "AUTH_EMAIL_TRANSPORT=smtp",
+    "SMTP_HOST=smtp.mail.ru",
+    "SMTP_PORT=465",
+    "SMTP_SECURE=true",
+    "SMTP_USER=vector@mail.ru",
+    "SMTP_FROM=vector@mail.ru",
+    "SMTP_PASSWORD=super-secret-value",
+    "SMTP_TEST_TO=student@example.test",
+    "",
+  ].join("\n"));
+  const result = spawnSync(process.execPath, [
+    "--experimental-strip-types",
+    "scripts/smtp-mailru-test.mjs",
+    "--env-file",
+    envFile,
+  ], { cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), encoding: "utf8" });
+  const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+  assert.equal(result.status, 0);
+  assert.match(output, /не отправлялось/);
+  assert.equal(output.includes("super-secret-value"), false);
 });

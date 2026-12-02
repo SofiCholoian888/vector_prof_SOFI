@@ -12,6 +12,7 @@ export default defineConfig({
   reporter: "list",
   outputDir: "e2e/logs/test-results",
   use: {
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH },
     baseURL: "http://127.0.0.1:3101",
     trace: "off",
     video: "off",

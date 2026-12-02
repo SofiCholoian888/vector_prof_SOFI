@@ -1,5 +1,7 @@
 # Дополнение API для frontend
 
+Актуальный список маршрутов: [docs/API_ROUTE_INVENTORY.md](../../docs/API_ROUTE_INVENTORY.md). Ниже — снимок дополнений от 11.11.2026, файл не удаляется.
+
 Дата сверки: 11.11.2026. Ветка `fix/backend-integration-stability`. Это добавления к `API.md`. Старые поля и статусы сохранены.
 
 Проверка ownership включается в `NODE_ENV=production` и при `SESSION_PROOF_ENFORCED=true`. Это поведение `origin/main`. Вне production и без флага клиент по-прежнему передаёт только `X-Session-ID`. Cookie proof тогда не требуется.
@@ -68,3 +70,8 @@
 ## Каталог
 
 Источник идентификаторов для приложения — `backend/data/catalog.normalized.json`. PostgreSQL хранит UUID и необязательные `graph_profession_id`, `graph_program_id`, `graph_organization_id`. Отсутствующий graph id не заменяется выдуманным соответствием. Сверка — только чтение, скрипт `scripts/catalog-integrity.mjs`.
+
+
+## Дополнение 01.12.2026: актуальный статус очереди PERF
+
+Исторические числа 30 запросов/мин и 2 параллельных выше относились к ноябрьскому срезу, **не являются текущим контрактом**. Конфигурация определяется `backend/lib/generation-capacity.ts`, на начальном этапе 20 active + 180 pending, global120/min, per-session5/min, daily pipeline500. `GET /api/recommendations/jobs/{requestId}` HTTP 202 содержит `queuePosition: number|null`, `estimatedWaitSeconds: number`, `estimateIsApproximate: true`, `retryAfterMs` 5000 для pending и 2000 для running. Frontend должен передавать свой Idempotency-Key, показывать очередь и восстанавливать job после обновления. При `queue_full` новый job не создан, сохранённая диагностика остаётся. [PERF-01—10](../../docs/performance-2026-12-01/README.md).

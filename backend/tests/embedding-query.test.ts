@@ -152,7 +152,9 @@ test("Q09: semantic-запрос уходит в API с инструкцией",
     );
     assert.equal(result.mode, "semantic");
     const sent = stub.bodies.flatMap((body) => body.input);
-    assert.ok(sent.length > 0);
+    assert.equal(stub.bodies.length, 1);
+    assert.equal(sent.length, 2, "the thematic and general queries share vectors for the same two answers");
+    assert.equal(new Set(sent).size, sent.length);
     for (const text of sent) {
       assert.ok(text.startsWith("По ответу школьника"), text.slice(0, 60));
     }

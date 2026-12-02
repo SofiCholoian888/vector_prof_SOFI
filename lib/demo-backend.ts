@@ -1,5 +1,6 @@
 import { API_BASE } from "./api";
-import { generationConflictKind, presentGeneration } from "./generation-result";
+import { importPath, parseImportBody, type BvbPreliminaryResult } from "./diagnostics-import";
+import { generationConflictKind, presentGeneration, recommendationNotice } from "./generation-result";
 import {
   browserSessionId,
   browserStorage,
@@ -26,15 +27,35 @@ export type ClarificationQuestion = {
   max_selections?: number;
   options: Array<{ value: string; label: string; allow_custom_text?: boolean; exclusive_with?: string[] }>;
 };
+export type GenerationQueueUpdate = { jobStatus: "pending" | "running"; queuePosition: number | null; estimatedWaitSeconds: number | null };
+function reportQueueProgress(body: Record<string, unknown>, callback?: (progress: GenerationQueueUpdate) => void) {
+  if (!callback) return;
+  const jobStatus = body.jobStatus;
+  if (jobStatus !== "pending" && jobStatus !== "running") return;
+  const queuePosition = typeof body.queuePosition === "number" && Number.isFinite(body.queuePosition) && body.queuePosition >= 1 ? body.queuePosition : null;
+  const estimatedWaitSeconds = typeof body.estimatedWaitSeconds === "number" && Number.isFinite(body.estimatedWaitSeconds) && body.estimatedWaitSeconds >= 0 ? body.estimatedWaitSeconds : null;
+  callback({ jobStatus, queuePosition, estimatedWaitSeconds });
+}
 export type GeneratedRecommendation = {
   result: Record<string, unknown>;
   notice: string | null;
+  bvbReview?: BvbPreliminaryResult | true;
+  bvbRetryImportId?: string;
 };
+
+const BVB_REVIEW_KEY = "vector-bvb-review";
 
 export function generationScreenFromResume(
   restored: GeneratedRecommendation | { ok: false; message: string } | null,
   gradeShowsProfessions: boolean
-): { result: Record<string, unknown> | null; error: string; notice: string; view: "results" | "profile" | null } {
+): {
+  result: Record<string, unknown> | null;
+  error: string;
+  notice: string;
+  view: "results" | "profile" | "bvbReview" | null;
+  preliminaryBvbResult?: BvbPreliminaryResult;
+  bvbRetryImportId?: string;
+} {
   if (!restored || "ok" in restored) {
     return {
       result: null,
@@ -43,6 +64,10 @@ export function generationScreenFromResume(
       view: null,
     };
   }
+  if (restored.bvbReview) return {
+    result: null, error: "", notice: "", view: "bvbReview", bvbRetryImportId: restored.bvbRetryImportId,
+    ...(restored.bvbReview === true ? {} : { preliminaryBvbResult: restored.bvbReview }),
+  };
   return {
     result: restored.result,
     error: "",
@@ -64,7 +89,7 @@ function requestFailure(message: string, terminal: boolean): Error {
   return error;
 }
 
-function isTerminalJobError(error: unknown): boolean {
+export function isTerminalJobError(error: unknown): boolean {
   return error instanceof Error && (error as Error & { terminalJob?: boolean }).terminalJob === true;
 }
 
@@ -104,6 +129,18 @@ export async function fetchClarificationQuestions(grade?: number) {
   return response.data;
 }
 
+export async function beginBvbImport(grade: number): Promise<string> {
+  const session = crypto.randomUUID();
+  await request("/api/track/select", session, { trackType: "explore", schoolGrade: grade });
+  return session;
+}
+
+export function activateBvbSession(session: string): void {
+  const scope = { mode: "own" } as const;
+  const storage = browserStorage(scope);
+  if (sessionHeader(scope, storage)?.["X-Session-ID"] !== session) rotateSessionId(scope, storage, () => session);
+}
+
 export async function fetchStoredSession(
   scope: SessionScope,
   storage?: Pick<Storage, "getItem">,
@@ -133,7 +170,8 @@ async function pollGenerationJob(
   session: string,
   requestId: string,
   signal: AbortSignal | undefined,
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  onProgress?: (progress: GenerationQueueUpdate) => void
 ): Promise<GeneratedRecommendation> {
   for (let attempt = 0; attempt < 300; attempt += 1) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -164,6 +202,7 @@ async function pollGenerationJob(
     const presented = presentGeneration(response.status, parsedJson ? payload : null, parsedJson);
     if (!presented.ok) throw requestFailure(presented.message, terminalJobFailure(response.status, payload));
     if (!presented.pending) return { result: presented.body, notice: presented.notice };
+    reportQueueProgress(presented.body, onProgress);
     await new Promise((resolve) => setTimeout(resolve, presented.retryAfterMs));
   }
   throw requestFailure("Рекомендации ещё собираются. Обнови страницу через минуту.", false);
@@ -171,12 +210,23 @@ async function pollGenerationJob(
 
 export async function resumeStoredGeneration(
   scope: SessionScope,
-  options: { signal?: AbortSignal; storage?: Pick<Storage, "getItem" | "setItem">; fetchImpl?: typeof fetch } = {}
+  options: { signal?: AbortSignal; storage?: Pick<Storage, "getItem" | "setItem">; fetchImpl?: typeof fetch; onProgress?: (progress: GenerationQueueUpdate) => void } = {}
 ): Promise<GeneratedRecommendation | { ok: false; message: string } | null> {
   const storage = options.storage ?? browserStorage(scope);
   const fetchImpl = options.fetchImpl ?? fetch;
   const headers = sessionHeader(scope, storage);
   if (!headers) return null;
+  const resumeBvbReview = async (): Promise<GeneratedRecommendation | null> => {
+    const review = scope.mode === "own" ? storage.getItem(BVB_REVIEW_KEY) : null;
+    const prefix = headers["X-Session-ID"] + ":";
+    if (!review?.startsWith(prefix)) return null;
+    const response = await fetchImpl(`${API_BASE}${importPath(review.slice(prefix.length))}`, {
+      cache: "no-store", headers, signal: options.signal,
+    });
+    const saved = response.ok && parseImportBody(await response.json().catch(() => null));
+    return saved && (saved.profileReadiness === "ready" || saved.profileReadiness === "ready_limited")
+      ? { result: {}, notice: null, bvbReview: saved.preliminaryResult ?? true, bvbRetryImportId: saved.importId } : null;
+  };
   const response = await fetchImpl(`${API_BASE}/api/session`, { cache: "no-store", headers, signal: options.signal });
   const raw = await response.text();
   const { payload, parsedJson } = readPayload(raw);
@@ -189,14 +239,14 @@ export async function resumeStoredGeneration(
   const active = body.activeJob;
   if (active && (active.jobStatus === "pending" || active.jobStatus === "running") && typeof active.requestId === "string") {
     try {
-      return await pollGenerationJob(headers["X-Session-ID"], active.requestId, options.signal, fetchImpl);
+      return await pollGenerationJob(headers["X-Session-ID"], active.requestId, options.signal, fetchImpl, options.onProgress);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return null;
       if (error instanceof Error && (error as Error & { status?: number }).status === 410 && !options.signal?.aborted) {
         rotateSessionId(scope, storage);
         return { ok: false, message: "Сессия истекла. Начни анализ заново." };
       }
-      return { ok: false, message: error instanceof Error ? error.message : "Не удалось получить рекомендации." };
+      return await resumeBvbReview() ?? { ok: false, message: error instanceof Error ? error.message : "Не удалось получить рекомендации." };
     }
   }
   const stored = readGenerationRequest(scope, storage);
@@ -214,7 +264,7 @@ export async function resumeStoredGeneration(
     }
     if (jobResponse.status === 502) {
       const presented = presentGeneration(502, job.parsedJson ? job.payload : null, job.parsedJson);
-      return { ok: false, message: presented.ok ? "Не удалось собрать рекомендации. Попробуй ещё раз." : presented.message };
+      return await resumeBvbReview() ?? { ok: false, message: presented.ok ? "Не удалось собрать рекомендации. Попробуй ещё раз." : presented.message };
     }
     if (
       jobResponse.status === 200 &&
@@ -229,20 +279,22 @@ export async function resumeStoredGeneration(
     }
   }
   if (body.recommendation && typeof body.recommendation === "object") {
-    return { result: body.recommendation, notice: null };
+    return { result: body.recommendation, notice: recommendationNotice(body.recommendation) };
   }
-  return null;
+  return resumeBvbReview();
 }
 
 export async function generateDemoWithBackend(input: {
   dossier?: StudentDossier;
+  bvbImportId?: string;
   grade: number;
   track: string;
   diagnosticAnswers?: Array<{ questionId: string; answer: unknown }>;
-  clarificationAnswers: Array<{ questionId: string; answer: string[] }>;
+  clarificationAnswers: Array<{ questionId: string; answer: string[] | { values: string[]; customText: string } }>;
   signal?: AbortSignal;
   storage?: Pick<Storage, "getItem" | "setItem">;
   fetchImpl?: typeof fetch;
+  onProgress?: (progress: GenerationQueueUpdate) => void;
 }): Promise<GeneratedRecommendation> {
   const scope = generationSessionScope(input);
   let session = browserSessionId(scope);
@@ -255,7 +307,7 @@ export async function generateDemoWithBackend(input: {
       cache: "no-store", headers: { "X-Session-ID": session }, signal: input.signal,
     });
     if (existing.status === 200 || existing.status === 202) {
-      const finished = await pollGenerationJob(session, previousRequest.requestId, input.signal, fetchImpl);
+      const finished = await pollGenerationJob(session, previousRequest.requestId, input.signal, fetchImpl, input.onProgress);
       settleGenerationRequest(scope, storage);
       return finished;
     }
@@ -272,34 +324,47 @@ export async function generateDemoWithBackend(input: {
     schoolGrade: input.dossier?.grade ?? input.grade,
     ...(input.dossier ? { demoStudentId: input.dossier.studentId } : {}),
   };
-  try {
-    await request("/api/track/select", session, trackBody);
-  } catch (error) {
-    const status = error instanceof Error ? (error as Error & { status?: number }).status : undefined;
-    if (status !== 409 && status !== 410 && status !== 403) throw error;
-    session = rotateSessionId(scope, storage);
-    // Retry only the initial session selection; never replay diagnostic or
-    // generation writes automatically after a failure on those endpoints.
-    await request("/api/track/select", session, trackBody);
+  if (!input.bvbImportId) {
+    try {
+      await request("/api/track/select", session, trackBody);
+    } catch (error) {
+      const status = error instanceof Error ? (error as Error & { status?: number }).status : undefined;
+      if (status !== 409 && status !== 410 && status !== 403) throw error;
+      session = rotateSessionId(scope, storage);
+      // Retry only session selection here. The generation job has its own recovery path.
+      await request("/api/track/select", session, trackBody);
+    }
   }
   const answers = input.dossier?.answers.map(({ questionId, answer }) => ({ questionId, answer }))
     ?? input.diagnosticAnswers
     ?? [];
-  if (!answers.length) throw new Error("Не заполнена исходная диагностика");
+  if (!input.bvbImportId && !answers.length) throw new Error("Не заполнена исходная диагностика");
   // A 410 at any stage means the server rejected the expired session.
   // Recreate the session and replay the user's already supplied answers once.
   // Never retry a 409 from generation: that can be an idempotency conflict.
+  let savedBvb: { importId: string; preliminaryResult?: BvbPreliminaryResult } | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (input.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     try {
-      await request("/api/diagnostic/submit", session, { answers });
-      await request("/api/clarification/submit", session, { answers: input.clarificationAnswers });
+      if (input.bvbImportId) {
+        const response = await request<unknown>(importPath(input.bvbImportId, "clarifications"), session, { answers: input.clarificationAnswers });
+        const saved = parseImportBody(response);
+        if (saved?.profileReadiness !== "ready" && saved?.profileReadiness !== "ready_limited") {
+          settleGenerationRequest(scope, storage);
+          throw new Error("Пока не удалось подготовить профиль для рекомендаций.");
+        }
+        savedBvb = saved;
+        storage.setItem(BVB_REVIEW_KEY, `${session}:${input.bvbImportId}`);
+      } else {
+        await request("/api/diagnostic/submit", session, { answers });
+        await request("/api/clarification/submit", session, { answers: input.clarificationAnswers });
+      }
       const requestId = openGenerationRequest(scope, storage);
       const response = await fetchImpl(`${API_BASE}/api/recommendations/generate`, {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-Session-ID": session, "Idempotency-Key": requestId },
-        body: JSON.stringify({}),
+        body: JSON.stringify(input.bvbImportId ? { bvbImportId: input.bvbImportId } : {}),
         signal: input.signal,
       });
       if (response.status === 410) {
@@ -315,8 +380,9 @@ export async function generateDemoWithBackend(input: {
         throw new Error(presented.message);
       }
       if (presented.pending) {
+        reportQueueProgress(presented.body, input.onProgress);
         try {
-          const finished = await pollGenerationJob(session, presented.requestId, input.signal, fetchImpl);
+          const finished = await pollGenerationJob(session, presented.requestId, input.signal, fetchImpl, input.onProgress);
           settleGenerationRequest(scope, storage);
           return finished;
         } catch (error) {
@@ -328,10 +394,45 @@ export async function generateDemoWithBackend(input: {
       return { result: presented.body, notice: presented.notice };
     } catch (error) {
       const status = error instanceof Error ? (error as Error & { status?: number }).status : undefined;
-      if (status !== 410 || attempt !== 0 || input.signal?.aborted) throw error;
+      if (savedBvb && status !== 410 && !input.signal?.aborted) {
+        return { result: {}, notice: null, bvbReview: savedBvb.preliminaryResult ?? true, bvbRetryImportId: savedBvb.importId };
+      }
+      if (input.bvbImportId || status !== 410 || attempt !== 0 || input.signal?.aborted) throw error;
       session = rotateSessionId(scope, storage);
       await request("/api/track/select", session, trackBody);
     }
   }
   throw new Error("Не удалось восстановить сессию.");
+}
+
+export async function retryBvbAnalysis(importId: string, key: string, options: {
+  signal?: AbortSignal;
+  onProgress?: (progress: GenerationQueueUpdate) => void;
+} = {}): Promise<GeneratedRecommendation> {
+  const scope = { mode: "own" } as const;
+  const session = browserSessionId(scope);
+  if (!session) throw new Error("Сессия истекла. Открой сохранённый профиль.");
+  const storage = browserStorage(scope);
+  storage.setItem(BVB_REVIEW_KEY, `${session}:${importId}`);
+  const response = await fetch(`${API_BASE}${importPath(importId, "retry-analysis")}`, {
+    method: "POST", cache: "no-store", signal: options.signal,
+    headers: { "X-Session-ID": session, "Idempotency-Key": key },
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || typeof body?.requestId !== "string") {
+    if (body?.code === "retry_limit_exceeded") throw new Error("Обе попытки анализа использованы. Профиль и ответы сохранены.");
+    if (response.status === 429) throw new Error("Сервис занят. Подожди немного и попробуй снова.");
+    if (response.status === 410) throw new Error("Срок действия сессии истёк.");
+    throw new Error("Не удалось запустить анализ. Попробуй позже.");
+  }
+  settleGenerationRequest(scope, storage);
+  openGenerationRequest(scope, storage, () => body.requestId);
+  try {
+    const result = await pollGenerationJob(session, body.requestId, options.signal, fetch, options.onProgress);
+    settleGenerationRequest(scope, storage);
+    return result;
+  } catch (error) {
+    if (isTerminalJobError(error)) settleGenerationRequest(scope, storage);
+    throw error;
+  }
 }

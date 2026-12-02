@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { reflectionSchema } from "./schemas.ts";
+import { tierForGrade, type AgeTier } from "./sofi-adapter.ts";
 
 export const reflectionBodySchema = reflectionSchema.omit({ sessionId: true }).extend({
   journeyStep: z.number().int().min(1).max(4).optional(),
@@ -29,14 +30,9 @@ export const REFLECTION_READ_LEGACY_SQL = `SELECT id, recommendation_id, rating,
        WHERE session_id = $1
        ORDER BY created_at DESC`;
 
-export type AgeTier = "1-4" | "5-8" | "9-11";
-
 export function ageTierForGrade(grade: number | null): AgeTier | null {
-  if (grade == null || !Number.isInteger(grade)) return null;
-  if (grade >= 1 && grade <= 4) return "1-4";
-  if (grade >= 5 && grade <= 8) return "5-8";
-  if (grade >= 9 && grade <= 11) return "9-11";
-  return null;
+  if (grade == null || !Number.isInteger(grade) || grade < 1 || grade > 11) return null;
+  return tierForGrade(grade);
 }
 
 export function resolveJourneyStep(body: { journeyStep?: number; stage?: "final" }): number | undefined {

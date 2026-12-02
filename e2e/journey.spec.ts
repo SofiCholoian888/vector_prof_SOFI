@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
 
 test.describe.configure({ mode: "serial" });
 
@@ -15,10 +16,11 @@ function guardLocal(page: Page) {
 async function answerOwnJourney(page: Page, grade: number) {
   guardLocal(page);
   await page.goto("/");
-  const card = grade <= 4 ? /1–4 классы/ : grade <= 8 ? /5–8 классы/ : /9–11 классы/;
+  const card = grade <= 5 ? /1–5 классы/ : grade <= 8 ? /6–8 классы/ : /9–11 классы/;
   await page.getByRole("button", { name: card }).click();
   await page.locator("#grade").selectOption(String(grade));
-  if (grade > 4) await page.getByRole("button", { name: "Не знаю, с чего начать" }).click();
+  // Тиры SA-01 v1.1: выбор трека появляется с 6 класса (5 класс без профгипотез).
+  if (grade > 5) await page.getByRole("button", { name: "Не знаю, с чего начать" }).click();
   await page.getByRole("button", { name: "Продолжить" }).click();
   for (let step = 0; step < 40; step += 1) {
     const panel = page.locator(".diagnostic-panel");
@@ -45,17 +47,17 @@ async function answerOwnJourney(page: Page, grade: number) {
 }
 
 async function expectResult(page: Page, grade: number) {
-  if (grade <= 4) await expect(page.getByRole("heading", { name: "Тебе интересно многое!" })).toBeVisible({ timeout: 90_000 });
+  if (grade <= 5) await expect(page.getByRole("heading", { name: "Тебе интересно многое!" })).toBeVisible({ timeout: 90_000 });
   else await expect(page.getByRole("heading", { name: "Мой профиль интересов" })).toBeVisible({ timeout: 90_000 });
 }
 
-test("grades 1–4 save a catalog result, reflection and cookie without a second generation", async ({ page }) => {
+test("grades 1–5 save a catalog result, reflection and cookie without a second generation", async ({ page }) => {
   let generations = 0;
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().includes("/api/recommendations/generate")) generations += 1;
   });
-  await answerOwnJourney(page, 2);
-  await expectResult(page, 2);
+  await answerOwnJourney(page, 5);
+  await expectResult(page, 5);
   await expect(page.getByText("Рекомендации собраны по каталогу")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Мои профессиональные гипотезы" })).toHaveCount(0);
   const steps = page.locator(".primary-world-steps");
@@ -92,7 +94,14 @@ test("grades 1–4 save a catalog result, reflection and cookie without a second
   expect(withCookie).toBe(200);
 });
 
-test("grades 5–8 recover a 202 result after reload without another generation", async ({ page }) => {
+test("grade 5 opens the younger result without profession hypotheses", async ({ page }) => {
+  await answerOwnJourney(page, 5);
+  await expectResult(page, 5);
+  await expect(page.locator(".primary-world")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Мои профессиональные гипотезы" })).toHaveCount(0);
+});
+
+test("grades 6–8 recover a 202 result after reload without another generation", async ({ page }) => {
   let generations = 0;
   const jobGate: { release: () => void } = { release() {} };
   const jobHeld = new Promise<void>((resolve) => {
@@ -125,12 +134,12 @@ test("grades 5–8 recover a 202 result after reload without another generation"
     }
     await route.continue();
   });
-  await answerOwnJourney(page, 7);
+  await answerOwnJourney(page, 6);
   await expect.poll(() => serverAccepted, { timeout: 90_000 }).toBe(true);
   await expect(page.getByText("Формируем рекомендации по твоим ответам…")).toBeVisible();
   await page.reload({ waitUntil: "domcontentloaded" });
   jobGate.release();
-  await expectResult(page, 7);
+  await expectResult(page, 6);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Мой профиль интересов" })).toBeVisible();
   expect(generations).toBe(1);
@@ -193,6 +202,75 @@ test("grades 9–11 keep an education route and show a 409 conflict", async ({ p
   await expect(page.getByText("На сервере более новая версия маршрута")).toBeVisible();
   await expect(page.getByRole("button", { name: "Сохранить мою версию" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Оставить серверную версию" })).toBeVisible();
+});
+
+test("SA-04 restores choices from two hypotheses after regeneration, reload and sign-in", async ({ page }) => {
+  const generationPath = "**/api/recommendations/generate";
+  const program = { id: "prog_024", title: "Технология машиностроения", org_type: "колледж" };
+  const trial = { id: "trial_024", title: "Конкурс «Юный инженер»" };
+  await page.route(generationPath, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    expect(response.status()).toBe(201);
+    expect(body.hypotheses.length).toBeGreaterThanOrEqual(2);
+    body.hypotheses[0].programs = [program];
+    body.hypotheses[1].trials = [trial];
+    await route.fulfill({ response, json: body });
+  });
+  const generated = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/recommendations/generate" && response.request().method() === "POST");
+  await answerOwnJourney(page, 10);
+  const sessionId = (await (await generated).request().allHeaders())["x-session-id"];
+  const headers = { "X-Session-ID": sessionId! };
+  await expectResult(page, 10);
+  await page.getByRole("button", { name: "Посмотреть профессиональные гипотезы" }).click();
+  await page.getByRole("button", { name: "Изучить профессию" }).first().click();
+  await page.getByRole("button", { name: /Вузы и колледжи/ }).click();
+  await page.getByRole("article").filter({ hasText: program.title }).getByRole("button", { name: /Добавить в план/ }).click();
+  await page.getByRole("button", { name: "Мой профессиональный маршрут" }).click();
+  await page.locator(".vector-alternatives-list button").nth(1).click();
+  await page.getByRole("button", { name: /К возможностям/ }).click();
+  await page.getByRole("button", { name: /К профессии/ }).click();
+  await page.getByRole("button", { name: /Профессиональные пробы/ }).click();
+  await page.getByRole("article").filter({ hasText: trial.title }).getByRole("button", { name: /Сохранить в план/ }).click();
+  await page.getByRole("button", { name: "Мой профессиональный маршрут" }).evaluate((button) => (button as HTMLButtonElement).click());
+  const saved = page.locator(".vector-journey-saved-programs");
+  await expect(saved.getByRole("heading", { name: program.title })).toBeVisible();
+  await expect(saved.getByRole("heading", { name: trial.title })).toBeVisible();
+  const readSaved = async () => {
+    const response = await page.request.get("/api/education-route?professionKey=none", { headers });
+    return response.ok() ? (await response.json()).saved.slice().sort() : [];
+  };
+  await expect.poll(readSaved).toEqual(["program:prog_024", "trial_024"]);
+  await page.unroute(generationPath);
+  const regenerated = await page.request.post("/api/recommendations/generate", {
+    headers: { ...headers, "Idempotency-Key": randomUUID() }, data: {},
+  });
+  expect(regenerated.status()).toBe(201);
+  expect(await readSaved()).toEqual(["program:prog_024", "trial_024"]);
+  await page.goto("/?view=route");
+  await expect(saved.getByRole("heading", { name: program.title })).toBeVisible();
+  await expect(saved.getByRole("heading", { name: trial.title })).toBeVisible();
+
+  const email = "route-e2e-" + randomUUID() + "@example.test";
+  const password = "correct-horse-battery";
+  expect((await page.request.post("/api/auth/register", { data: { email, password } })).status()).toBe(202);
+  const name = createHash("sha256").update("verify:" + email).digest("hex").slice(0, 16);
+  const code = fs.readFileSync("backend/.auth-dev-outbox/verify-" + name + ".txt", "utf8").trim();
+  expect((await page.request.post("/api/auth/verify", { data: { email, code } })).ok()).toBe(true);
+  expect((await page.request.post("/api/auth/login", { data: { email, password } })).ok()).toBe(true);
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Привязать сессию", exact: true }).click();
+  await expect(page.getByText("Сессия привязана к аккаунту", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Выйти из аккаунта" }).click();
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.locator("#account-login-email").fill(email);
+  await page.locator("#account-login-password").fill(password);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await page.locator(".account-session-main").first().click();
+  await page.getByRole("button", { name: "Открыть маршрут" }).click();
+  await expect(saved.getByRole("heading", { name: program.title })).toBeVisible();
+  await expect(saved.getByRole("heading", { name: trial.title })).toBeVisible();
 });
 
 test("the browser explains 429, 502 and a session that stays expired", async ({ page }) => {

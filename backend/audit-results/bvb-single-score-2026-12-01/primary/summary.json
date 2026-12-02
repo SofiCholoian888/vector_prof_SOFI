@@ -1,0 +1,210 @@
+{
+  "commit": "15159c5ead57fbac25143d8e930b7a7ab083ca2b",
+  "chatModel": "GigaChat-3-Lightning",
+  "embeddingModel": "EmbeddingsGigaR",
+  "embeddingQueryMode": "plain",
+  "interpretationPrompt": "bvb-interpretation@1.0.2",
+  "fixture": "Six anonymized golden imports with fixed synthetic clarifications",
+  "highest": "Highest within each independent scale; includes every tied maximum",
+  "hypotheses": "Leader is rank 1; additional primary positions are ranks 2–3; alternatives start at rank 4",
+  "limitation": "Measures behavior after masking. Stability and valid references alone do not establish relevance or adequacy.",
+  "sha256": {
+    "data/catalog.index.json": "bbc814d65d73fbd04d898792966ab3635eb2a70a7ad46c797a40eb9467a80df7",
+    "data/export/navigator.json": "49e07af39589bcda54697d10362b734cad19e435b32f50b259185bfed2495750",
+    "prompts/manifest.json": "e11580d104ebee152d6d53ffe61146231bcb82a30b4a7a954e357492dc8b3d3e",
+    "tests/fixtures/bvb/golden-imports.json": "3be48dc098c4b88f3fdc2593d516390f74773315bd5fccf4e14a1d5505eda0e8",
+    "tests/fixtures/bvb/profiles.ts": "562a4f91a941281521b24c240b201d9c48e54c3487a0d35f20b0eb74bf42cbfb"
+  },
+  "grades": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "maximumOnly": false,
+  "workers": 6,
+  "preflight": [
+    {
+      "status": 200,
+      "ok": true
+    },
+    {
+      "status": 200,
+      "ok": true
+    }
+  ],
+  "plannedPairs": 162,
+  "status": "finished",
+  "all": {
+    "attempted": 162,
+    "scored": 134,
+    "sameLeader": {
+      "mean": 0.9402985074626866,
+      "denominator": 134
+    },
+    "mainJaccard": {
+      "mean": 0.8932835820895523,
+      "denominator": 134
+    },
+    "alternativesJaccard": {
+      "mean": 0.7446236559139785,
+      "denominator": 62
+    },
+    "topKJaccard": {
+      "mean": 0.8850035536602702,
+      "denominator": 134
+    },
+    "maskedRefLeaks": {
+      "mean": 0,
+      "denominator": 134
+    },
+    "unknownRefs": {
+      "mean": 0,
+      "denominator": 134
+    }
+  },
+  "maxima": {
+    "attempted": 19,
+    "scored": 16,
+    "sameLeader": {
+      "mean": 0.875,
+      "denominator": 16
+    },
+    "mainJaccard": {
+      "mean": 0.5375,
+      "denominator": 16
+    },
+    "alternativesJaccard": {
+      "mean": 0.2833333333333333,
+      "denominator": 10
+    },
+    "topKJaccard": {
+      "mean": 0.5074404761904762,
+      "denominator": 16
+    },
+    "maskedRefLeaks": {
+      "mean": 0,
+      "denominator": 16
+    },
+    "unknownRefs": {
+      "mean": 0,
+      "denominator": 16
+    }
+  },
+  "remainingScores": {
+    "attempted": 143,
+    "scored": 118,
+    "sameLeader": {
+      "mean": 0.9491525423728814,
+      "denominator": 118
+    },
+    "mainJaccard": {
+      "mean": 0.9415254237288136,
+      "denominator": 118
+    },
+    "alternativesJaccard": {
+      "mean": 0.8333333333333333,
+      "denominator": 52
+    },
+    "topKJaccard": {
+      "mean": 0.9361985472154966,
+      "denominator": 118
+    },
+    "maskedRefLeaks": {
+      "mean": 0,
+      "denominator": 118
+    },
+    "unknownRefs": {
+      "mean": 0,
+      "denominator": 118
+    }
+  },
+  "byScale": {
+    "environments": {
+      "attempted": 54,
+      "scored": 45,
+      "sameLeader": {
+        "mean": 0.9555555555555556,
+        "denominator": 45
+      },
+      "mainJaccard": {
+        "mean": 0.9155555555555556,
+        "denominator": 45
+      },
+      "alternativesJaccard": {
+        "mean": 0.7380952380952381,
+        "denominator": 21
+      },
+      "topKJaccard": {
+        "mean": 0.8974603174603172,
+        "denominator": 45
+      },
+      "maskedRefLeaks": {
+        "mean": 0,
+        "denominator": 45
+      },
+      "unknownRefs": {
+        "mean": 0,
+        "denominator": 45
+      }
+    },
+    "learning_profiles": {
+      "attempted": 48,
+      "scored": 39,
+      "sameLeader": {
+        "mean": 0.8974358974358975,
+        "denominator": 39
+      },
+      "mainJaccard": {
+        "mean": 0.8358974358974359,
+        "denominator": 39
+      },
+      "alternativesJaccard": {
+        "mean": 0.6754385964912281,
+        "denominator": 19
+      },
+      "topKJaccard": {
+        "mean": 0.82997557997558,
+        "denominator": 39
+      },
+      "maskedRefLeaks": {
+        "mean": 0,
+        "denominator": 39
+      },
+      "unknownRefs": {
+        "mean": 0,
+        "denominator": 39
+      }
+    },
+    "interests": {
+      "attempted": 60,
+      "scored": 50,
+      "sameLeader": {
+        "mean": 0.96,
+        "denominator": 50
+      },
+      "mainJaccard": {
+        "mean": 0.9179999999999999,
+        "denominator": 50
+      },
+      "alternativesJaccard": {
+        "mean": 0.8106060606060606,
+        "denominator": 22
+      },
+      "topKJaccard": {
+        "mean": 0.9167142857142856,
+        "denominator": 50
+      },
+      "maskedRefLeaks": {
+        "mean": 0,
+        "denominator": 50
+      },
+      "unknownRefs": {
+        "mean": 0,
+        "denominator": 50
+      }
+    }
+  }
+}

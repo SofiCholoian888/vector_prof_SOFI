@@ -1,0 +1,35 @@
+[
+  {
+    "url": "https://nti.urfu.ru/ege-calc/napr/Konstruktorsko-tehnologicheskoe-obespechenie-mashinostroitelnyh-proizvodstv",
+    "http": 200,
+    "resolved": "https://nti.urfu.ru/ege-calc/napr/Konstruktorsko-tehnologicheskoe-obespechenie-mashinostroitelnyh-proizvodstv",
+    "content_type": "text/html",
+    "title": "Конструкторско-технологическое обеспечение машиностроительных производств"
+  },
+  {
+    "url": "https://nti.urfu.ru/abitur",
+    "http": 200,
+    "resolved": "https://nti.urfu.ru/abitur",
+    "content_type": "text/html",
+    "title": "Абитуриентам"
+  },
+  {
+    "url": "https://kb.bvbinfo.ru/probes/installer",
+    "http": 200,
+    "resolved": "https://kb.bvbinfo.ru/probes/installer",
+    "content_type": "text/html",
+    "title": "Билет в будущее | Монтажник волоконно-оптических сетей"
+  },
+  {
+    "url": "https://rosstat.gov.ru/labour_costs",
+    "error": "HTTP Error 503: Service Unavailable"
+  },
+  {
+    "url": "https://rosstat.gov.ru/storage/mediabank/met-sr-zpl1.pdf",
+    "error": "HTTP Error 503: Service Unavailable"
+  },
+  {
+    "url": "https://publication.pravo.gov.ru/Document/View/0001202207040003",
+    "error": "HTTP Error 503: Service Unavailable"
+  }
+]

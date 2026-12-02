@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -15,7 +15,9 @@ import {
   FAIL_JOB_SQL,
   KEEP_LEASE_SQL,
   completeGenerationJob,
+  enqueueGenerationJob,
   generationInputHash,
+  READ_JOB_SQL,
 } from "../lib/generation-jobs.ts";
 import { saveEducationRoute } from "../lib/education-route.ts";
 import { consumeLimit, CapacityError } from "../lib/request-limits.ts";
@@ -92,6 +94,36 @@ function recommendationParams(sessionId, jobId) {
 test.after(async () => {
   const { getPool } = await import("../lib/db.ts");
   await getPool().end();
+});
+
+test("PostgreSQL admits 20 running and 30 waiting, then replays an admitted request", async () => {
+  const pool = await openStand();
+  const sessionId = id("000000000e01");
+  const query = pool.query.bind(pool);
+  const inputSnapshot = JSON.parse(snapshot);
+  try {
+    await session(pool, sessionId);
+    await query(`INSERT INTO generation_jobs(session_id, client_request_id, input_hash, input_snapshot,
+      status, attempt_count, locked_by, locked_until)
+      SELECT $1, gen_random_uuid(), 'stand-running', $2::jsonb, 'running', 1, 'stand', now()+interval '1 minute'
+      FROM generate_series(1,20)`, [sessionId, snapshot]);
+    const requests = Array.from({length:31}, (_, index) => ({
+      sessionId, clientRequestId:id(`000000000f${String(index).padStart(2, "0")}`),
+      inputHash:generationInputHash(inputSnapshot), snapshot:inputSnapshot,
+    }));
+    const results = await Promise.all(requests.map(input => enqueueGenerationJob(() => pool.connect(), query, input)));
+    assert.equal(results.filter(result => result.kind === "owned").length, 30);
+    assert.equal(results.filter(result => result.kind === "full").length, 1);
+    const admitted = requests[results.findIndex(result => result.kind === "owned")];
+    assert.equal((await enqueueGenerationJob(() => pool.connect(), query, admitted)).kind, "in_progress");
+    const result = await query(READ_JOB_SQL, [sessionId, admitted.clientRequestId]);
+    assert.equal(result.rows[0].status, "pending");
+    const counts = await query("SELECT status, count(*)::int AS n FROM generation_jobs WHERE session_id=$1 GROUP BY status", [sessionId]);
+    assert.deepEqual(Object.fromEntries(counts.rows.map(row => [row.status, row.n])), {running:20, pending:30});
+  } finally {
+    try { await query("DELETE FROM sessions WHERE id=$1", [sessionId]); }
+    finally { await pool.end(); }
+  }
 });
 
 test("schema constraints, foreign keys, and a rolled-back write", async () => {
@@ -385,19 +417,9 @@ test("migrations 008-011 keep routes, expiry, budgets and journey steps", async 
   const otherId = id("000000000902");
   try {
     const applied = await pool.query("SELECT filename FROM schema_migrations ORDER BY filename");
-    assert.deepEqual(applied.rows.map((row) => row.filename), [
-      "001_initial_schema.sql",
-      "002_catalog_extension.sql",
-      "003_clarifications_and_pathways.sql",
-      "004_sofi_ai.sql",
-      "005_hybrid_professions.sql",
-      "006_hybrid_catalog.sql",
-      "007_generation_jobs.sql",
-      "008_education_routes.sql",
-      "009_session_lifetime.sql",
-      "010_request_budgets.sql",
-      "011_reflection_journey.sql",
-    ]);
+    const migrations = readdirSync(new URL("../migrations/", import.meta.url))
+      .filter((file) => file.endsWith(".sql")).sort();
+    assert.deepEqual(applied.rows.map((row) => row.filename), migrations);
     const catalog = await pool.query(
       `SELECT
          (SELECT count(*)::int FROM professions) AS professions,
@@ -408,7 +430,7 @@ test("migrations 008-011 keep routes, expiry, budgets and journey steps", async 
     assert.equal(catalog.rows[0].professions, 30);
     assert.equal(catalog.rows[0].programs, 52);
     assert.equal(catalog.rows[0].organizations, 104);
-    assert.equal(catalog.rows[0].linked_professions, 0);
+    assert.equal(catalog.rows[0].linked_professions, catalog.rows[0].professions);
 
     await session(pool, sessionId);
     await session(pool, otherId);
@@ -553,7 +575,7 @@ test("session proof, expiry and reflection handlers stay on the stand", async ()
     const body = await saved.json();
     assert.equal(body.journeyStep, 4);
     assert.equal(body.stage, "final");
-    assert.equal(body.ageTier, "1-4");
+    assert.equal(body.ageTier, "1-5");
     const listed = await reflectionRoute.GET(call(owner, "/api/reflection"));
     const listedBody = await listed.json();
     assert.equal(listedBody.data[0].journeyStep, 4);
@@ -689,7 +711,7 @@ function runStandWorker() {
   });
 }
 
-test("approved catalog rows and links match the repository graph", async () => {
+test("historical hybrid_v2 stand rows and links match their source graph", async () => {
   const pool = await openStand();
   try {
     const graph = JSON.parse(readFileSync(new URL("../data/navigator_full_graph.json", import.meta.url), "utf8"));
@@ -713,7 +735,7 @@ test("approved catalog rows and links match the repository graph", async () => {
     assert.equal(counts.rows[0].organizations, graph.organizations.length);
     assert.equal(counts.rows[0].trials, graph.trials.length);
     assert.equal(counts.rows[0].broken_programs, 0);
-    assert.equal(counts.rows[0].professions_without_separate_graph_id, graph.professions.length);
+    assert.equal(counts.rows[0].professions_without_separate_graph_id, 0);
   } finally {
     await pool.end();
   }
@@ -869,7 +891,7 @@ test("a real database client commits one keyed recommendation and replays it", a
         next_step: "Посмотри каталог стенда",
         hypotheses: [],
         warnings: [],
-        generation: { mode: "retrieval_only", tier: "5-8", promptVersion: null, catalogVersion: "stand", configVersion: "stand", attempts: 0 },
+        generation: { mode: "retrieval_only", tier: "6-8", promptVersion: null, catalogVersion: "stand", configVersion: "stand", attempts: 0 },
       };
     },
     modelName: "stub",
