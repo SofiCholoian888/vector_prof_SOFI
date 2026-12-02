@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { generationCapacity } from "@/lib/generation-capacity";
 
 import { isMissingSchemaError, pool, query } from "@/lib/db";
 import { generationBudgetApplies, parseIdempotencyKey, readGenerationJob } from "@/lib/generation-jobs";
@@ -29,8 +30,8 @@ export async function POST(request: NextRequest) {
       spendBudget = generationBudgetApplies(existingJob?.status);
     }
     if (spendBudget) {
-      await consumeLimit(query, "generate:global", 60, 120);
-      await consumeLimit(query, "generate:session:" + session.sessionId, 60, 5);
+      await consumeLimit(query, "generate:global", 60, generationCapacity().globalPerMinute);
+      await consumeLimit(query, "generate:session:" + session.sessionId, 60, generationCapacity().sessionPerMinute);
     }
     let rawBody: unknown = {};
     try {
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest) {
         durationMs: Date.now() - started,
       });
       const response = jsonError(outcome.error, outcome.status, outcome.details);
-      if (outcome.status === 429) response.headers.set("Retry-After", "60");
+      if (outcome.status === 429) response.headers.set("Retry-After", "15");
       return response;
     }
 

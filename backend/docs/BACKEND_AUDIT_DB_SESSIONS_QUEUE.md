@@ -118,3 +118,8 @@ Stub-проверка не вызывает GigaChat и EmbeddingsGigaR. Нас�
 - Значение `NEXT_PUBLIC_API_BASE_URL`, `SESSION_PROOF_SECRET`, `GENERATION_WORKER_ENABLED` и `NODE_ENV` на сервере.
 - Живой вызов GigaChat и EmbeddingsGigaR.
 - Причина публичного 502. Локальный `persist_failed` из отвязанного `query` исправлен в `68a9ae1` и повторно пройден стендовым клиентом в `3b49aa9`. Это не доказывает ту же ошибку на сервере.
+
+
+## Актуализация 01.12.2026: переход от старой очереди 20+30
+
+Этот блок **не меняет исторические результаты аудита** выше. Мы заменили жёсткий `pending>=30` на переменную `GENERATION_QUEUE_LIMIT` (базовое 180), `20` advisory slots на `GENERATION_CONCURRENCY` (базовое 20) и добавили агрегированную позицию ожидания в GET job. Все операции постановки остаются под транзакционным advisory lock, Worker выбирает `FOR UPDATE SKIP LOCKED` по `created_at,id`. Увеличение выше 20 требует `GENERATION_GATEWAY_CAPACITY_VERIFIED=true` после теста. Проверить состояние `GENERATION_WORKER_ENABLED=true` на Backend, ключ корпоративного шлюза на Worker, лимиты пула. Полный протокол [PERF](../../docs/performance-2026-12-01/README.md).

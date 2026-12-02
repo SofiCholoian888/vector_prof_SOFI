@@ -103,3 +103,8 @@ docker compose exec app npm run db:seed
 - Не гарантирует бесплатность тарифов.
 - Не настраивает авторизацию, RLS и соответствие 152-ФЗ.
 - Не открывает доступ к GigaChat с облачных IP.
+
+
+## Дополнение 01.12.2026: действующий Railway, очередь и осторожное масштабирование
+
+Исторические указания выше описывают старую учебную конфигурацию, а не текущую установку. Для нового Railway используется проект `hopeful-learning` с раздельными сервисами `vector_prof`, `backend`, `worker`, `Postgres`, `ood`. Прямое обращение к backend — по приватной сети; публичный домен только у frontend. `GENERATION_WORKER_ENABLED=true` требуется именно на Backend, иначе очередь не используется. Worker должен получать `DATABASE_URL` и `AI_API_KEY` через защищённые ссылочные переменные; отправка секретов в Git запрещена. Задать одинаковое `GENERATION_CONCURRENCY=20` на Worker и Backend, `GENERATION_QUEUE_LIMIT=180` на Backend. Не устанавливать `GENERATION_GATEWAY_CAPACITY_VERIFIED=true` до утверждения квоты шлюза и живого нагрузочного прогона. Для 30+170/50+150 сверить pool и max_connections, замерить p95/p99, 429/5xx, стоимость. Для OOD модель ещё не принята, shadow не означает enforce. Деплой считать успешным только после статус SUCCESS и проверки /api/health. [Подробный runbook PERF](../../docs/performance-2026-12-01/README.md).

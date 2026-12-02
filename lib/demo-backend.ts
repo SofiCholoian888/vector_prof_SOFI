@@ -27,6 +27,15 @@ export type ClarificationQuestion = {
   max_selections?: number;
   options: Array<{ value: string; label: string; allow_custom_text?: boolean; exclusive_with?: string[] }>;
 };
+export type GenerationQueueUpdate = { jobStatus: "pending" | "running"; queuePosition: number | null; estimatedWaitSeconds: number | null };
+function reportQueueProgress(body: Record<string, unknown>, callback?: (progress: GenerationQueueUpdate) => void) {
+  if (!callback) return;
+  const jobStatus = body.jobStatus;
+  if (jobStatus !== "pending" && jobStatus !== "running") return;
+  const queuePosition = typeof body.queuePosition === "number" && Number.isFinite(body.queuePosition) && body.queuePosition >= 1 ? body.queuePosition : null;
+  const estimatedWaitSeconds = typeof body.estimatedWaitSeconds === "number" && Number.isFinite(body.estimatedWaitSeconds) && body.estimatedWaitSeconds >= 0 ? body.estimatedWaitSeconds : null;
+  callback({ jobStatus, queuePosition, estimatedWaitSeconds });
+}
 export type GeneratedRecommendation = {
   result: Record<string, unknown>;
   notice: string | null;
@@ -149,7 +158,8 @@ async function pollGenerationJob(
   session: string,
   requestId: string,
   signal: AbortSignal | undefined,
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  onProgress?: (progress: GenerationQueueUpdate) => void
 ): Promise<GeneratedRecommendation> {
   for (let attempt = 0; attempt < 300; attempt += 1) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -180,6 +190,7 @@ async function pollGenerationJob(
     const presented = presentGeneration(response.status, parsedJson ? payload : null, parsedJson);
     if (!presented.ok) throw requestFailure(presented.message, terminalJobFailure(response.status, payload));
     if (!presented.pending) return { result: presented.body, notice: presented.notice };
+    reportQueueProgress(presented.body, onProgress);
     await new Promise((resolve) => setTimeout(resolve, presented.retryAfterMs));
   }
   throw requestFailure("Рекомендации ещё собираются. Обнови страницу через минуту.", false);
@@ -187,7 +198,7 @@ async function pollGenerationJob(
 
 export async function resumeStoredGeneration(
   scope: SessionScope,
-  options: { signal?: AbortSignal; storage?: Pick<Storage, "getItem" | "setItem">; fetchImpl?: typeof fetch } = {}
+  options: { signal?: AbortSignal; storage?: Pick<Storage, "getItem" | "setItem">; fetchImpl?: typeof fetch; onProgress?: (progress: GenerationQueueUpdate) => void } = {}
 ): Promise<GeneratedRecommendation | { ok: false; message: string } | null> {
   const storage = options.storage ?? browserStorage(scope);
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -205,7 +216,7 @@ export async function resumeStoredGeneration(
   const active = body.activeJob;
   if (active && (active.jobStatus === "pending" || active.jobStatus === "running") && typeof active.requestId === "string") {
     try {
-      return await pollGenerationJob(headers["X-Session-ID"], active.requestId, options.signal, fetchImpl);
+      return await pollGenerationJob(headers["X-Session-ID"], active.requestId, options.signal, fetchImpl, options.onProgress);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return null;
       if (error instanceof Error && (error as Error & { status?: number }).status === 410 && !options.signal?.aborted) {
@@ -269,6 +280,7 @@ export async function generateDemoWithBackend(input: {
   signal?: AbortSignal;
   storage?: Pick<Storage, "getItem" | "setItem">;
   fetchImpl?: typeof fetch;
+  onProgress?: (progress: GenerationQueueUpdate) => void;
 }): Promise<GeneratedRecommendation> {
   const scope = generationSessionScope(input);
   let session = browserSessionId(scope);
@@ -281,7 +293,7 @@ export async function generateDemoWithBackend(input: {
       cache: "no-store", headers: { "X-Session-ID": session }, signal: input.signal,
     });
     if (existing.status === 200 || existing.status === 202) {
-      const finished = await pollGenerationJob(session, previousRequest.requestId, input.signal, fetchImpl);
+      const finished = await pollGenerationJob(session, previousRequest.requestId, input.signal, fetchImpl, input.onProgress);
       settleGenerationRequest(scope, storage);
       return finished;
     }
@@ -356,8 +368,9 @@ export async function generateDemoWithBackend(input: {
         throw new Error(presented.message);
       }
       if (presented.pending) {
+        reportQueueProgress(presented.body, input.onProgress);
         try {
-          const finished = await pollGenerationJob(session, presented.requestId, input.signal, fetchImpl);
+          const finished = await pollGenerationJob(session, presented.requestId, input.signal, fetchImpl, input.onProgress);
           settleGenerationRequest(scope, storage);
           return finished;
         } catch (error) {

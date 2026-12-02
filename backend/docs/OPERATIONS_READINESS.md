@@ -70,3 +70,8 @@ API сам worker не запускает. Для дожима задач пос
 2. Вернуть предыдущий образ API.
 3. Колонки `session_mode`, `expires_at` и `journey_step` можно оставить: старый код их не требует, если не внедрять SQL этого релиза.
 4. Не удалять `reflections`, `recommendations` и ответы диагностики.
+
+
+## Дополнение 01.12.2026: контроль PERF после релиза
+
+Снять status всех сервисов Railway, SHA backend/frontend/worker, статус OOD, версию каталога, `/api/health`, без чтения пользовательских данных. Проверить `GENERATION_WORKER_ENABLED`, `GENERATION_CONCURRENCY`, `GENERATION_QUEUE_LIMIT`, наличие `AI_API_KEY` на Worker (только наличие переменной, не её значение). Read-only: `SELECT status, count(*) FROM generation_jobs GROUP BY status`. Логи `generation_result` собирать по httpStatus и errorCode; отдельно 429 queue_full и 5xx. При деградации вернуться к `20+180`, не включать необследованный высокий gateway concurrency. Критерии и необходимость отдельного live-прогона: [PERF](../../docs/performance-2026-12-01/README.md). Этот блок актуализирует старые сведения, не переписывает результат предыдущих аудитов.

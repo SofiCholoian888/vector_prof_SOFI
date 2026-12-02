@@ -10,7 +10,7 @@ function createPool() {
   }
 
   const requestedMax = Number(process.env.DATABASE_POOL_MAX ?? 30);
-  const max = Number.isInteger(requestedMax) && requestedMax >= 1 && requestedMax <= 30 ? requestedMax : 30;
+  const max = Number.isInteger(requestedMax) && requestedMax >= 1 && requestedMax <= 80 ? requestedMax : 30;
   const requestedTimeout = Number(process.env.DATABASE_CONNECT_TIMEOUT_MS ?? 5_000);
   const connectionTimeoutMillis = Number.isInteger(requestedTimeout) && requestedTimeout >= 1_000 && requestedTimeout <= 30_000 ? requestedTimeout : 5_000;
   return new Pool({

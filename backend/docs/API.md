@@ -340,3 +340,8 @@
 ## 13. Добавления 11.11.2026
 
 Контракт для frontend без смены старых полей лежит в `FRONTEND_API_ADDITIONS.md`: срок сессии, 410 и 409, выключенный HMAC proof, 429, шаги рефлексии 1–4 и блок `readiness` у health.
+
+
+## Дополнение 01.12.2026: очередь генерации (PERF-02/04/05/06)
+
+Мы используем асинхронный путь только при `GENERATION_WORKER_ENABLED=true` на Backend. `POST /api/recommendations/generate` с `Idempotency-Key` возвращает `202` с `requestId` и `jobStatus`; завершение — `GET /api/recommendations/jobs/{requestId}` с той же сессией. Для `pending` возвращаются `queuePosition`, `estimatedWaitSeconds`, `estimateIsApproximate=true`; при `running` позиция равна `null`. `429` с `details.code=queue_full` и `Retry-After` означает, что новая задача не поставлена, но ранее сохранённая диагностика не удалена. Позиция агрегатная, идентификаторы чужих задач не выдаются. При повторном запросе с тем же ключом не создаём вторую задачу. Документировать кодовое изменение отдельно от подтверждения нагрузки: [PERF](../../docs/performance-2026-12-01/README.md).
