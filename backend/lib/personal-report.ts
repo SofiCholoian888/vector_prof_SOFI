@@ -12,7 +12,7 @@ const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 export type SavedOpportunity = {
   label: string;
   url?: string;
-  kind: "program" | "trial" | "step" | "club" | "other";
+  kind: "program" | "trial" | "step" | "club" | "profession" | "other";
   detail?: string;
 };
 
@@ -396,6 +396,47 @@ async function legacySaved(query: DbQuery, saved: string): Promise<{ title?: str
   };
 }
 
+export async function resolveSavedRouteItems(query: DbQuery, savedIds: string[], catalog: NormalizedCatalog, tier: ReportTier = "unknown") {
+  const saved: (SavedOpportunity & { id: string })[] = [];
+  for (const id of savedIds) {
+    if (id.startsWith("profession:")) {
+      const profession = catalog.professions.find((item) => item.profession_id === id.slice(11));
+      saved.push({ id, kind: "profession", label: profession?.name ?? `Сохранённая гипотеза (${id.slice(11)})` });
+      continue;
+    }
+    const key = id.replace(/^program:/, "");
+    const program = catalog.education_programs.find((item) => item.program_id === key);
+    const trial = catalog.trials.find((item) => item.trial_id === key);
+    const step = findSelfGuidedStep(id);
+    const legacy = program || trial || step ? {} : await legacySaved(query, id);
+    if (program || id.startsWith("program:")) {
+      const url = httpUrl(program?.organization?.website ?? legacy.url);
+      saved.push({ id, kind: "program", label: program?.name ?? legacy.title ?? `Сохранённая программа: ${id}`, url });
+      continue;
+    }
+    if (trial) {
+      saved.push({ id, kind: "trial", label: trial.title, url: httpUrl(trial.source_url), detail: publicLine(trial.format, 80) ?? undefined });
+      continue;
+    }
+    if (step) {
+      const detail = tier === "middle" ? step.grade_5_8_task : tier === "senior" ? step.grade_9_11_task : undefined;
+      saved.push({ id,
+        kind: "step",
+        label: step.title,
+        url: httpUrl(step.verified_educational_resource_url),
+        detail: publicLine(detail, 700) ?? undefined,
+      });
+      continue;
+    }
+    if (/^trial_\d{3,4}$/i.test(key)) {
+      saved.push({ id, kind: "trial", label: legacy.title ?? `Сохранённая проба: ${id}`, url: httpUrl(legacy.url) });
+      continue;
+    }
+    saved.push({ id, kind: "other", label: legacy.title ?? `Сохранённая возможность: ${id}`, url: httpUrl(legacy.url) });
+  }
+  return saved;
+}
+
 export async function loadPersonalReportModel(
   query: DbQuery,
   route: RouteRow,
@@ -420,38 +461,7 @@ export async function loadPersonalReportModel(
   const tier = reportTier(grade);
   const profession = catalog.professions.find((item) => item.profession_id === route.profession_key);
   const savedIds = Array.isArray(route.saved_ids) ? route.saved_ids.map(String) : [];
-  const saved: SavedOpportunity[] = [];
-  for (const id of savedIds) {
-    const key = id.replace(/^program:/, "");
-    const program = catalog.education_programs.find((item) => item.program_id === key);
-    const trial = catalog.trials.find((item) => item.trial_id === key);
-    const step = findSelfGuidedStep(id);
-    const legacy = program || trial || step ? {} : await legacySaved(query, id);
-    if (program || id.startsWith("program:")) {
-      const url = httpUrl(program?.organization?.website ?? legacy.url);
-      saved.push({ kind: "program", label: program?.name ?? legacy.title ?? `Сохранённая программа: ${id}`, url });
-      continue;
-    }
-    if (trial) {
-      saved.push({ kind: "trial", label: trial.title, url: httpUrl(trial.source_url), detail: publicLine(trial.format, 80) ?? undefined });
-      continue;
-    }
-    if (step) {
-      const detail = tier === "middle" ? step.grade_5_8_task : tier === "senior" ? step.grade_9_11_task : undefined;
-      saved.push({
-        kind: "step",
-        label: step.title,
-        url: httpUrl(step.verified_educational_resource_url),
-        detail: publicLine(detail, 700) ?? undefined,
-      });
-      continue;
-    }
-    if (/^trial_\d{3,4}$/i.test(key)) {
-      saved.push({ kind: "trial", label: legacy.title ?? `Сохранённая проба: ${id}`, url: httpUrl(legacy.url) });
-      continue;
-    }
-    saved.push({ kind: "other", label: legacy.title ?? `Сохранённая возможность: ${id}`, url: httpUrl(legacy.url) });
-  }
+  const saved = (await resolveSavedRouteItems(query, savedIds, catalog, tier)).map(({ id: _id, ...item }) => item);
   const routeSkills = tier === "middle" || tier === "senior"
     ? (profession?.skills ?? []).map((skill) => skill.name).filter((name) => name.trim()).slice(0, 3)
     : [];
@@ -462,7 +472,7 @@ export async function loadPersonalReportModel(
     municipality: typeof route.municipality === "string" && route.municipality.trim() ? route.municipality : null,
     professionTitle: typeof route.profession_title === "string" && route.profession_title
       ? route.profession_title
-      : profession?.name ?? (typeof route.profession_key === "string" ? route.profession_key : null),
+      : profession?.name ?? (typeof route.profession_key === "string" && route.profession_key !== "none" ? route.profession_key : null),
     completed: Array.isArray(route.completed) ? route.completed.map(Number).filter((step) => Number.isInteger(step)) : [],
     saved,
     diagnostic: diagnosticRow

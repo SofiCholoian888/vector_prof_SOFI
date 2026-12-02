@@ -17,7 +17,7 @@ const LIVE_QUESTION_IDS = () => getClarificationQuestions().map((question) => qu
  * REVIEW V2 не включает no_constraints у q6, действующая анкета включает.
  * Анкета не меняется: проверка идёт по живому контракту.
  */
-export function checkBvbClarifications(answers: ClarificationAnswerInput[]): ClarificationCheck {
+export function checkBvbClarifications(answers: ClarificationAnswerInput[], { allowPartial = false } = {}): ClarificationCheck {
   const expected = LIVE_QUESTION_IDS();
   const ids = answers.map((item) => item.questionId);
   const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
@@ -32,7 +32,7 @@ export function checkBvbClarifications(answers: ClarificationAnswerInput[]): Cla
   }
   const missingQuestionIds = expected.filter((id) => !ids.includes(id));
   const unknown = ids.filter((id) => !expected.includes(id));
-  if (unknown.length || missingQuestionIds.length || answers.length !== expected.length) {
+  if (unknown.length || answers.length === 0 || (!allowPartial && missingQuestionIds.length)) {
     return {
       ok: false,
       status: 422,

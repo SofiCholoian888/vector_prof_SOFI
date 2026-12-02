@@ -1,16 +1,19 @@
 import { z } from "zod";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SAVED_ID = /^(?:program:prog_\d{3,4}|program:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|prog_\d{3,4}|trial_\d{3,4}|step_\d{3}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
+const SAVED_ID = /^(?:profession:prof_\d{3,4}|program:prog_\d{3,4}|program:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|prog_\d{3,4}|trial_\d{3,4}|step_\d{3}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 
 export const professionKeySchema = z.union([z.literal("none"), z.string().regex(UUID), z.string().regex(/^prof_\d{3,4}$/)]);
 
 export const educationRouteSchema = z.object({
   professionKey: professionKeySchema,
   completed: z.array(z.number().int().min(0).max(4)).max(5),
-  saved: z.array(z.string().regex(SAVED_ID)).max(40),
+  saved: z.array(z.string().regex(SAVED_ID)).max(10_000),
   version: z.number().int().min(1).max(1_000_000).nullable(),
 }).strict().superRefine((route, ctx) => {
+  if (route.professionKey !== "none" && route.saved.length > 40) {
+    ctx.addIssue({ code: "custom", path: ["saved"], message: "Too many saved items" });
+  }
   if (new Set(route.completed).size !== route.completed.length) {
     ctx.addIssue({ code: "custom", path: ["completed"], message: "Duplicate route stage" });
   }

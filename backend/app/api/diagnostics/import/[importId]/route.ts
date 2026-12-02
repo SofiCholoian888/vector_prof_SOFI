@@ -23,7 +23,8 @@ export async function GET(request: NextRequest, context: Context) {
       status: "completed",
       extractionStatus: owned.extractionStatus,
       profileReadiness: owned.profileReadiness,
-      profile: owned.document,
+      profile: owned.artifact,
+      preliminaryResult: owned.preliminaryResult,
       ...bvbImportDetails(owned.document),
     });
   } catch (error) {

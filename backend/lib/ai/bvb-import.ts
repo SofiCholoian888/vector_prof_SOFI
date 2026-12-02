@@ -55,12 +55,13 @@ export type BvbImport = Scales & {
 // REVIEW V2 uses conditional subschemas with inherited types and 2020-12 min/maxContains.
 const validator = new Ajv2020({ allErrors: true, strictTypes: false, strictRequired: false });
 const validateV2 = validator.compile<BvbImport>(reviewSchema);
-const validateV31 = validator.compile<BvbImport>(bvbV31ReviewSchema());
-const liveClarifications = bvbV31ReviewSchema().properties.clarification_answers;
-const storedReviewSchema = {
-  ...reviewSchema,
-  $id: "urn:vector:bvb:internal:stored-review",
-  properties: { ...reviewSchema.properties, clarification_answers: {
+const v31Schema = bvbV31ReviewSchema();
+const validateV31 = validator.compile<BvbImport>(v31Schema);
+const liveClarifications = v31Schema.properties.clarification_answers;
+const storedSchema = {
+  ...v31Schema,
+  $id: "urn:vector:bvb:internal:stored-v3.1",
+  properties: { ...v31Schema.properties, clarification_answers: {
     ...liveClarifications,
     items: { oneOf: liveClarifications.items.oneOf.map((item) => {
       const question = item.properties.question_id.const;
@@ -72,7 +73,7 @@ const storedReviewSchema = {
     }) },
   } },
 };
-const validateStored = validator.compile<BvbImport>(storedReviewSchema);
+const validateStored = validator.compile<BvbImport>(storedSchema);
 
 export function validateBvbImport(input: unknown, options: { useV31Review?: boolean; storedImport?: boolean } = {}) {
   const validate = options.storedImport ? validateStored : options.useV31Review ? validateV31 : validateV2;

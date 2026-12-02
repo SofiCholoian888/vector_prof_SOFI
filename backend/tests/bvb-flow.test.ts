@@ -5,6 +5,8 @@ import { adapterKeepsAbsentMeasuresNull, bvbDiagnosticAnswers, prepareStoredBvbP
 import { checkBvbClarifications } from "../lib/bvb/clarifications.ts";
 import type { BvbImportDocument } from "../lib/bvb/contract.ts";
 import { profileReadiness } from "../lib/bvb/store.ts";
+import { limitBvbHypotheses } from "../lib/ai/bvb-profile-adapter.ts";
+import { adaptSofiResult } from "../lib/sofi-adapter.ts";
 import { completeGolden } from "./fixtures/bvb/profiles.ts";
 import { generationInputHash, type GenerationInputSnapshot, type GenerationJob } from "../lib/generation-jobs.ts";
 import { executeGenerate, runFrozenGeneration, type GenerateDeps } from "../lib/sofi-generate.ts";
@@ -33,7 +35,7 @@ test("six live clarification answers are required and no_constraints stays valid
 });
 
 test("readiness stays pending until six answers and does not invent a score", () => {
-  const parsed = document();
+  const parsed = { ...document(), ...completeGolden(8) } as BvbImportDocument;
   assert.equal(profileReadiness(parsed, 8, "pending"), "needs_clarification");
   assert.equal(profileReadiness(parsed, 8, "completed"), "ready");
   assert.equal(profileReadiness({ ...parsed, extraction_status: "manual_review_required" }, 8, "completed"), "insufficient_data");
@@ -41,7 +43,7 @@ test("readiness stays pending until six answers and does not invent a score", ()
   assert.equal(profileReadiness(parsed, null, "completed"), "needs_grade");
 });
 
-test("only one identified radar gap with otherwise complete scores can proceed", () => {
+test("V3.1 separates a radar gap from readiness and caps incomplete interests separately", () => {
   const full = { ...document(), ...completeGolden(8) } as BvbImportDocument;
   const isolated: BvbImportDocument = {
     ...full,
@@ -50,10 +52,30 @@ test("only one identified radar gap with otherwise complete scores can proceed",
     missing_fields: [...full.missing_fields, "learning_profiles.humanities"],
   };
   assert.equal(profileReadiness(isolated, 8, "pending"), "needs_clarification");
-  assert.equal(profileReadiness(isolated, 8, "completed"), "ready_limited");
-  assert.equal(profileReadiness({ ...isolated, missing_fields: [...isolated.missing_fields, "learning_profiles"] }, 8, "pending"), "insufficient_data");
-  assert.equal(profileReadiness({ ...isolated, interests: { ...isolated.interests, nature: null } }, 8, "pending"), "insufficient_data");
-  assert.equal(profileReadiness({ ...isolated, learning_profiles: { ...isolated.learning_profiles, economics: null } }, 8, "pending"), "insufficient_data");
+  assert.equal(profileReadiness(isolated, 8, "completed"), "ready");
+  const incompleteInterests = { ...isolated, interests: { ...isolated.interests, nature: null } };
+  assert.equal(profileReadiness(incompleteInterests, 8, "pending"), "needs_clarification");
+  assert.equal(profileReadiness(incompleteInterests, 8, "completed"), "ready_limited");
+  assert.equal(profileReadiness({ ...isolated, extraction_status: "manual_review_required" }, 8, "pending"), "insufficient_data");
+  const prepared = prepareStoredBvbProfile(isolated, six, "Екатеринбург");
+  assert.ok(prepared && "profile" in prepared);
+  assert.equal(prepared.readiness, "ready");
+  assert.equal(prepared.profile.source.schema_version, "0.3.1");
+  assert.equal(prepared.profile.source.learning_profiles.humanities, null);
+  const limited = prepareStoredBvbProfile(incompleteInterests, six, "Екатеринбург");
+  assert.equal(limited?.readiness, "limited");
+});
+
+test("limited BvB advice persists a numeric cap, a warning and a disclaimer", () => {
+  const row = { id: "11111111-1111-4111-8111-111111111111", title: "Инженер",
+    graphProfessionId: "prof_001", source: "graph" };
+  const input = { hypotheses: [{ profession_id: "prof_001", name: row.title,
+    why: "Можно проверить интерес к работе с техникой.", match_strength: "strong" as const }] };
+  assert.equal(adaptSofiResult(input, [row]).hypotheses[0]?.fitScore, 3);
+  const adapted = adaptSofiResult(limitBvbHypotheses(input), [row]);
+  assert.equal(adapted.hypotheses[0]?.fitScore, 2);
+  assert.ok(adapted.aiPayload.warnings.includes("limited_profile"));
+  assert.match(adapted.aiPayload.disclaimer ?? "", /предварительные/u);
 });
 
 function document(): BvbImportDocument {

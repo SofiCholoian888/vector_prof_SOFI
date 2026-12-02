@@ -16,6 +16,7 @@ import {
 import { PdfReadError, readPdf } from "./pdf-document.ts";
 import { readLearningProfiles } from "./parse-radar.ts";
 import { extractTextFields } from "./parse-text.ts";
+import { deriveBvbV31Readiness } from "../ai/bvb-import-v31.ts";
 
 export type ParseBvbInput = {
   bytes: Uint8Array;
@@ -48,9 +49,8 @@ export async function parseBvbPdf(input: ParseBvbInput): Promise<BvbImportDocume
   const completeEnvironments = ENVIRONMENT_KEYS.every((key) => environments[key] != null);
   const completeInterests = INTEREST_KEYS.every((key) => interests[key] != null);
   const completeProfiles = radar.reliable && LEARNING_PROFILE_KEYS.every((key) => learningProfiles[key] != null);
-  const extractionStatus = statusFor(completeEnvironments, completeInterests, completeProfiles, Boolean(radar.unreadAxis), text.ugsn.length);
+  const extractionStatus = statusFor(completeEnvironments, completeInterests, completeProfiles, Boolean(radar.unreadAxis), text.assessmentType);
   const notes = [
-    "Контракт REVIEW V2 не утверждён. schema_version 0.1.0-draft не является V3.1.",
     "Класс берётся только из подтверждения пользователя или системы, не из имени файла.",
     "RIASEC, навыки ученика и успеваемость в PDF не измеряются и сохраняются как null.",
   ];
@@ -59,7 +59,7 @@ export async function parseBvbPdf(input: ParseBvbInput): Promise<BvbImportDocume
   } else if (!radar.reliable) {
     notes.push("Диаграмма профилей обучения не распознана надёжно: значения не подставлены.");
   }
-  return {
+  const document: BvbImportDocument = {
     schema_version: BVB_SCHEMA_VERSION,
     contract_status: BVB_CONTRACT_STATUS,
     source: {
@@ -92,6 +92,7 @@ export async function parseBvbPdf(input: ParseBvbInput): Promise<BvbImportDocume
     missing_fields: [...new Set(missing)],
     review_notes: notes,
   };
+  return { ...document, profile_readiness: deriveBvbV31Readiness(document) };
 }
 
 export function isPdfReadError(error: unknown): error is PdfReadError {
@@ -113,13 +114,12 @@ function statusFor(
   interests: boolean,
   profiles: boolean,
   isolatedUnreadAxis: boolean,
-  ugsnCount: number,
+  assessmentType: BvbImportDocument["assessment_type"],
 ): ExtractionStatus {
-  if (!environments && !interests) return "failed";
-  if (environments && interests && profiles && ugsnCount >= 7) return "parsed";
-  if (environments && interests && isolatedUnreadAxis && ugsnCount >= 7) return "partial";
-  if (!profiles) return "manual_review_required";
-  return "partial";
+  if (assessmentType === "unknown") return "failed";
+  if (environments && interests && profiles) return "parsed";
+  if (!profiles && !isolatedUnreadAxis) return environments || interests ? "manual_review_required" : "failed";
+  return environments || interests || profiles ? "partial" : "failed";
 }
 
 export type { EnvironmentKey, InterestKey, LearningProfileKey };

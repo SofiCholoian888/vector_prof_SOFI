@@ -6,7 +6,7 @@ import {
 } from "./session-store";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SAVED_ID = /^(?:program:prog_\d{3,4}|program:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|prog_\d{3,4}|trial_\d{3,4}|step_\d{3}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
+const SAVED_ID = /^(?:profession:prof_\d{3,4}|program:prog_\d{3,4}|program:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|prog_\d{3,4}|trial_\d{3,4}|step_\d{3}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 
 export const ROUTE_UNSYNCED_NOTICE = "Маршрут сохранён на этом устройстве и ещё не синхронизирован.";
 export const ROUTE_CONFLICT_NOTICE = "На сервере более новая версия маршрута. Изменения на этом устройстве сохранены и не заменили её. Нажми «Сохранить мою версию», чтобы записать их поверх сервера, или «Оставить серверную версию».";
@@ -14,11 +14,19 @@ export const ROUTE_LEGACY_NOTICE = "На сервере уже есть марш
 export const ROUTE_INVALID_ID_NOTICE = "Маршрут содержит идентификатор вне каталога и остаётся только на этом устройстве.";
 export const ROUTE_SCHEMA_NOTICE = "Сервер ещё не хранит маршруты. Копия на этом устройстве сохранена.";
 
+export type SavedRouteItem = {
+  id: string;
+  kind: string;
+  label: string;
+  url?: string;
+};
+
 export type ServerRouteSnapshot = {
   completed: number[];
   saved: string[];
   version: number;
   updatedAt: string;
+  items?: SavedRouteItem[];
 };
 
 export type LocalEducationRoute = {
@@ -30,6 +38,7 @@ export type LocalEducationRoute = {
   pending: boolean;
   stamp: number;
   remote: ServerRouteSnapshot | null;
+  items?: SavedRouteItem[];
 };
 
 export type RouteSyncResult = {
@@ -46,6 +55,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function routeStorageKey(scope: SessionScope, professionId: string | null): string {
   const owner = scope.mode === "demo" ? `demo-${scope.studentId}` : "own";
   return `vector-route-v2-${owner}-${professionId || "none"}`;
+}
+
+export function unifiedRouteStorageKey(scope: SessionScope, storage: Pick<Storage, "getItem">): string {
+  return `vector-route-v3-${readSessionId(scope, storage) ?? "no-session"}`;
 }
 
 export function legacyRouteStorageKey(storageKey: string): string {
@@ -80,6 +93,16 @@ function savedFrom(value: unknown): string[] {
   return saved;
 }
 
+function itemsFrom(value: unknown): SavedRouteItem[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((item) => {
+    if (!isRecord(item) || typeof item.id !== "string" || typeof item.kind !== "string" ||
+        typeof item.label !== "string") return [];
+    return [{ id: item.id, kind: item.kind, label: item.label,
+      ...(typeof item.url === "string" && /^https?:\/\//i.test(item.url) ? { url: item.url } : {}) }];
+  });
+}
+
 export function readLocalRoute(storage: Pick<Storage, "getItem">, storageKey: string, professionKey: string): LocalEducationRoute {
   const empty: LocalEducationRoute = {
     professionKey,
@@ -105,7 +128,9 @@ export function readLocalRoute(storage: Pick<Storage, "getItem">, storageKey: st
     const stamp = typeof parsed.stamp === "number" && Number.isInteger(parsed.stamp) && parsed.stamp >= 0 ? parsed.stamp : 0;
     const hasProgress = completed.length > 0 || saved.length > 0;
     const pending = typeof parsed.pending === "boolean" ? parsed.pending : version == null && hasProgress;
-    return { professionKey, completed, saved, version, updatedAt, pending, stamp, remote: remoteFrom(parsed.remote) };
+    const items = itemsFrom(parsed.items);
+    return { professionKey, completed, saved, version, updatedAt, pending, stamp, remote: remoteFrom(parsed.remote),
+      ...(items && { items }) };
   } catch {
     return empty;
   }
@@ -127,6 +152,7 @@ export function writeLocalRoute(storage: StorageLike, storageKey: string, route:
     pending: next.pending,
     stamp: next.stamp,
     remote: next.remote,
+    items: next.items,
   }));
   return next;
 }
@@ -151,6 +177,7 @@ function remoteFrom(value: unknown): ServerRouteSnapshot | null {
     saved: savedFrom(value.saved),
     version: value.version,
     updatedAt: value.updatedAt,
+    ...(itemsFrom(value.items) ? { items: itemsFrom(value.items) } : {}),
   };
 }
 
@@ -160,6 +187,7 @@ function snapshotFrom(route: ServerRoute): ServerRouteSnapshot {
     saved: route.saved,
     version: route.version,
     updatedAt: route.updatedAt,
+    ...(route.items && { items: route.items }),
   };
 }
 
@@ -184,6 +212,7 @@ function keepConflict(
       saved: remote.saved,
       version: remote.version,
       updatedAt: remote.updatedAt,
+      items: remote.items,
       pending: false,
       stamp: local.stamp,
       remote: null,
@@ -191,11 +220,7 @@ function keepConflict(
     return { route, notice: "" };
   }
   const route = writeLocalRoute(storage, storageKey, {
-    professionKey: local.professionKey,
-    completed: local.completed,
-    saved: local.saved,
-    version: local.version,
-    updatedAt: local.updatedAt,
+    ...local,
     pending: true,
     stamp: local.stamp,
     remote: snapshotFrom(remote),
@@ -214,6 +239,7 @@ function serverRoute(payload: unknown): ServerRoute | null {
     saved: savedFrom(payload.saved),
     version: payload.version,
     updatedAt: payload.updatedAt,
+    ...(itemsFrom(payload.items) ? { items: itemsFrom(payload.items) } : {}),
   };
 }
 
@@ -255,17 +281,26 @@ export async function persistEducationRoute(input: {
     const payload = await readPayload(response);
     if (input.signal?.aborted) return unsynced;
     const latest = readLocalRoute(input.storage, input.storageKey, input.professionKey);
-    if (latest.stamp !== local.stamp) return { route: latest, notice: latest.pending ? ROUTE_UNSYNCED_NOTICE : "" };
+    const saved = response.ok ? serverRoute(payload) : null;
+    if (latest.stamp !== local.stamp) {
+      if (saved && latest.pending && latest.version === local.version &&
+          readSessionId(input.scope, input.storage) === session["X-Session-ID"]) {
+        const route = writeLocalRoute(input.storage, input.storageKey, { ...latest,
+          version: saved.version, updatedAt: saved.updatedAt, items: saved.items });
+        return { route, notice: ROUTE_UNSYNCED_NOTICE };
+      }
+      return { route: latest, notice: latest.pending ? ROUTE_UNSYNCED_NOTICE : "" };
+    }
     if (response.status === 503) return { route: local, notice: ROUTE_SCHEMA_NOTICE };
     if (response.status === 409) return keepConflict(input.storage, input.storageKey, local, conflictServerRoute(payload));
-    const saved = serverRoute(payload);
-    if (!response.ok || !saved) return unsynced;
+    if (!saved) return unsynced;
     const route = writeLocalRoute(input.storage, input.storageKey, {
       professionKey: saved.professionKey,
       completed: saved.completed,
       saved: saved.saved,
       version: saved.version,
       updatedAt: saved.updatedAt,
+      items: saved.items,
       pending: false,
       stamp: local.stamp,
       remote: null,
@@ -322,6 +357,7 @@ export async function restoreEducationRoute(input: {
           saved: remote.saved,
           version: remote.version,
           updatedAt: remote.updatedAt,
+          items: remote.items,
           pending: false,
           stamp: local.stamp,
           remote: null,
@@ -337,6 +373,7 @@ export async function restoreEducationRoute(input: {
           saved: remote.saved,
           version: remote.version,
           updatedAt: remote.updatedAt,
+          items: remote.items,
           pending: false,
           stamp: local.stamp,
           remote: null,
@@ -352,6 +389,7 @@ export async function restoreEducationRoute(input: {
       saved: remote.saved,
       version: remote.version,
       updatedAt: remote.updatedAt,
+      items: remote.items,
       pending: false,
       stamp: local.stamp,
       remote: null,
@@ -400,6 +438,7 @@ export async function saveLocalRouteAfterConflict(input: {
       saved: saved.saved,
       version: saved.version,
       updatedAt: saved.updatedAt,
+      items: saved.items,
       pending: false,
       stamp: local.stamp,
       remote: null,
@@ -424,6 +463,7 @@ export function adoptStoredServerRoute(input: {
     saved: local.remote.saved,
     version: local.remote.version,
     updatedAt: local.remote.updatedAt,
+    items: local.remote.items,
     pending: false,
     stamp: local.stamp,
     remote: null,

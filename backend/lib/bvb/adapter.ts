@@ -1,32 +1,45 @@
 import {
   ENVIRONMENT_KEYS,
+  BVB_SCHEMA_VERSION,
   INTEREST_KEYS,
   LEARNING_PROFILE_KEYS,
   type BvbImportDocument,
 } from "./contract.ts";
+import { deriveBvbV31Readiness } from "../ai/bvb-import-v31.ts";
 import { prepareBvbProfile } from "../ai/bvb-profile-adapter.ts";
+import type { BvbImportedAnswer } from "../ai/bvb-import.ts";
 import { checkBvbClarifications, type ClarificationAnswerInput } from "./clarifications.ts";
+
+export function storedBvbAnswers(answers: ClarificationAnswerInput[]): BvbImportedAnswer[] {
+  return answers.map(({ questionId, answer }) => {
+    const form = answer && typeof answer === "object" && !Array.isArray(answer) && "values" in answer ? answer : null;
+    const values = form ? form.values : Array.isArray(answer) ? answer : [answer];
+    return {
+      question_id: questionId,
+      values: Array.isArray(values) ? values.filter((value): value is string => typeof value === "string") : [],
+      ...(form && "customText" in form && typeof form.customText === "string" ? { custom_text: form.customText } : {}),
+    };
+  });
+}
+
+export function bvbV31Artifact(document: BvbImportDocument, answers: BvbImportedAnswer[]) {
+  const { contract_status, review_notes, interest_descriptions, ...source } = document;
+  const input = { ...source, schema_version: BVB_SCHEMA_VERSION, clarification_answers: answers, extraction_notes: review_notes };
+  return { ...input, profile_readiness: deriveBvbV31Readiness(input) };
+}
 
 export function prepareStoredBvbProfile(document: unknown, answers: ClarificationAnswerInput[], municipality: string) {
   if (!document || typeof document !== "object" || Array.isArray(document)) return null;
   const check = checkBvbClarifications(answers);
   if (!check.ok) return null;
-  const report: Partial<BvbImportDocument> = { ...document };
-  delete report.contract_status;
-  delete report.review_notes;
-  delete report.interest_descriptions;
-  const input = {
-    ...report,
-    clarification_status: "completed",
-    clarification_answers: check.answers.map(({ questionId, answer }) => {
-      if (answer && typeof answer === "object" && !Array.isArray(answer) && "values" in answer) {
-        return { question_id: questionId, values: answer.values,
-          ...("customText" in answer ? { custom_text: answer.customText } : {}) };
-      }
-      return { question_id: questionId, values: Array.isArray(answer) ? answer : [answer] };
-    }),
-  };
-  return prepareBvbProfile(input, municipality, { storedImport: true });
+  const report = document as BvbImportDocument;
+  if (report.schema_version !== BVB_SCHEMA_VERSION && report.schema_version !== "0.1.0-draft") return null;
+  const input = bvbV31Artifact({ ...report, clarification_status: "completed",
+    missing_fields: report.missing_fields.filter((field) => field !== "clarification_answers"),
+  }, storedBvbAnswers(check.answers));
+  return prepareBvbProfile(input, municipality, {
+    useV31Review: true, storedImport: report.schema_version === "0.1.0-draft",
+  });
 }
 
 export type BvbDiagnosticAnswer = {

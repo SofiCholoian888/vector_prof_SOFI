@@ -1,39 +1,35 @@
 import { randomUUID } from "node:crypto";
 
 import { bvbScaleLabels } from "../ai/bvb-import.ts";
-import { ENVIRONMENT_KEYS, INTEREST_KEYS, LEARNING_PROFILE_KEYS, type BvbImportDocument, type ClarificationStatus, type GradeProvenance } from "./contract.ts";
+import { deriveBvbV31Readiness, type BvbV31Readiness } from "../ai/bvb-import-v31.ts";
+import { BVB_CONTRACT_STATUS, BVB_SCHEMA_VERSION, ENVIRONMENT_KEYS, INTEREST_KEYS, LEARNING_PROFILE_KEYS, type BvbImportDocument, type ClarificationStatus, type GradeProvenance } from "./contract.ts";
 import { parseBvbPdf } from "./parse.ts";
-import { prepareStoredBvbProfile } from "./adapter.ts";
+import { bvbV31Artifact, prepareStoredBvbProfile, storedBvbAnswers } from "./adapter.ts";
+import { missingClarificationIds } from "./clarifications.ts";
+import { buildBvbPreliminaryResult } from "./preliminary-result.ts";
 
 export type Sql = (
   text: string,
   params?: unknown[],
 ) => Promise<{ rows: Array<Record<string, unknown>>; rowCount: number | null }>;
 
-export type ProfileReadiness =
-  | "ready"
-  | "ready_limited"
-  | "needs_grade"
-  | "needs_clarification"
-  | "insufficient_data";
+export type ProfileReadiness = BvbV31Readiness;
 
 export function profileReadiness(
   document: BvbImportDocument,
   grade: number | null,
   clarificationStatus: "pending" | "completed",
 ): ProfileReadiness {
-  if (document.extraction_status !== "parsed" && !isolatedUnreadProfile(document)) return "insufficient_data";
-  if (grade == null) return "needs_grade";
-  if (clarificationStatus !== "completed") return "needs_clarification";
-  if (document.extraction_status === "parsed") return "ready";
-  return "ready_limited";
+  return deriveBvbV31Readiness({
+    ...document, clarification_status: clarificationStatus,
+    student_context: { ...document.student_context, grade },
+  });
 }
 
 export function isolatedUnreadProfile(document: BvbImportDocument) {
   if (document.extraction_status !== "partial" || document.assessment_type === "unknown"
     || !ENVIRONMENT_KEYS.every((key) => Number.isFinite(document.environments[key]))
-    || !INTEREST_KEYS.every((key) => Number.isFinite(document.interests[key]))
-    || document.ugsn_recommendations.length < 7) return null;
+    || !INTEREST_KEYS.every((key) => Number.isFinite(document.interests[key]))) return null;
   const missing = LEARNING_PROFILE_KEYS.filter((key) => !Number.isFinite(document.learning_profiles[key]));
   const key = missing[0];
   if (!key || missing.length !== 1 || document.learning_profiles[key] !== null) return null;
@@ -140,19 +136,36 @@ export async function readOwnedImport(sql: Sql, sessionId: string, importId: str
     [importId],
   );
   const document = row.profile as BvbImportDocument;
+  const storedAnswers = answers.rows.map((answer) => ({ questionId: String(answer.question_id), answer: answer.answer }));
   const clarificationStatus: ClarificationStatus = row.clarification_status === "completed" ? "completed" : "pending";
   const readiness = profileReadiness(document, numberOrNull(row.confirmed_grade), clarificationStatus);
   const interpreted = clarificationStatus === "completed" && readiness !== "insufficient_data"
-    ? prepareStoredBvbProfile(document, answers.rows.map((answer) => ({ questionId: String(answer.question_id), answer: answer.answer })), "")
+    ? prepareStoredBvbProfile(document, storedAnswers, "")
     : null;
+  const resolvedReadiness = clarificationStatus === "pending" || readiness === "needs_grade" ? readiness
+    : interpreted?.readiness === "ready" ? "ready"
+    : interpreted?.readiness === "limited" ? "ready_limited" : "insufficient_data";
+  const prepared = interpreted && "profile" in interpreted ? interpreted.profile : undefined;
+  const unreadLearningProfile = isolatedUnreadProfile(document);
+  const preliminaryResult = unreadLearningProfile && prepared
+    ? buildBvbPreliminaryResult(prepared, unreadLearningProfile)
+    : undefined;
+  const answerArtifact = prepared?.source.clarification_answers ?? storedBvbAnswers(storedAnswers);
+  const storedDocument = {
+    ...document, schema_version: BVB_SCHEMA_VERSION, contract_status: BVB_CONTRACT_STATUS,
+    profile_readiness: resolvedReadiness, clarification_status: clarificationStatus,
+    clarification_answers: answerArtifact,
+    missing_fields: prepared
+      ? document.missing_fields.filter((field) => field !== "clarification_answers") : document.missing_fields,
+  };
   return {
     importId: String(row.id),
-    document: { ...document, clarification_status: clarificationStatus, clarification_answers: answers.rows },
+    document: storedDocument,
+    artifact: { ...bvbV31Artifact(storedDocument, answerArtifact), profile_readiness: resolvedReadiness },
     clarificationStatus,
     extractionStatus: document.extraction_status,
-    profileReadiness: clarificationStatus === "pending" || readiness === "needs_grade" ? readiness
-      : interpreted?.readiness === "ready" ? "ready"
-      : interpreted?.readiness === "limited" ? "ready_limited" : "insufficient_data",
+    profileReadiness: resolvedReadiness,
+    preliminaryResult,
   };
 }
 
@@ -176,19 +189,21 @@ export async function saveOwnedClarifications(
   if (profileReadiness(row.profile as BvbImportDocument, numberOrNull(row.confirmed_grade), "pending") !== "needs_clarification") {
     return "not_ready";
   }
-  await sql("DELETE FROM bvb_import_clarification_answers WHERE import_id = $1", [importId]);
   for (const item of answers) {
     await sql(
       `INSERT INTO bvb_import_clarification_answers (import_id, question_id, answer)
-       VALUES ($1, $2, $3::jsonb)`,
+       VALUES ($1, $2, $3::jsonb)
+       ON CONFLICT (import_id, question_id) DO UPDATE SET answer = EXCLUDED.answer`,
       [importId, item.questionId, JSON.stringify(item.answer)],
     );
   }
+  const savedAnswers = await sql("SELECT question_id FROM bvb_import_clarification_answers WHERE import_id = $1", [importId]);
+  const complete = missingClarificationIds(savedAnswers.rows.map(({ question_id }) => String(question_id))).length === 0;
   await sql(
     `UPDATE bvb_imports
-     SET clarification_status = 'completed', updated_at = now()
+     SET clarification_status = $3, updated_at = now()
      WHERE id = $1 AND session_id = $2`,
-    [importId, sessionId],
+    [importId, sessionId, complete ? "completed" : "pending"],
   );
   return "saved";
 }

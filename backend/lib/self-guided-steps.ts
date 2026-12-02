@@ -236,18 +236,23 @@ export function prepareSavedSteps(
 ): { ok: true; saved: string[] } | { ok: false; error: "unknown_step" | "step_requires_profession" | "step_profession_mismatch" | "duplicate_saved_id" } {
   const next: string[] = [];
   const seen = new Set<string>();
-  for (const id of saved) {
+  for (const originalId of saved) {
+    const id = professionKey === "none"
+      ? originalId.toLowerCase().replace(/^prog_/, "program:prog_") : originalId;
     if (!STEP_ID.test(id)) {
       const key = id.toLowerCase();
-      if (seen.has(key)) return { ok: false, error: "duplicate_saved_id" };
+      if (seen.has(key)) {
+        if (professionKey === "none") continue;
+        return { ok: false, error: "duplicate_saved_id" };
+      }
       seen.add(key);
       next.push(id);
       continue;
     }
     const step = findSelfGuidedStep(id);
     if (!step) return { ok: false, error: "unknown_step" };
-    if (!PROFESSION_ID.test(professionKey)) return { ok: false, error: "step_requires_profession" };
-    if (step.profession_id !== professionKey) return { ok: false, error: "step_profession_mismatch" };
+    if (professionKey !== "none" && !PROFESSION_ID.test(professionKey)) return { ok: false, error: "step_requires_profession" };
+    if (professionKey !== "none" && step.profession_id !== professionKey) return { ok: false, error: "step_profession_mismatch" };
     if (seen.has(step.step_id)) return { ok: false, error: "duplicate_saved_id" };
     seen.add(step.step_id);
     next.push(step.step_id);

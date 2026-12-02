@@ -230,10 +230,10 @@ test("education route stays on the header session and keeps the newer version", 
     professionKey: "none",
     completed: [],
     saved: ["step_001"],
-    version: null,
+    version: rows.get(`${SESSION_A}|none`)!.version,
   }) as never);
-  assert.equal(withoutProfession.status, 422);
-  assert.equal((await withoutProfession.json()).error, "step_requires_profession");
+  assert.equal(withoutProfession.status, 200);
+  assert.deepEqual((await withoutProfession.json()).saved, ["step_001"]);
 
   const uuidProfession = await route.PUT(request(SESSION_A, {
     professionKey: PROFESSION,

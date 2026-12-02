@@ -1,7 +1,7 @@
 import { isMissingSchemaError } from "./db.ts";
 import { prepareStoredBvbProfile } from "./bvb/adapter.ts";
 import { missingClarificationIds } from "./bvb/clarifications.ts";
-import type { PreparedBvbProfile } from "./ai/bvb-profile-adapter.ts";
+import { limitBvbHypotheses, type PreparedBvbProfile } from "./ai/bvb-profile-adapter.ts";
 import { CapacityError } from "./request-limits.ts";
 import type { PoolClient } from "pg";
 import { loadRuntimeCatalog } from "./runtime-catalog.ts";
@@ -477,7 +477,7 @@ export async function executeGenerate(input: {
   let bvbProfile: PreparedBvbProfile | undefined;
   if (bvbMode) {
     const external = prepareStoredBvbProfile(bvbImport, generationClarifications, municipality);
-    if (!external || !("profile" in external) || external.profile?.dossier.student.grade !== schoolGrade || external.readiness !== "ready") {
+    if (!external || !("profile" in external) || external.profile?.dossier.student.grade !== schoolGrade) {
       return {
         ok: false,
         status: 409,
@@ -709,6 +709,7 @@ async function finishOwnedGeneration(source: {
   const pipelineStarted = Date.now();
   try {
     sofiResult = await input.deps.pipeline({ prepared, professions, ...(source.bvbProfile && { bvbProfile: source.bvbProfile }) });
+    if (source.bvbProfile?.readiness === "limited") sofiResult = limitBvbHypotheses(sofiResult);
   } catch (error) {
     const pipelineDurationMs = Date.now() - pipelineStarted;
     console.error(
@@ -959,6 +960,7 @@ async function finishOwnedGeneration(source: {
       matchStrength: details?.matchStrength ?? null,
       industryName: typeof profession?.industry_name === "string" ? profession.industry_name : null,
       catalogProfessionId: details?.catalogProfessionId ?? null,
+      ...(details?.catalogProfessionId && { externalId: details.catalogProfessionId }),
       trialIds: linkedTrials.map((trial) => String(trial.id)),
       trials: linkedTrials,
       opportunities: programsVisibleForTier(tier) ? professionOpportunities.get(hypothesis.professionId) ?? [] : [],
@@ -1121,7 +1123,7 @@ export async function runFrozenGeneration(args: {
   let bvbProfile: PreparedBvbProfile | undefined;
   if (args.snapshot.bvbImport !== undefined || args.snapshot.diagnosticAnswers.some(({ questionnaire }) => questionnaire === "bvb_import")) {
     const external = prepareStoredBvbProfile(args.snapshot.bvbImport, args.snapshot.clarificationAnswers, args.snapshot.municipality);
-    if (!external || !("profile" in external) || external.profile?.dossier.student.grade !== args.snapshot.schoolGrade || external.readiness !== "ready") {
+    if (!external || !("profile" in external) || external.profile?.dossier.student.grade !== args.snapshot.schoolGrade) {
       return {
         ok: false, status: 502, error: "AI service request failed",
         details: { requestId: args.requestId, jobStatus: "failed", errorCode: "input_unavailable" },

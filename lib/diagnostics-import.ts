@@ -30,6 +30,13 @@ export type ProfileReadiness =
   | "needs_clarification"
   | "insufficient_data";
 
+export type BvbPreliminaryResult = {
+  unreadLearningProfile: string;
+  reportInterests: string[];
+  selectedActivities: string[];
+  nextStep: string;
+};
+
 export type DiagnosticsImport = {
   importId: string;
   status: ImportStatus;
@@ -38,6 +45,7 @@ export type DiagnosticsImport = {
   error?: string;
   code?: string;
   details?: Record<string, unknown>;
+  preliminaryResult?: BvbPreliminaryResult;
 };
 
 export type ImportOutcome =
@@ -87,6 +95,17 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
+function parseBvbPreliminaryResult(value: unknown): BvbPreliminaryResult | null {
+  const result = asRecord(value);
+  if (!result) return null;
+  const { unreadLearningProfile, reportInterests, selectedActivities, nextStep } = result;
+  if (typeof unreadLearningProfile !== "string" || !unreadLearningProfile.trim() ||
+      typeof nextStep !== "string" || !nextStep.trim() ||
+      !Array.isArray(reportInterests) || !reportInterests.every((item) => typeof item === "string") ||
+      !Array.isArray(selectedActivities) || !selectedActivities.every((item) => typeof item === "string")) return null;
+  return { unreadLearningProfile, reportInterests, selectedActivities, nextStep };
+}
+
 export function parseImportBody(value: unknown): DiagnosticsImport | null {
   const body = asRecord(value);
   if (!body) return null;
@@ -94,6 +113,9 @@ export function parseImportBody(value: unknown): DiagnosticsImport | null {
   if (!importId) return null;
   const status = STATUSES.includes(body.status as ImportStatus) ? (body.status as ImportStatus) : null;
   if (!status) return null;
+  const preliminaryResult = body.profileReadiness === "ready" || body.profileReadiness === "ready_limited"
+    ? parseBvbPreliminaryResult(body.preliminaryResult)
+    : null;
   return {
     importId,
     status,
@@ -106,6 +128,7 @@ export function parseImportBody(value: unknown): DiagnosticsImport | null {
     ...(typeof body.error === "string" ? { error: body.error } : {}),
     ...(typeof body.code === "string" ? { code: body.code } : {}),
     ...(asRecord(body.details) ? { details: asRecord(body.details) as Record<string, unknown> } : {}),
+    ...(preliminaryResult ? { preliminaryResult } : {}),
   };
 }
 

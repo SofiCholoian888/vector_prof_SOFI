@@ -1,12 +1,7 @@
-/**
- * Внутренний контракт импорта БвБ.
- * Источник формы — VECTOR_BVB_IMPORT_SCHEMA_REVIEW_V2.
- * Это не утверждённый контракт V3.1: в репозитории есть только описание патча
- * SA-01-02 v1.1, без JSON Schema urn:vector:bvb:import:v3.1:2026-11-27.
- */
+import type { BvbV31Readiness } from "../ai/bvb-import-v31.ts";
 
-export const BVB_SCHEMA_VERSION = "0.1.0-draft" as const;
-export const BVB_CONTRACT_STATUS = "review-v2-not-approved" as const;
+export const BVB_SCHEMA_VERSION = "0.3.1" as const;
+export const BVB_CONTRACT_STATUS = "sa-01-02-v1.1" as const;
 
 export const ENVIRONMENT_KEYS = [
   "agrarian",
@@ -65,8 +60,9 @@ export type ProfileRecommendationStatus = "recommended" | "undifferentiated" | "
 export type ClarificationStatus = "pending" | "completed";
 
 export type BvbImportDocument = {
-  schema_version: typeof BVB_SCHEMA_VERSION;
-  contract_status: typeof BVB_CONTRACT_STATUS;
+  schema_version: typeof BVB_SCHEMA_VERSION | "0.1.0-draft";
+  contract_status: typeof BVB_CONTRACT_STATUS | "review-v2-not-approved";
+  profile_readiness?: BvbV31Readiness;
   source: {
     system: "bilet_v_budushchee";
     document_type: "print_to_pdf" | "scan_pdf" | "unknown";

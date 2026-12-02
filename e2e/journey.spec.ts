@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
 
 test.describe.configure({ mode: "serial" });
 
@@ -201,6 +202,75 @@ test("grades 9–11 keep an education route and show a 409 conflict", async ({ p
   await expect(page.getByText("На сервере более новая версия маршрута")).toBeVisible();
   await expect(page.getByRole("button", { name: "Сохранить мою версию" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Оставить серверную версию" })).toBeVisible();
+});
+
+test("SA-04 restores choices from two hypotheses after regeneration, reload and sign-in", async ({ page }) => {
+  const generationPath = "**/api/recommendations/generate";
+  const program = { id: "prog_024", title: "Технология машиностроения", org_type: "колледж" };
+  const trial = { id: "trial_024", title: "Конкурс «Юный инженер»" };
+  await page.route(generationPath, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    expect(response.status()).toBe(201);
+    expect(body.hypotheses.length).toBeGreaterThanOrEqual(2);
+    body.hypotheses[0].programs = [program];
+    body.hypotheses[1].trials = [trial];
+    await route.fulfill({ response, json: body });
+  });
+  const generated = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/recommendations/generate" && response.request().method() === "POST");
+  await answerOwnJourney(page, 10);
+  const sessionId = (await (await generated).request().allHeaders())["x-session-id"];
+  const headers = { "X-Session-ID": sessionId! };
+  await expectResult(page, 10);
+  await page.getByRole("button", { name: "Посмотреть профессиональные гипотезы" }).click();
+  await page.getByRole("button", { name: "Изучить профессию" }).first().click();
+  await page.getByRole("button", { name: /Вузы и колледжи/ }).click();
+  await page.getByRole("article").filter({ hasText: program.title }).getByRole("button", { name: /Добавить в план/ }).click();
+  await page.getByRole("button", { name: "Мой профессиональный маршрут" }).click();
+  await page.locator(".vector-alternatives-list button").nth(1).click();
+  await page.getByRole("button", { name: /К возможностям/ }).click();
+  await page.getByRole("button", { name: /К профессии/ }).click();
+  await page.getByRole("button", { name: /Профессиональные пробы/ }).click();
+  await page.getByRole("article").filter({ hasText: trial.title }).getByRole("button", { name: /Сохранить в план/ }).click();
+  await page.getByRole("button", { name: "Мой профессиональный маршрут" }).evaluate((button) => (button as HTMLButtonElement).click());
+  const saved = page.locator(".vector-journey-saved-programs");
+  await expect(saved.getByRole("heading", { name: program.title })).toBeVisible();
+  await expect(saved.getByRole("heading", { name: trial.title })).toBeVisible();
+  const readSaved = async () => {
+    const response = await page.request.get("/api/education-route?professionKey=none", { headers });
+    return response.ok() ? (await response.json()).saved.slice().sort() : [];
+  };
+  await expect.poll(readSaved).toEqual(["program:prog_024", "trial_024"]);
+  await page.unroute(generationPath);
+  const regenerated = await page.request.post("/api/recommendations/generate", {
+    headers: { ...headers, "Idempotency-Key": randomUUID() }, data: {},
+  });
+  expect(regenerated.status()).toBe(201);
+  expect(await readSaved()).toEqual(["program:prog_024", "trial_024"]);
+  await page.goto("/?view=route");
+  await expect(saved.getByRole("heading", { name: program.title })).toBeVisible();
+  await expect(saved.getByRole("heading", { name: trial.title })).toBeVisible();
+
+  const email = "route-e2e-" + randomUUID() + "@example.test";
+  const password = "correct-horse-battery";
+  expect((await page.request.post("/api/auth/register", { data: { email, password } })).status()).toBe(202);
+  const name = createHash("sha256").update("verify:" + email).digest("hex").slice(0, 16);
+  const code = fs.readFileSync("backend/.auth-dev-outbox/verify-" + name + ".txt", "utf8").trim();
+  expect((await page.request.post("/api/auth/verify", { data: { email, code } })).ok()).toBe(true);
+  expect((await page.request.post("/api/auth/login", { data: { email, password } })).ok()).toBe(true);
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Привязать сессию", exact: true }).click();
+  await expect(page.getByText("Сессия привязана к аккаунту", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Выйти из аккаунта" }).click();
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.locator("#account-login-email").fill(email);
+  await page.locator("#account-login-password").fill(password);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await page.locator(".account-session-main").first().click();
+  await page.getByRole("button", { name: "Открыть маршрут" }).click();
+  await expect(saved.getByRole("heading", { name: program.title })).toBeVisible();
+  await expect(saved.getByRole("heading", { name: trial.title })).toBeVisible();
 });
 
 test("the browser explains 429, 502 and a session that stays expired", async ({ page }) => {

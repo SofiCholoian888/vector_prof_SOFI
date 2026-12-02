@@ -19,6 +19,8 @@ type Props = {
   grade: number;
   /** Просьба открыть связанную региональную пробу, если она есть. */
   onOpenTrial?: (trialId: string) => void;
+  savedIds?: string[];
+  onToggleSave?: (id: string) => void;
 };
 
 type State =
@@ -28,7 +30,7 @@ type State =
   | { kind: "hidden" }
   | { kind: "error"; message: string };
 
-export default function SelfGuidedTrial({ professionId, professionName, grade, onOpenTrial }: Props) {
+export default function SelfGuidedTrial({ professionId, professionName, grade, onOpenTrial, savedIds = [], onToggleSave }: Props) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const supported = selfGuidedSupported(grade) && Boolean(professionId);
 
@@ -117,6 +119,9 @@ export default function SelfGuidedTrial({ professionId, professionName, grade, o
       </dl>
 
       <div className="self-guided-actions">
+        {onToggleSave && <button type="button" className="pill outline small" aria-pressed={savedIds.includes(step.stepId)} onClick={() => onToggleSave(step.stepId)}>
+          {savedIds.includes(step.stepId) ? "✓ Задание в маршруте" : "Добавить задание в маршрут"}
+        </button>}
         {step.resourceUrl && (
           <a className="pill outline small" href={step.resourceUrl} target="_blank" rel="noopener noreferrer">
             Проверенный образовательный ресурс ↗

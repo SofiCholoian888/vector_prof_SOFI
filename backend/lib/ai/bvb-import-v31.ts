@@ -4,6 +4,33 @@ export const BVB_V31_REVIEW = { id: "urn:vector:bvb:import:v3.1:2026-11-27", sta
 export const v31Readiness = ["ready", "ready_limited", "needs_grade", "needs_clarification", "insufficient_data"] as const;
 export type BvbV31Readiness = typeof v31Readiness[number];
 
+export function deriveBvbV31Readiness(input: {
+  extraction_status: string;
+  assessment_type: string;
+  student_context: { grade: number | null; grade_provenance: string };
+  clarification_status: string;
+  environments: object;
+  interests: object;
+  learning_profiles: object;
+}): BvbV31Readiness {
+  const complete = (group: "environments" | "interests" | "learning_profiles") => {
+    const scores = input[group] as Record<string, unknown>;
+    return Object.keys(reviewV2.properties[group].properties).every((key) => {
+      const score = scores[key];
+      return typeof score === "number" && Number.isFinite(score) && score >= 1 && score <= 10;
+    });
+  };
+  const completeInterests = complete("interests");
+  if (input.extraction_status === "failed" || input.extraction_status === "manual_review_required" ||
+      input.assessment_type === "unknown" || (!completeInterests && !complete("environments") && !complete("learning_profiles"))) {
+    return "insufficient_data";
+  }
+  const { grade, grade_provenance } = input.student_context;
+  if (grade == null || !Number.isInteger(grade) || grade < 6 || grade > 11 || grade_provenance === "unknown") return "needs_grade";
+  if (input.clarification_status !== "completed") return "needs_clarification";
+  return completeInterests ? "ready" : "ready_limited";
+}
+
 // SA-01/02 §§2.2–2.3 and SA-01/02 v1.1 §3 specify changes to REVIEW V2.
 // Preserve the original V2 file and derive the review schema for the internal adapter.
 export function bvbV31ReviewSchema() {

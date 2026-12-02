@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { abuseGuard } from "@/lib/abuse-guard";
+import { bvbV31Artifact } from "@/lib/bvb/adapter";
 import { isPdfReadError } from "@/lib/bvb/parse";
 import { bvbImportDetails, readGradeField, readProvenance, parseAndStoreImport } from "@/lib/bvb/store";
 import { isMissingSchemaError, pool } from "@/lib/db";
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
       status: "completed",
       extractionStatus: stored.document.extraction_status,
       profileReadiness: stored.profileReadiness,
-      profile: stored.document,
+      profile: bvbV31Artifact(stored.document, []),
       ...bvbImportDetails(stored.document),
     }, { status: 201 });
   } catch (error) {

@@ -1,8 +1,8 @@
-import { tierForGrade } from "../sofi-adapter";
+import { tierForGrade, type SofiModuleResult } from "../sofi-adapter";
 import { runRecommendationPipeline, type SofiAudit } from "../sofi-pipeline";
 import { clarificationRouteConstraints, clarificationSignalKinds, validateBvbClarifications, type BvbClarificationFact } from "./bvb-clarification";
 import { BVB_IMPORT_CONTRACT, bvbScaleGroups, readBvbScales, validateBvbImport, type BvbImport, type BvbScaleGroup } from "./bvb-import";
-import { BVB_V31_REVIEW, type BvbV31Readiness } from "./bvb-import-v31";
+import { BVB_V31_REVIEW, deriveBvbV31Readiness } from "./bvb-import-v31";
 import { interpretBvbProfile, type BvbInterpretationOptions } from "./bvb-interpretation";
 import type { BvbSignalKind } from "./bvb-interpretation-schema";
 import type { Dossier, DossierAnswer } from "./dossier";
@@ -48,13 +48,12 @@ export function prepareBvbProfile(input: unknown, municipality?: string, options
   const complete = new Set(scoreBlocks.filter(({ fields }) => fields.every(({ value }) => value !== null)).map(({ group }) => group));
   const canInterpret = !["failed", "manual_review_required"].includes(source.extraction_status) &&
     source.assessment_type !== "unknown" && complete.size > 0;
-  let profileReadiness: BvbV31Readiness;
-  if (!canInterpret || clarification.status === "invalid") profileReadiness = "insufficient_data";
-  else if (!confirmed) profileReadiness = "needs_grade";
-  else if (clarification.status !== "complete" || source.clarification_status !== "completed") profileReadiness = "needs_clarification";
-  else profileReadiness = complete.has("interests") ? "ready" : "ready_limited";
+  const v31 = options.useV31Review || options.storedImport;
+  const profileReadiness = clarification.status === "invalid" ? "insufficient_data" : deriveBvbV31Readiness({
+    ...source, clarification_status: clarification.status === "complete" ? source.clarification_status : "pending",
+  });
   const meta = { valid: true as const, source, missingFields, profileReadiness };
-  if (options.useV31Review && source.profile_readiness !== profileReadiness) {
+  if (v31 && source.profile_readiness !== profileReadiness) {
     return { ...meta, valid: false as const, readiness: "not_ready" as const, reason: "profile_readiness_mismatch" };
   }
   if (source.extraction_status === "failed" || source.extraction_status === "manual_review_required") {
@@ -91,7 +90,7 @@ export function prepareBvbProfile(input: unknown, municipality?: string, options
       if (!highlighted) continue;
       answers.push({
         ref, source: "bvb_pdf", provenance: "bvb_pdf", question: label, questionId: `${group}.${key}`,
-        questionnaire: options.useV31Review ? BVB_V31_REVIEW.id : BVB_IMPORT_CONTRACT.id, selected: [label],
+        questionnaire: v31 ? BVB_V31_REVIEW.id : BVB_IMPORT_CONTRACT.id, selected: [label],
         signalType: group === "learning_profiles" ? "education_context" : "interest",
       });
     }
@@ -116,11 +115,10 @@ export function prepareBvbProfile(input: unknown, municipality?: string, options
 
   const querySignals = answers.filter(({ usage }) => usage !== "ranking").length;
   // Keep reduced inputs research-only while minimum sufficiency is being agreed.
-  const completeForRecommendations = options.useV31Review ? profileReadiness === "ready"
-    : source.extraction_status === "parsed" && completeScoreBlocks === 3;
-  const readiness = completeForRecommendations && querySignals >= 2 ? "ready" : "limited";
+  const readiness = (v31 ? profileReadiness === "ready"
+    : source.extraction_status === "parsed" && completeScoreBlocks === 3 && querySignals >= 2) ? "ready" : "limited";
   const warnings = [...(clarification.ignoredText ? ["untrusted_clarification_text_ignored"] : []),
-    ...(readiness === "limited" ? ["preliminary_bvb_profile"] : [])];
+    ...(readiness === "limited" ? [v31 ? "limited_profile" : "preliminary_bvb_profile"] : [])];
   const dossier: Dossier = {
     student: { tier: tierForGrade(grade), grade, municipality: routeMunicipality, in_region: isCoveredMunicipality(routeMunicipality) },
     answers, constraints: clarificationRouteConstraints(clarification.facts), emptyShare: 0, warnings, origin: "bvb_pdf",
@@ -141,16 +139,23 @@ export async function runBvbAssessment(input: unknown, options: BvbInterpretatio
   if (!("profile" in prepared) || !prepared.profile) return { ...prepared, recommendation: null, interpretation: null };
   const { profile } = prepared;
   const interpretation = await interpretBvbProfile(profile, options);
-  let recommendation = profile.readiness === "ready" || options.allowPreliminary === true
+  const recommendation = profile.readiness === "ready" || options.allowPreliminary === true
     ? await runRecommendationPipeline(profile.dossier, options.recommendationAudit,
       interpretation.status === "interpreted" ? interpretation.interpretation.profileSummary : undefined)
     : null;
   const preliminary = profile.readiness === "limited";
-  if (preliminary && recommendation?.hypotheses) {
-    recommendation = { ...recommendation, hypotheses: recommendation.hypotheses.map((hypothesis) =>
+  return { ...prepared, interpretation,
+    recommendation: preliminary && recommendation ? limitBvbHypotheses(recommendation) : recommendation, preliminary };
+}
+
+export function limitBvbHypotheses(result: SofiModuleResult): SofiModuleResult {
+  return {
+    ...result,
+    hypotheses: result.hypotheses?.map((hypothesis) =>
       (hypothesis.match_strength ?? hypothesis.matchStrength) === "strong"
         ? { ...hypothesis, match_strength: "moderate", ...(hypothesis.matchStrength && { matchStrength: "moderate" }) }
-        : hypothesis) };
-  }
-  return { ...prepared, interpretation, recommendation, preliminary };
+        : hypothesis),
+    warnings: [...new Set([...(result.warnings ?? []), "limited_profile"])],
+    disclaimer: "Часть данных отчёта отсутствует. Гипотезы предварительные и опираются на доступные ответы.",
+  };
 }

@@ -309,7 +309,9 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
         [
           { role: "system", content: (await buildPrompt(tier)) + (external
             ? "\nПрофиль из БвБ. Используй интерпретацию профиля, стиль работы и самоотчёт об опыте как контекст. Доказательства бери из переданных исходных сигналов. Сошлись хотя бы на одном поисковом доказательстве самой профессии. Говори о том, что ученику интересно или что он пробовал, и не утверждай, что он уже умеет это делать. Оставь trial_ids и program_ids пустыми. Маршрут подбирает отдельный этап."
-            : "") },
+            : "") + (dossier.warnings.includes("limited_profile")
+              ? "\nДанные отчёта неполны. Отметь предварительный характер гипотез и не используй match_strength strong."
+              : "") },
           {
             role: "user",
             content: JSON.stringify({

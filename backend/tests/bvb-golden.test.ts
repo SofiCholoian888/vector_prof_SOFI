@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-import { prepareStoredBvbProfile } from "../lib/bvb/adapter.ts";
+import { bvbV31Artifact, prepareStoredBvbProfile } from "../lib/bvb/adapter.ts";
+import { validateBvbImport } from "../lib/ai/bvb-import.ts";
 import type { BvbImportDocument } from "../lib/bvb/contract.ts";
 import { parseBvbPdf } from "../lib/bvb/parse.ts";
 import { readLearningProfiles } from "../lib/bvb/parse-radar.ts";
@@ -103,7 +104,11 @@ test("six redacted BvB PDFs match the golden numeric contract", { skip: availabl
       { questionId: "agent_q5_format", answer: ["any"] },
       { questionId: "agent_q6_constraints", answer: ["no_constraints"] },
     ], "Екатеринбург");
-    assert.equal(prepared?.readiness, profileMissing ? "limited" : "ready", `grade ${example.grade} AI readiness`);
+    assert.equal(parsed.schema_version, "0.3.1");
+    assert.equal(parsed.profile_readiness, "needs_clarification");
+    const artifact = validateBvbImport(bvbV31Artifact(parsed, []), { useV31Review: true });
+    assert.ok(artifact.valid, JSON.stringify(artifact));
+    assert.equal(prepared?.readiness, "ready", `grade ${example.grade} AI readiness`);
     if (prepared && "profile" in prepared && prepared.profile) {
       assert.equal(prepared.profile.dossier.origin, "bvb_pdf");
       assert.deepEqual(prepared.profile.source.learning_profiles, parsed.learning_profiles);
