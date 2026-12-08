@@ -1,11 +1,13 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { assertNoMockEmbeddingsInProduction } from "../lib/ai/runtime-guards.ts";
 import { pool } from "../lib/db.ts";
 import { startGenerationWorker } from "../lib/generation-worker.ts";
 import { limitedPipeline } from "../lib/limited-pipeline.ts";
 
 async function main() {
+  assertNoMockEmbeddingsInProduction();
   const stop = startGenerationWorker({
     query: (sql, params) => pool.query(sql, params),
     connect: () => pool.connect(),

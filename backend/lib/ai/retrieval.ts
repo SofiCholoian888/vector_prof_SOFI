@@ -265,6 +265,8 @@ export async function retrieve(
   dossier: Dossier,
   options: { deadlineAt?: number; auditAggregation?: "mean2" | "dedup" } = {}
 ): Promise<RetrievalResult> {
+  assertNoMockEmbeddingsInProduction();
+  const isMock = isMockEmbeddingsEnabled();
   const queries = buildQueries(dossier);
   if (queries.length === 0) {
     return {
@@ -279,7 +281,7 @@ export async function retrieve(
       uncoveredAnswerRefs: [],
       mode: selectRetrievalMode({
         queryCount: 0,
-        mockEmbeddings: process.env.USE_MOCK_EMBEDDINGS === "true",
+        mockEmbeddings: isMock,
         vectorsUsable: false,
         semanticAvailable: false,
       }),
@@ -305,7 +307,7 @@ export async function retrieve(
     catalogVersionMatches: indexIsCurrent,
     recordedModel: recorded.conflict ? null : recorded.model,
     configuredModel,
-    allowMock: process.env.USE_MOCK_EMBEDDINGS === "true",
+    allowMock: isMock,
     vectors: indexIsCurrent ? index.entries.map((entry) => entry.vector) : [],
   });
   const entries = indexIsCurrent
@@ -334,8 +336,6 @@ export async function retrieve(
   const evidenceMap = new Map<string, Set<string>>(); // ID -> Set of refs
   const warnings = new Set<string>();
   const uncoveredAnswerRefs = new Set<string>();
-  assertNoMockEmbeddingsInProduction();
-  const isMock = isMockEmbeddingsEnabled();
   let semanticAvailable = vectorsUsable && isMock;
   let queryVectors: number[][] = [];
   let embeddingDurationMs: number | null = null;
@@ -356,7 +356,7 @@ export async function retrieve(
   }
   const embeddingQueryTexts = allQueryTexts.map((text) => formatEmbeddingQuery(text, queryMode));
   if (!indexIsCurrent) warnings.add("catalog_index_stale_lexical_fallback");
-  else if (recorded.conflict && process.env.USE_MOCK_EMBEDDINGS !== "true") warnings.add("catalog_index_model_conflict_lexical_fallback");
+  else if (recorded.conflict && !isMock) warnings.add("catalog_index_model_conflict_lexical_fallback");
   else if (!vectorsUsable) warnings.add("catalog_index_model_unverified_lexical_fallback");
   if (vectorsUsable && isMock) {
     try {

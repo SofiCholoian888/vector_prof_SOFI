@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createAccountApi, createMemoryAccountStore } from "../lib/auth/account-api.ts";
 import { spawnSync } from "node:child_process";
 
-import { createEmailDelivery, DeliveryError, emailTransportPlan, productionDeliveryReady, smtpExchange, smtpReplyComplete, type EmailMessage } from "../lib/auth/email-delivery.ts";
+import { createEmailDelivery, deliverReportEmail, DeliveryError, emailTransportPlan, productionDeliveryReady, smtpExchange, smtpReplyComplete, type EmailMessage } from "../lib/auth/email-delivery.ts";
 import { NextRequest } from "next/server";
 
 const message: EmailMessage = { to: "student@example.test", purpose: "verify", code: "123456" };
@@ -42,6 +42,20 @@ test("email transport stays closed in production until http or smtp is configure
     SMTP_USER: "vector@example.test",
     SMTP_PASSWORD: "app-password",
   }), true);
+});
+
+test("explicit file delivery cannot report codes or PDF mail sent in production", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "vector-production-mail-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const env = { NODE_ENV: "production", AUTH_EMAIL_TRANSPORT: "file", AUTH_EMAIL_FILE_DIR: directory };
+  assert.equal(emailTransportPlan(env).transport, "unconfigured");
+  assert.equal(emailTransportPlan({ ...env, NODE_ENV: "development", RAILWAY_ENVIRONMENT_NAME: "Production" }).transport, "unconfigured");
+  await assert.rejects(() => createEmailDelivery(env).send(message), DeliveryError);
+  await assert.rejects(() => deliverReportEmail(env, {
+    ...message, purpose: "report",
+    attachment: { filename: "vector-route.pdf", contentType: "application/pdf", bytes: Buffer.from("%PDF-test") },
+  }), DeliveryError);
+  assert.deepEqual(fs.readdirSync(directory), []);
 });
 
 test("http delivery retries and does not put the code into the error", async () => {
@@ -183,7 +197,6 @@ test("smtp report attachment keeps the pdf and does not print the password", asy
 test("file transport stores a report pdf without sending smtp", async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "vector-report-"));
   const pdf = Buffer.from("%PDF-1.4 local-report");
-  const { deliverReportEmail } = await import("../lib/auth/email-delivery.ts");
   await deliverReportEmail({
     NODE_ENV: "test",
     AUTH_EMAIL_TRANSPORT: "file",

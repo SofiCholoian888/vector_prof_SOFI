@@ -3,6 +3,8 @@ import { embeddedGenerationWorkerEnabled, embeddedGenerationWorkerConcurrency } 
 export async function register() {
   // Next.js compiles this literal positive runtime guard out of the Edge bundle.
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { assertNoMockEmbeddingsInProduction } = await import("./lib/ai/runtime-guards");
+    assertNoMockEmbeddingsInProduction();
     const { logRuntimeConfig } = await import("./lib/runtime-config");
     logRuntimeConfig();
     const { startSmtpProbeOnce } = await import("./lib/auth/email-delivery");

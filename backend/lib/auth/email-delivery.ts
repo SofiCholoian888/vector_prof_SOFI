@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
+import { isProductionRuntime } from "../runtime-environment.ts";
 
 export type EmailPurpose = "verify" | "reset" | "login" | "report";
 
@@ -67,7 +68,7 @@ export function emailTransportPlan(env: NodeJS.ProcessEnv): EmailPlan {
       secure: env.SMTP_SECURE === "true",
     };
   }
-  if (requested === "file" || (!requested && env.NODE_ENV !== "production")) {
+  if (!isProductionRuntime(env) && (requested === "file" || !requested)) {
     return { transport: "file", directory: (env.AUTH_EMAIL_FILE_DIR ?? "").trim() || path.join(process.cwd(), ".auth-dev-outbox") };
   }
   return { transport: "unconfigured", reason: "email transport is not configured" };

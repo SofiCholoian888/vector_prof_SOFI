@@ -7,6 +7,7 @@ The backend service builds from `/backend` and runs `npm run db:migrate` before 
 Не печатать значения секретов. `SESSION_SECRET` кодом ownership **не читается**.
 
 Production включает проверку владельца сессии (`NODE_ENV=production`), даже без `SESSION_PROOF_ENFORCED`.
+Backend и Worker отклоняют запуск с `USE_MOCK_EMBEDDINGS=true` в production. Для почты production доступны HTTP или SMTP. Файловый транспорт предназначен для локальных тестов.
 
 - `SESSION_PROOF_SECRET` — не короче 32 байт UTF-8. Без неё `POST /api/track/select` и генерация отвечают `503 Session ownership is not configured`.
 - `DATABASE_URL`

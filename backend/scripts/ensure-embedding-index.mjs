@@ -2,8 +2,10 @@ import fs from "node:fs/promises";
 import { validateFreezeEmbeddingIndex } from "../lib/ai/freeze-embedding.ts";
 
 import { assessEmbeddingIndex, embeddingStartupPlan } from "../lib/ai/index-contract.ts";
+import { assertNoMockEmbeddingsInProduction } from "../lib/ai/runtime-guards.ts";
 import { loadRuntimeCatalog } from "../lib/runtime-catalog.ts";
 
+assertNoMockEmbeddingsInProduction();
 const runtime = loadRuntimeCatalog();
 const catalog = runtime.catalog;
 const configuredModel = (process.env.LLM_EMBEDDINGS_MODEL || "").trim();
