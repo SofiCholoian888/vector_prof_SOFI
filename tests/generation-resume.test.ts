@@ -53,6 +53,9 @@ test("the idempotency key is stored before the first POST and 202 does not look 
       assert.equal(store.values.has("vector-generation-request-own"), true);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
+    if (path.endsWith("/api/diagnostic/submit")) {
+      return new Response(JSON.stringify({ diagnosticId: "55555555-5555-4555-8555-555555555555" }), { status: 201 });
+    }
     if (path.endsWith("/api/recommendations/generate")) {
       const stored = JSON.parse(String(store.values.get("vector-generation-request-own")));
       return new Response(JSON.stringify({ requestId: stored.requestId, jobStatus: "running", status: "in_progress", retryAfterMs: 1 }), { status: 202 });
@@ -212,6 +215,9 @@ test("polling timeout and an HTML 502 keep the same request id", async () => {
   const restore = install(store);
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) {
+      return new Response(JSON.stringify({ diagnosticId: "55555555-5555-4555-8555-555555555555" }), { status: 201 });
+    }
     if (String(url).endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({ requestId: "ignored", jobStatus: "running", status: "in_progress", retryAfterMs: 1 }), { status: 202 });
     }
@@ -263,6 +269,9 @@ test("a missing diagnostic does not settle the request or start another generati
   globalThis.fetch = async (url) => {
     const path = String(url);
     calls.push(path);
+    if (path.endsWith("/api/diagnostic/submit")) {
+      return new Response(JSON.stringify({ diagnosticId: "55555555-5555-4555-8555-555555555555" }), { status: 201 });
+    }
     if (path.endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({
         error: "Complete the diagnostic before generating recommendations",
@@ -293,6 +302,9 @@ test("a confirmed failed job can be retried with a new request id", async () => 
   const restore = install(store);
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) {
+      return new Response(JSON.stringify({ diagnosticId: "55555555-5555-4555-8555-555555555555" }), { status: 201 });
+    }
     if (String(url).endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({ error: "AI service request failed", details: { jobStatus: "failed", errorCode: "pipeline_failed" } }), { status: 502 });
     }

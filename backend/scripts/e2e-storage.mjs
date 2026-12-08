@@ -38,15 +38,6 @@ function check(name, condition, extra = "") {
   }
 }
 
-function checkStatus(name, result, expected) {
-  const allowed = Array.isArray(expected) ? expected : [expected];
-  check(
-    name,
-    allowed.includes(result.status),
-    `HTTP ${result.status} ${result.json?.error ?? ""}`.trim()
-  );
-}
-
 function sameAnswers(left, right) {
   const a = [...(left ?? [])].sort((x, y) =>
     String(x.questionId).localeCompare(String(y.questionId))

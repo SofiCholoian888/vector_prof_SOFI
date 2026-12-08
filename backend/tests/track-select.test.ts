@@ -103,7 +103,7 @@ test("invalid school grades are rejected without writing a profile", async () =>
 
 test("an expired session is not renewed and a mode conflict stays closed", async () => {
   const expired = createDb();
-  expired.query = async (sql, params = []) => {
+  expired.query = async (sql) => {
     if (sql.includes("INSERT INTO sessions")) return { rowCount: 0, rows: [] };
     if (sql.includes("expired")) return { rowCount: 1, rows: [{ expired: true, session_mode: "own" }] };
     throw new Error(`Unexpected SQL: ${sql}`);

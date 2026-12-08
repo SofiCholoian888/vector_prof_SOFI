@@ -195,7 +195,7 @@ test("public text drops an address and a bvb marker", () => {
   assert.equal(publicLine("смотри source_result_url"), null);
 });
 
-function catalogFor(stepId: string): NormalizedCatalog {
+function catalogFor(): NormalizedCatalog {
   return {
     version: "freeze-152",
     built_at: "2026-11-22",
@@ -229,7 +229,7 @@ test("a later diagnosis B is not attached to a route saved after diagnosis A", a
     profession_title: null,
     completed: [],
     saved_ids: [],
-  }, catalogFor("step_001"));
+  }, catalogFor());
   const report = buildPersonalReportLines(model).map((line) => line.text).join("\n");
   assert.match(report, /Рекомендация A/);
   assert.equal(report.includes("Рекомендация B"), false);
@@ -261,7 +261,7 @@ test("editing route A after diagnosis B still does not attach recommendation B",
     profession_title: null,
     completed: [0],
     saved_ids: ["step_001"],
-  }, catalogFor("step_001"));
+  }, catalogFor());
   const report = buildPersonalReportLines(model).map((line) => line.text).join("\n");
   assert.equal(seen.every((item) => String(item.bound) === "2026-11-30T10:00:00.000Z"), true);
   assert.match(report, /Рекомендация A/);
@@ -287,7 +287,7 @@ test("a route without created_at does not guess the latest recommendation", asyn
     profession_title: null,
     completed: [],
     saved_ids: [],
-  }, catalogFor("step_001"));
+  }, catalogFor());
   const report = buildPersonalReportLines(model).map((line) => line.text).join("\n");
   assert.equal(boundReads, 0);
   assert.equal(model.recommendation, null);

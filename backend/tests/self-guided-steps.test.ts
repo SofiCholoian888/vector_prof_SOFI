@@ -139,8 +139,9 @@ test("Iteration 5.1 candidate preserves every Freeze link and all 304 instructio
   const { readFileSync } = await import("node:fs");
   const { createHash } = await import("node:crypto");
   const raw = readFileSync(new URL("../../docs/source/an05/iteration-5.1/candidate-overlay.json", import.meta.url));
-  assert.equal(createHash("sha256").update(raw).digest("hex"), "61d3408ca9c01f05b73f827e1a4fceab17b2967c1c943ba6c90c1c63b2c21a2b");
-  const overlay = JSON.parse(raw.toString("utf8"));
+  const normalized = raw.toString("utf8").replace(/\r\n?/g, "\n");
+  assert.equal(createHash("sha256").update(normalized).digest("hex"), "61d3408ca9c01f05b73f827e1a4fceab17b2967c1c943ba6c90c1c63b2c21a2b");
+  const overlay = JSON.parse(normalized);
   const candidate = an05SelfGuidedCatalog();
   const freeze = selfGuidedCatalog();
   assert.equal(candidate.size,152);
@@ -165,6 +166,7 @@ test("additional review preserves source and corrects both phonetic instructions
   const raw=readFileSync(new URL("../../docs/source/an05/iteration-5.1/candidate-overlay.json",import.meta.url),"utf8");
   const patch=readFileSync(new URL("../../docs/source/an05/iteration-5.1/reviewed-patch.json",import.meta.url),"utf8");
   const result=applyAn05ReviewPatch(raw,patch);
+  assert.equal(applyAn05ReviewPatch(raw.replace(/\r\n?/g,"\n").replace(/\n/g,"\r\n"),patch),result);
   assert.equal(createHash("sha256").update(result).digest("hex"),"8f2801d127f684b1aeec0671862941e8dd60cfe522e6d44a3b00a1d1f3fdef7a");
   const before=JSON.parse(raw),after=JSON.parse(result);assert.deepEqual(before.profession_first_steps,after.profession_first_steps);
   assert.deepEqual(after.self_guided_steps.filter((row:Record<string,unknown>,i:number)=>JSON.stringify(row)!==JSON.stringify(before.self_guided_steps[i])).map((row:{step_id:string})=>row.step_id),["step_029"]);

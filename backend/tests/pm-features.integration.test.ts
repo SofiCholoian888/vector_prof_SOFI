@@ -20,8 +20,8 @@ import { requireExistingSession } from '../lib/session.ts';
 // Real PostgreSQL engine in WASM; no production connection or AI charges.
 test('PM features: migrations, owner isolation, retries, quotas, provider errors, PDF and feedback',async()=>{
  const db=new PGlite();
- const q=async(sql:string,args?:unknown[])=>{const r=await db.query(sql,args);return {rows:r.rows as any[],rowCount:r.rows.length || r.affectedRows || 0};};
- (globalThis as any).pgPool={query:q,connect:async()=>({query:q,release(){}})};
+ const q=async(sql:string,args?:unknown[])=>{const r=await db.query(sql,args);return {rows:r.rows as unknown as Array<Record<string,unknown>>,rowCount:r.rows.length || r.affectedRows || 0};};
+ Reflect.set(globalThis,"pgPool",{query:q,connect:async()=>({query:q,release(){}})});
  process.env.SESSION_PROOF_SECRET='local-test-only-'.repeat(4);
  process.env.SESSION_PROOF_ENFORCED='true';
  process.env.ASSISTANT_ENABLED='true';process.env.ASSISTANT_DAILY_LIMIT='60';process.env.ASSISTANT_RETENTION_DAYS='30';
@@ -39,7 +39,10 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
  const profession=loadRuntimeCatalog().catalog.professions[0].profession_id;
  const requestId=randomUUID();
  const cookie=`vector_auth_session=${token}; vector_csrf=${csrf}; ${sessionProofCookieName(session)}=${issueSessionProof(session)}`;
- const req=(body:any,opts:{cookie?:string;csrf?:string;url?:string;method?:string}={})=>new NextRequest(opts.url??'http://localhost/api/profession-assistant/message',{method:opts.method??'POST',headers:{cookie:opts.cookie??cookie,'x-csrf-token':opts.csrf??csrf,'x-session-id':session,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const req=(body:unknown,opts:{cookie?:string;csrf?:string;url?:string;method?:string}={})=>{
+  const serialized=body===undefined?undefined:JSON.stringify(body);
+  return new NextRequest(opts.url??'http://localhost/api/profession-assistant/message',{method:opts.method??'POST',headers:{cookie:opts.cookie??cookie,'x-csrf-token':opts.csrf??csrf,'x-session-id':session,'content-type':'application/json'},...(serialized===undefined?{}:{body:serialized})});
+ };
  const authOnlyCookie=`vector_auth_session=${token}; vector_csrf=${csrf}`;
  const restored=await requireExistingSession(req(undefined,{method:'GET',cookie:authOnlyCookie}));
  assert.ok(!('error' in restored),'a second browser needs only the account login');
@@ -178,7 +181,7 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   assert.equal((await feedback(req({...fb,request_id:randomUUID(),clarity:6}))).status,422);
   assert.equal((await feedback(req({...fb,request_id:randomUUID(),route_id:badRoute}))).status,404);
   await q('DELETE FROM accounts WHERE id=$1',[account]);assert.equal((await q('SELECT * FROM assistant_conversations')).rowCount,0);assert.equal((await q('SELECT * FROM assistant_messages')).rowCount,0);
- }finally{OpenAICompatibleClient.prototype.chat=original;delete (globalThis as any).pgPool;await db.close();}
+ }finally{OpenAICompatibleClient.prototype.chat=original;Reflect.deleteProperty(globalThis,"pgPool");await db.close();}
 });
 
 test('freeze validator rejects duplicated coverage and wrong model even if counts match',()=>{

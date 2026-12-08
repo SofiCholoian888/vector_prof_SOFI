@@ -172,7 +172,7 @@ test('unaccepted or mismatched canary always preserves rules; control group is s
  const chosen=owners.find(k=>canarySelected(k,canarySettings(base)))!;
  const control=owners.find(k=>!canarySelected(k,canarySettings(base)))!;
  assert.ok(chosen&&control);
- const response=(accepted=true,model_version='candidate',contract_version='1.1')=>async(_url:any,options?:RequestInit)=>{
+ const response=(accepted=true,model_version='candidate',contract_version='1.1')=>async(_url:RequestInfo|URL,options?:RequestInit)=>{
   const body=JSON.parse(String(options?.body));
   assert.equal('ownerKey' in body,false);assert.equal('owner_key' in body,false);
   return Response.json({label:'out_of_domain',action:'redirect',confidence:.9,latency_ms:2,accepted,model_version,contract_version});

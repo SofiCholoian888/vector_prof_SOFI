@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { once } from "node:events";
 import test from "node:test";
 import { OpenAICompatibleClient } from "../lib/ai/llm/openaiCompatible.ts";
 import { resetCircuitBreaker } from "../lib/ai/llm/circuitBreaker.ts";
 
-async function mockGateway(handler: (request: any, response: any, count: number) => void) {
+async function mockGateway(handler: (request: IncomingMessage, response: ServerResponse, count: number) => void) {
   let count = 0;
   const server = createServer((req, res) => {
     if (req.url !== "/v1/chat/completions") { res.writeHead(404).end(); return; }
@@ -23,7 +23,7 @@ async function mockGateway(handler: (request: any, response: any, count: number)
 }
 
 async function withClient(
-  handler: (request: any, response: any, count: number) => void,
+  handler: (request: IncomingMessage, response: ServerResponse, count: number) => void,
   run: (client: OpenAICompatibleClient, requests: () => number) => Promise<void>
 ) {
   const gateway = await mockGateway(handler);

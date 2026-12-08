@@ -14,7 +14,7 @@ export type An05SelfGuidedStep = SelfGuidedStep & {
 
 const CANDIDATE_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/source/an05/iteration-5.1/candidate-overlay.json");
 const REVIEW_PATCH_PATH=path.join(path.dirname(CANDIDATE_PATH),"reviewed-patch.json");
-const digest=(bytes:string|Buffer)=>createHash("sha256").update(bytes).digest("hex");
+const digest=(bytes:string|Buffer)=>createHash("sha256").update(typeof bytes==="string"?bytes.replace(/\r\n?/g,"\n"):bytes.toString("utf8").replace(/\r\n?/g,"\n")).digest("hex");
 
 // Preserve original Excel-derived overlay; apply only the two reviewed instruction texts.
 export function applyAn05ReviewPatch(raw:string,patchRaw:string):string {

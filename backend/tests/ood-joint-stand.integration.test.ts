@@ -10,7 +10,7 @@ import { assistantPost } from "../lib/assistant-api.ts";
 import { issueSessionProof, sessionProofCookieName } from "../lib/session-proof.ts";
 import { OpenAICompatibleClient } from "../lib/ai/llm/openaiCompatible.ts";
 import { enqueueGenerationJob, completeGenerationJob, generationInputHash } from "../lib/generation-jobs.ts";
-import { runGenerationOnce } from "../lib/generation-worker.ts";
+import { runGenerationOnce, type WorkerDeps } from "../lib/generation-worker.ts";
 import { KEYED_RECOMMENDATION_INSERT_SQL } from "../lib/sofi-generate.ts";
 import { getPool } from "../lib/db.ts";
 import { readMetrics } from "../lib/observe.ts";
@@ -83,7 +83,7 @@ test("isolated mixed workload: real OOD shadow and PostgreSQL, worker and stubbe
   for(const input of inputs.slice(0,20))assert.equal((await enqueueGenerationJob(()=>pool.connect(),q,input)).kind,"owned");
   let release!:()=>void;const hold=new Promise<void>(resolve=>{release=resolve;});
   let entered=0;let active=0;let peak=0;let finished=0;
-  const workerDeps={query:q,connect:()=>pool.connect(),pipeline:async()=>{throw Error("real pipeline forbidden");},generate:async({job,deps}:any)=>{
+  const workerDeps={query:q,connect:()=>pool.connect(),pipeline:async()=>{throw Error("real pipeline forbidden");},generate:async({job,deps}:Parameters<NonNullable<WorkerDeps["generate"]>>[0])=>{
     entered++;active++;peak=Math.max(peak,active);
     await hold;
     const saved=await deps.query(KEYED_RECOMMENDATION_INSERT_SQL,[job.sessionId,"Стенд","[]",[],"Дальше","[]","stand",null,null,null,"retrieval_only","{}",job.id]);

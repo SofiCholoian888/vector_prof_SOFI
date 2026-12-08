@@ -75,7 +75,7 @@ export default function Home() {
     }
     setSessionId(sid);
     restoreSession(sid);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- restore only on mount; its inline helper is recreated after state updates.
 
   // Метод восстановления сессии
   const restoreSession = async (sid: string) => {
