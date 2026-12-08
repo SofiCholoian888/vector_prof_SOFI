@@ -295,7 +295,8 @@ export async function executeGenerate(input: {
     };
   }
 
-  const diagnostic = input.bvbImportId ? { rowCount: 0, rows: [] } : await input.deps.query(
+  const bvbImportId = input.bvbImportId ?? parsedBody.data.importId;
+  const diagnostic = bvbImportId ? { rowCount: 0, rows: [] } : await input.deps.query(
     `SELECT
        d.id,
        json_agg(
@@ -310,24 +311,28 @@ export async function executeGenerate(input: {
      JOIN diagnostic_answers da
        ON da.diagnostic_id = d.id
      WHERE d.session_id = $1
+     ${parsedBody.data.diagnosticId ? "AND d.id = $2" : ""}
      GROUP BY d.id, d.submitted_at
      ORDER BY d.submitted_at DESC
      LIMIT 1`,
-    [input.sessionId]
+    parsedBody.data.diagnosticId ? [input.sessionId, parsedBody.data.diagnosticId] : [input.sessionId]
   );
   let diagnosticRow = diagnostic.rows[0];
   let bvbImport: unknown;
   let bvbMode = false;
+  if (!diagnostic.rowCount && parsedBody.data.diagnosticId) {
+    return { ok: false, status: 409, error: "Complete the diagnostic before generating recommendations", details: { code: "diagnostic_required" } };
+  }
   if (!diagnostic.rowCount) {
     let imported;
     try {
       imported = await input.deps.query(
         `SELECT id, profile, clarification_status, extraction_status, created_at
          FROM bvb_imports
-         WHERE session_id = $1 ${input.bvbImportId ? "AND id = $2" : ""}
+         WHERE session_id = $1 ${bvbImportId ? "AND id = $2" : ""}
          ORDER BY created_at DESC
          LIMIT 1`,
-        input.bvbImportId ? [input.sessionId, input.bvbImportId] : [input.sessionId],
+        bvbImportId ? [input.sessionId, bvbImportId] : [input.sessionId],
       );
     } catch (error) {
       if (!isMissingSchemaError(error)) throw error;
@@ -336,9 +341,9 @@ export async function executeGenerate(input: {
     if (!imported.rowCount) {
       return {
         ok: false,
-        status: 409,
+        status: bvbImportId ? 404 : 409,
         error: "Complete the diagnostic before generating recommendations",
-        details: { code: "diagnostic_required" },
+        details: { code: bvbImportId ? "import_not_found" : "diagnostic_required" },
       };
     }
     const importedRow = imported.rows[0] ?? {};

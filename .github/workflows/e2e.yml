@@ -48,6 +48,33 @@ jobs:
           node-version: '22'
           cache: npm
 
+      # Non-load, read-only smoke check against the explicitly approved target.
+      # Never send cookies, session IDs, secrets, or AI generation requests.
+      - name: Target production public read-only smoke
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'JS'
+          const base = 'https://vectorprof-production.up.railway.app';
+          let failed = false;
+          for (const [path,check] of [
+            ['/', async r => r.ok && (r.headers.get('content-type') || '').includes('text/html')],
+            ['/api/health', async r => r.ok && (await r.json()).database === 'connected'],
+            ['/api/demo/students', async r => { const p=await r.json(); return r.ok && p.count === 15 && p.data?.length === 15; }],
+          ]) {
+            const start=performance.now();
+            try {
+              const r=await fetch(base+path,{signal:AbortSignal.timeout(15000),redirect:'error',cache:'no-store'});
+              const ok=await check(r); await r.body?.cancel().catch(()=>{});
+              console.log(JSON.stringify({kind:'production_public_smoke',path,status:r.status,ok,elapsedMs:Math.round(performance.now()-start)}));
+              failed ||= !ok;
+            } catch (e) {
+              console.log(JSON.stringify({kind:'production_public_smoke',path,ok:false,error:e?.cause?.code || e?.name || 'unknown'}));
+              failed=true;
+            }
+          }
+          if (failed) process.exitCode=1;
+          JS
+
       - name: Install frontend
         run: npm ci
       - name: Install backend

@@ -346,6 +346,7 @@ export async function generateDemoWithBackend(input: {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (input.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     try {
+      let generationBody: { diagnosticId: string } | { importId: string };
       if (input.bvbImportId) {
         const response = await request<unknown>(importPath(input.bvbImportId, "clarifications"), session, { answers: input.clarificationAnswers });
         const saved = parseImportBody(response);
@@ -355,16 +356,23 @@ export async function generateDemoWithBackend(input: {
         }
         savedBvb = saved;
         storage.setItem(BVB_REVIEW_KEY, `${session}:${input.bvbImportId}`);
+        generationBody = { importId: input.bvbImportId };
       } else {
-        await request("/api/diagnostic/submit", session, { answers });
-        await request("/api/clarification/submit", session, { answers: input.clarificationAnswers });
+        const diagnostic = await request<{ diagnosticId: string }>("/api/diagnostic/submit", session, {
+          answers, clarificationAnswers: input.clarificationAnswers,
+        });
+        if (typeof diagnostic.diagnosticId !== "string" || !diagnostic.diagnosticId) {
+          settleGenerationRequest(scope, storage);
+          throw new Error("Сервер не подтвердил сохранение диагностики");
+        }
+        generationBody = { diagnosticId: diagnostic.diagnosticId };
       }
       const requestId = openGenerationRequest(scope, storage);
       const response = await fetchImpl(`${API_BASE}/api/recommendations/generate`, {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-Session-ID": session, "Idempotency-Key": requestId },
-        body: JSON.stringify(input.bvbImportId ? { bvbImportId: input.bvbImportId } : {}),
+        body: JSON.stringify(generationBody),
         signal: input.signal,
       });
       if (response.status === 410) {

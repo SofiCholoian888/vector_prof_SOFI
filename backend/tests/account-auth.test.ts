@@ -195,6 +195,25 @@ test("login attempts are limited and missing registration settings fail closed",
   assert.equal(blocked.status, 503);
   assert.equal((await blocked.json() as { error: string }).error, "registration_not_configured");
 
+  const productionClosed = createAccountApi({
+    store,
+    env: {
+      NODE_ENV: "production",
+      AUTH_REGISTRATION_ENABLED: "true",
+      AUTH_CHALLENGE_SECRET: "pepper-at-least-thirty-two-bytes-ok",
+      AUTH_EMAIL_TRANSPORT: "smtp",
+      SMTP_HOST: "smtp.mail.ru",
+      SMTP_PORT: "465",
+      SMTP_SECURE: "true",
+    },
+    now: () => clock.now,
+  });
+  const noFrom = await productionClosed.register(request("http://localhost/api/auth/register", {
+    body: { email: "smtp@example.test", password: PASSWORD },
+  }));
+  assert.equal(noFrom.status, 503);
+  assert.equal((await noFrom.json() as { error: string }).error, "registration_not_configured");
+
   const deletion = await api.remove(request("http://localhost/api/account", {
     method: "DELETE",
     body: { password: PASSWORD },
@@ -562,11 +581,11 @@ test("one code can be confirmed only once under concurrent requests", async () =
   }))).status, 200);
 });
 
-test('registration boundary: 7 characters rejected, 8 accepted; code works before ten minutes', async()=>{
+test('registration boundary: 9 characters rejected, 10 accepted; code works before ten minutes', async()=>{
  const store=createMemoryAccountStore();const clock={now:new Date('2026-11-29T10:00:00Z')};const codes:string[]=[];
  const api=createAccountApi({store,env,now:()=>clock.now,deliver:async(_email,_purpose,code)=>{codes.push(code);}});
- assert.equal((await api.register(request('http://localhost/api/auth/register',{body:{email:'boundary@example.test',password:'1234567'}}))).status,400);
- assert.equal((await api.register(request('http://localhost/api/auth/register',{body:{email:'boundary@example.test',password:'12345678'}}))).status,202);
+ for(const length of [8,9,129]) assert.equal((await api.register(request('http://localhost/api/auth/register',{body:{email:'boundary@example.test',password:'x'.repeat(length)}}))).status,400);
+ assert.equal((await api.register(request('http://localhost/api/auth/register',{body:{email:'boundary@example.test',password:'1234567890'}}))).status,202);
  clock.now=new Date(clock.now.getTime()+10*60*1000-1);
  assert.equal((await api.verify(request('http://localhost/api/auth/verify',{body:{email:'boundary@example.test',code:codes[0]}}))).status,200);
 });
@@ -702,4 +721,23 @@ test("postgres account deletion deletes owned sessions instead of unlinking them
   assert.match(source, /DELETE FROM auth_challenges WHERE account_id = \$1 OR email = \$2/);
   assert.match(source, /DELETE FROM audit_events/);
   assert.match(source, /DELETE FROM accounts WHERE id = \$1/);
+});
+
+
+test("injected shared auth budget survives recreation of the account API", async () => {
+  const store = createMemoryAccountStore();
+  const hits = new Map<string, number>();
+  const consumeAuthLimit = async (key: string, _seconds: number, max: number) => {
+    const count = hits.get(key) ?? 0;
+    if (count >= max) return false;
+    hits.set(key, count + 1);
+    return true;
+  };
+  for (let i = 0; i < 6; i++) {
+    const api = createAccountApi({ store, env, consumeAuthLimit });
+    const result = await api.login(request("http://localhost/api/auth/login", {
+      body: { email: "budget@example.test", password: PASSWORD },
+    }));
+    assert.equal(result.status, i < 5 ? 401 : 429);
+  }
 });

@@ -2,7 +2,7 @@ import type { PdfLine } from "./route-pdf.ts";
 import { findSelfGuidedStep } from "./self-guided-steps.ts";
 import type { NormalizedCatalog } from "./ai/catalog.ts";
 import type { DbQuery } from "./recommendation-view.ts";
-import { LATEST_RECOMMENDATION_SQL } from "./recommendation-view.ts";
+import { ROUTE_BOUND_RECOMMENDATION_SQL } from "./recommendation-view.ts";
 
 export type ReportTier = "junior" | "middle" | "senior" | "unknown";
 
@@ -14,6 +14,7 @@ export type SavedOpportunity = {
   url?: string;
   kind: "program" | "trial" | "step" | "club" | "profession" | "other";
   detail?: string;
+  unpublished?: boolean;
 };
 
 export type ReportHypothesis = {
@@ -295,7 +296,7 @@ export function buildPersonalReportLines(model: PersonalReportModel): PdfLine[] 
   if (!recommendation) {
     push(lines, "Сохранённой рекомендации для этой сессии нет.");
   } else {
-    push(lines, `Сохранена: ${recommendation.createdAt}. Это последняя рекомендация сессии маршрута, не новый расчёт.`);
+    push(lines, `Сохранена: ${recommendation.createdAt}. Это рекомендация до следующей диагностики после создания маршрута, не новый расчёт.`);
     if (tier === "junior") {
       push(lines, "Карточки профессий для 1–5 класса в отчёт не входят.");
     } else if (!recommendation.hypotheses.length) {
@@ -356,6 +357,7 @@ export function buildPersonalReportLines(model: PersonalReportModel): PdfLine[] 
   for (const step of steps) {
     push(lines, step.label, step.url);
     if (step.detail) push(lines, step.detail);
+    if (step.unpublished) push(lines, "Задание сохранено, но в школьный каталог не опубликовано.");
   }
 
   push(lines, "Следующие действия");
@@ -408,6 +410,10 @@ export async function resolveSavedRouteItems(query: DbQuery, savedIds: string[],
     const program = catalog.education_programs.find((item) => item.program_id === key);
     const trial = catalog.trials.find((item) => item.trial_id === key);
     const step = findSelfGuidedStep(id);
+    if (!step && /^step_(?:\d{3}|demo_prof_\d{3,4})$/i.test(id)) {
+      saved.push({ id, kind: "step", label: "Самостоятельное задание пока недоступно", unpublished: true });
+      continue;
+    }
     const legacy = program || trial || step ? {} : await legacySaved(query, id);
     if (program || id.startsWith("program:")) {
       const url = httpUrl(program?.organization?.website ?? legacy.url);
@@ -443,18 +449,34 @@ export async function loadPersonalReportModel(
   catalog: NormalizedCatalog,
 ): Promise<PersonalReportModel> {
   const sessionId = String(route.session_id);
-  const diagnosticResult = await query(
-    `SELECT d.submitted_at, COUNT(a.id)::int AS answer_count
+  const routeCreatedAt = typeof route.created_at === "string" && route.created_at.trim()
+    ? route.created_at
+    : route.created_at instanceof Date
+      ? route.created_at.toISOString()
+      : null;
+  const empty = { rowCount: 0, rows: [] as Array<Record<string, unknown>> };
+  const diagnosticResult = routeCreatedAt
+    ? await query(
+        `SELECT d.submitted_at, COUNT(a.id)::int AS answer_count
      FROM diagnostics d
      LEFT JOIN diagnostic_answers a ON a.diagnostic_id = d.id
      WHERE d.session_id = $1
+       AND $2::timestamptz IS NOT NULL
+       AND d.submitted_at < COALESCE(
+         (SELECT MIN(later.submitted_at) FROM diagnostics later
+          WHERE later.session_id = $1 AND later.submitted_at > $2),
+         'infinity'::timestamptz
+       )
      GROUP BY d.id, d.submitted_at
      ORDER BY d.submitted_at DESC
      LIMIT 1`,
-    [sessionId],
-  );
+        [sessionId, routeCreatedAt],
+      )
+    : empty;
   const diagnosticRow = diagnosticResult.rows[0];
-  const recommendationResult = await query(LATEST_RECOMMENDATION_SQL, [sessionId]);
+  const recommendationResult = routeCreatedAt
+    ? await query(ROUTE_BOUND_RECOMMENDATION_SQL, [sessionId, routeCreatedAt])
+    : empty;
   const names = new Map(catalog.professions.map((profession) => [profession.profession_id, profession.name]));
   const recommendation = assembleRecommendation(recommendationResult.rows[0] ?? null, (id) => names.get(id) ?? null);
   const grade = gradeOf(route.school_grade);

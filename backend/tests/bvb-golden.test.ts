@@ -53,7 +53,7 @@ test("six redacted BvB PDFs match the golden numeric contract", { skip: availabl
   const golden = JSON.parse(readFileSync(goldenPath, "utf8")) as { examples: GoldenExample[] };
   assert.equal(golden.examples.length, 6);
   for (const example of golden.examples) {
-    const bytes = readFileSync(`${aliceDir}/BVB_grade_${example.grade}_sample_redacted.pdf`);
+    const bytes = readFileSync(fixturePdf(example.grade));
     const parsed = await parseBvbPdf({
       bytes,
       declaredType: "application/pdf",

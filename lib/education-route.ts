@@ -6,7 +6,7 @@ import {
 } from "./session-store";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SAVED_ID = /^(?:profession:prof_\d{3,4}|program:prog_\d{3,4}|program:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|prog_\d{3,4}|trial_\d{3,4}|step_\d{3}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
+const SAVED_ID = /^(?:profession:prof_\d{3,4}|program:prog_\d{3,4}|program:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|prog_\d{3,4}|trial_\d{3,4}|step_(?:\d{3}|demo_prof_\d{3,4})|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 
 export const ROUTE_UNSYNCED_NOTICE = "Маршрут сохранён на этом устройстве и ещё не синхронизирован.";
 export const ROUTE_CONFLICT_NOTICE = "На сервере более новая версия маршрута. Изменения на этом устройстве сохранены и не заменили её. Нажми «Сохранить мою версию», чтобы записать их поверх сервера, или «Оставить серверную версию».";
@@ -52,9 +52,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-export function routeStorageKey(scope: SessionScope, professionId: string | null): string {
+export function routeStorageKey(scope: SessionScope, professionId: string | null, sessionId?: string | null): string {
   const owner = scope.mode === "demo" ? `demo-${scope.studentId}` : "own";
-  return `vector-route-v2-${owner}-${professionId || "none"}`;
+  // Never reuse an unattributed legacy draft for a different session.
+  const identity = sessionId && UUID.test(sessionId) ? sessionId.toLowerCase() : "unbound";
+  return `vector-route-v3-${owner}-${identity}-${professionId || "none"}`;
 }
 
 export function unifiedRouteStorageKey(scope: SessionScope, storage: Pick<Storage, "getItem">): string {
@@ -62,7 +64,7 @@ export function unifiedRouteStorageKey(scope: SessionScope, storage: Pick<Storag
 }
 
 export function legacyRouteStorageKey(storageKey: string): string {
-  return storageKey.replace("vector-route-v2-", "vector-route-v2-legacy-");
+  return storageKey.replace(/^vector-route-v([23])-/, "vector-route-v$1-legacy-");
 }
 
 export function professionKeyFor(professionId: string | null): string {

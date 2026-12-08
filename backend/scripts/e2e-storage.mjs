@@ -1,8 +1,10 @@
+import { createLiveApiClient, assertAuthorizedTestTarget } from "./live-api-client.mjs";
 import { loadLocalEnv } from "./load-env.mjs";
 
 loadLocalEnv();
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+assertAuthorizedTestTarget(BASE);
 const sessionA = crypto.randomUUID();
 const sessionB = crypto.randomUUID();
 
@@ -23,28 +25,8 @@ const DIAGNOSTIC_ANSWERS = [
 let passed = 0;
 let failed = 0;
 
-function headers(sessionId) {
-  return {
-    "Content-Type": "application/json",
-    "X-Session-ID": sessionId,
-  };
-}
-
-async function api(method, path, sessionId, body) {
-  const response = await fetch(`${BASE}${path}`, {
-    method,
-    headers: sessionId ? headers(sessionId) : { "Content-Type": "application/json" },
-    body: method === "GET" || body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await response.text();
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = { raw: text.slice(0, 200) };
-  }
-  return { status: response.status, json };
-}
+const apiClient = createLiveApiClient(BASE);
+const api = apiClient.request;
 
 function check(name, condition, extra = "") {
   if (condition) {
@@ -76,8 +58,7 @@ function sameAnswers(left, right) {
 }
 
 console.log(`E2E storage against ${BASE}`);
-console.log(`sessionA=${sessionA}`);
-console.log(`sessionB=${sessionB}`);
+
 
 const health = await api("GET", "/api/health");
 check("health connected", health.status === 200 && health.json?.database === "connected", `HTTP ${health.status}`);
@@ -96,7 +77,7 @@ check("400 invalid UUID", badUuid.status === 400);
 const emptyAnswers = await api("POST", "/api/diagnostic/submit", sessionA, { answers: [] });
 check(
   "422 empty diagnostic before session or invalid payload",
-  emptyAnswers.status === 422 || emptyAnswers.status === 404
+  [403, 404, 422].includes(emptyAnswers.status)
 );
 
 const trackA = await api("POST", "/api/track/select", sessionA, { trackType: "explore" });
@@ -111,7 +92,7 @@ check("create session B", trackB.status === 200);
 const missingSession = await api("POST", "/api/diagnostic/submit", crypto.randomUUID(), {
   answers: DIAGNOSTIC_ANSWERS,
 });
-check("404 diagnostic without session", missingSession.status === 404);
+check("diagnostic without session is denied", [403, 404].includes(missingSession.status));
 
 const diagnosticA = await api("POST", "/api/diagnostic/submit", sessionA, {
   answers: DIAGNOSTIC_ANSWERS,
@@ -146,13 +127,17 @@ check(
 );
 
 const foreignDiag = await api("GET", "/api/diagnostic/latest", sessionB);
+if (health.json?.sessionOwnership === true) {
+  const noProof = await createLiveApiClient(BASE).request("GET", "/api/diagnostic/latest", sessionA);
+  check("known UUID without proof is denied", noProof.status === 403);
+}
 check("session B does not see session A diagnostic", foreignDiag.status === 404);
 
-const generateA = await api("POST", "/api/recommendations/generate", sessionA, {});
-const generateOk = generateA.status === 201;
+const generateA = await apiClient.generate(sessionA);
+const generateOk = [200, 201].includes(generateA.status);
 check(
   generateOk
-    ? "generate recommendations HTTP 201"
+    ? "generate recommendations completed"
     : `generate recommendations not successful HTTP ${generateA.status}`,
   generateOk,
   generateA.json?.error ? String(generateA.json.error) : ""

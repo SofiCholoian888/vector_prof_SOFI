@@ -213,3 +213,46 @@ test("five supported professions are retained, even in one industry, without fil
   assert.deepEqual(short.hypotheses.map(({ profession_id }) => profession_id), ["prof_005"]);
   assert.deepEqual((await postprocess(raw, { ...sharedContext, tier: "1-5" })).hypotheses, []);
 });
+
+
+for (const mode of ["soft", "mmr", undefined] as const) {
+  test(`postprocess permits five distinct professions from one industry (${mode ?? "default"})`, async () => {
+    const ids = ["prof_001", "prof_002", "prof_003", "prof_004", "prof_005", "prof_006"];
+    const ctx = context({
+      auditDiversification: mode,
+      candidatesMap: Object.fromEntries(ids.map((id) => [id, candidate(id, id)])),
+      retrievalScores: Object.fromEntries(ids.map((id, index) => [id, 1 / (index + 1)])),
+    });
+    const result = await postprocess(ids.map(hypothesis), ctx);
+    assert.deepEqual(result.hypotheses.map((item) => item.profession_id), ids.slice(0, 5));
+    assert.deepEqual(result.hypotheses.map((item) => item.rank), [1, 2, 3, 4, 5]);
+  });
+}
+
+test("duplicate profession IDs do not occupy separate recommendation slots", async () => {
+  const result = await postprocess(
+    [hypothesis("prof_001"), hypothesis("prof_001"), hypothesis("prof_002")],
+    context({})
+  );
+  assert.deepEqual(result.hypotheses.map((item) => item.profession_id), ["prof_001", "prof_002"]);
+  assert.ok(result.warnings.includes("duplicate_profession"));
+});
+
+
+test("MMR fills remaining slots with distinct evidenced professions even for identical RIASEC profiles", async () => {
+  const ids = ["prof_001", "prof_002", "prof_003", "prof_004", "prof_005"];
+  const ctx = context({
+    auditDiversification: "mmr",
+    candidatesMap: Object.fromEntries(ids.map(id => [id, { ...candidate(id, id), riasec_profile: { R: 1, I: 1 } }])),
+    retrievalScores: Object.fromEntries(ids.map((id, index) => [id, 1 / (index + 1)])),
+  });
+  const result = await postprocess(ids.map(hypothesis), ctx);
+  assert.deepEqual(result.hypotheses.map(item => item.profession_id), ids);
+  assert.ok(!result.warnings.includes("insufficient_profession_hypotheses"));
+});
+
+test("short output is reported without adding unsupported professions", async () => {
+  const result = await postprocess([hypothesis("prof_001")], context({}));
+  assert.equal(result.hypotheses.length, 1);
+  assert.ok(result.warnings.includes("insufficient_profession_hypotheses"));
+});

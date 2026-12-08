@@ -1,8 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { assistantMonitor } from "@/lib/assistant-monitor";
 import { readChatGateway } from "@/lib/ai/gateway-env";
 import { query } from "@/lib/db";
-import { sessionProofEnforced } from "@/lib/session";
+import { productionDeliveryReady, smtpProbeStatus } from "@/lib/auth/email-delivery";
+import { registrationOpen } from "@/lib/auth/account-api";
+import { sessionProofConfigured, sessionProofEnforced } from "@/lib/session";
 import { logEvent } from "@/lib/observe";
+import { missingProductionConfig } from "@/lib/runtime-config";
+import { embeddedGenerationWorkerEnabled } from "@/lib/generation-capacity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +17,8 @@ function aiConfigured() {
   return readChatGateway(process.env) !== null;
 }
 
-export async function GET() {
+export async function GET(request:NextRequest) {
+  if(request?.nextUrl.searchParams.get("assistant_metrics")==="1")return assistantMonitor(request);
   try {
     await query("SELECT 1");
     return NextResponse.json({
@@ -25,8 +31,13 @@ export async function GET() {
       aiConfigured: aiConfigured(),
       readiness: {
         sessionProofEnforced: sessionProofEnforced(),
+        sessionProofConfigured: sessionProofConfigured(),
+        registrationOpen: registrationOpen(process.env),
+        emailDeliveryReady: productionDeliveryReady(process.env),
+        smtpConnectivity: smtpProbeStatus(),
+        missingConfigNames: missingProductionConfig(),
         embeddingsConfigured: Boolean(process.env.LLM_EMBEDDINGS_MODEL),
-        generationWorker: "external-process",
+        generationWorker: embeddedGenerationWorkerEnabled() ? "embedded" : process.env.GENERATION_WORKER_ENABLED === "true" ? "external-process" : "disabled",
         rateLimit: "database-budgets-and-per-process",
       },
     });
@@ -40,8 +51,13 @@ export async function GET() {
         aiConfigured: aiConfigured(),
         readiness: {
           sessionProofEnforced: sessionProofEnforced(),
+          sessionProofConfigured: sessionProofConfigured(),
+          registrationOpen: registrationOpen(process.env),
+          emailDeliveryReady: productionDeliveryReady(process.env),
+        smtpConnectivity: smtpProbeStatus(),
+          missingConfigNames: missingProductionConfig(),
           embeddingsConfigured: Boolean(process.env.LLM_EMBEDDINGS_MODEL),
-          generationWorker: "external-process",
+          generationWorker: embeddedGenerationWorkerEnabled() ? "embedded" : process.env.GENERATION_WORKER_ENABLED === "true" ? "external-process" : "disabled",
           rateLimit: "database-budgets-and-per-process",
         },
       },

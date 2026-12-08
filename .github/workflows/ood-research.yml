@@ -1,0 +1,53 @@
+name: OOD offline research and review kit
+on:
+  pull_request:
+    paths:
+      - 'ml/ood/**'
+      - '.github/workflows/ood-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned research dependencies
+        run: python -m pip install -r ml/ood/research/requirements.txt
+      - name: Prepare review kit and test human review tooling
+        run: |
+          python ml/ood/research/challenge_kit.py --output /tmp/ood-review
+          python ml/ood/research/challenge_human_review.py self-test
+          cp ml/ood/research/REVIEW_GUIDE.md /tmp/ood-review/REVIEW_GUIDE.md
+      - name: Audit and train two offline candidates
+        run: python ml/ood/research/next_experiment.py --output /tmp/ood-research
+      - name: Real local HTTP protocol and 200 calls
+        run: python ml/ood/research/check_service.py --artifact /tmp/ood-research --requests 200 --output /tmp/ood-research/http-check.json
+      - name: Local HTTP load matrix 1–500 clients
+        run: python ml/ood/research/load_matrix.py --artifact /tmp/ood-research --output /tmp/ood-research/load-matrix.json
+      - name: Independent quality gate self-test and missing-evidence check
+        run: |
+          python ml/ood/research/release_quality.py --self-test
+          python ml/ood/research/release_quality.py --output /tmp/ood-research/release-quality.json
+      - name: Acceptance report (must stay unapproved without independent Challenge)
+        run: python ml/ood/research/acceptance.py --results /tmp/ood-research --external ml/ood/research/mixed/external.jsonl.gz --output /tmp/ood-research/acceptance.json
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ood-research-evidence
+          path: /tmp/ood-research
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ood-independent-review-kit
+          path: /tmp/ood-review
+          if-no-files-found: warn

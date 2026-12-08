@@ -3,7 +3,13 @@ import test from "node:test";
 
 import { adapterKeepsAbsentMeasuresNull, bvbDiagnosticAnswers, prepareStoredBvbProfile } from "../lib/bvb/adapter.ts";
 import { checkBvbClarifications } from "../lib/bvb/clarifications.ts";
-import type { BvbImportDocument } from "../lib/bvb/contract.ts";
+import {
+  ENVIRONMENT_KEYS,
+  INTEREST_KEYS,
+  LEARNING_PROFILE_KEYS,
+  type BvbImportDocument,
+} from "../lib/bvb/contract.ts";
+import { deriveBvbV31Readiness } from "../lib/bvb/v31.ts";
 import { profileReadiness } from "../lib/bvb/store.ts";
 import { limitBvbHypotheses } from "../lib/ai/bvb-profile-adapter.ts";
 import { adaptSofiResult } from "../lib/sofi-adapter.ts";
@@ -78,39 +84,47 @@ test("limited BvB advice persists a numeric cap, a warning and a disclaimer", ()
   assert.match(adapted.aiPayload.disclaimer ?? "", /предварительные/u);
 });
 
-function document(): BvbImportDocument {
-  return {
-    schema_version: "0.1.0-draft",
-    contract_status: "review-v2-not-approved",
+function document(overrides: Partial<BvbImportDocument> = {}): BvbImportDocument {
+  const base: BvbImportDocument = {
+    schema_version: "0.3.1",
+    schema_id: "urn:vector:bvb:import:v3.1:2026-11-27",
     source: { system: "bilet_v_budushchee", document_type: "print_to_pdf", sample_or_upload_id: "t", file_name: null, page_count: 1 },
-    student_context: { grade: 8, grade_provenance: "confirmed_by_user" },
+    student_context: { grade: 8, grade_provenance: "confirmed_by_user", municipality: null },
     assessment_type: "Мои интересы",
     extraction_status: "parsed",
-    environments: { agrarian: null, social: null, safety: 7.5, comfort: null, smart: null, business: null, creative: null, industrial: null, health: null },
-    learning_profiles: { information_technology: null, humanities: null, economics: null, technical: null, arts_aesthetics: null, natural_sciences: null, defense_sports: null, physics_math: null },
-    interests: { technology: null, nature: null, creativity: null, communication: null, business: null, helping: null, information: null, science: null, craft: null, protection: null },
+    environments: Object.fromEntries(ENVIRONMENT_KEYS.map((key) => [key, key === "safety" ? 7.5 : 5])),
+    learning_profiles: Object.fromEntries(LEARNING_PROFILE_KEYS.map((key) => [key, 6])),
+    interests: Object.fromEntries(INTEREST_KEYS.map((key) => [key, key === "technology" ? 9 : 4])),
     recommended_environments: ["safety"],
     environment_recommendation_status: "recommended",
     profile_recommendation_status: "undifferentiated",
-    ugsn_recommendations: [],
+    ugsn_recommendations: [{ code: "09.00.00", name: "Информатика", similarity: 0.8, occupation_examples: [] }],
     additional_education_recommendations: [],
     interest_descriptions: [],
     riasec: null,
     student_skill_levels: null,
     academic_performance_and_abilities: null,
+    profile_readiness: "needs_clarification",
     clarification_status: "pending",
     clarification_answers: [],
-    missing_fields: [],
+    missing_fields: ["riasec", "student_skill_levels", "academic_performance_and_abilities"],
     review_notes: [],
+    extraction_notes: [],
   };
+  const merged = { ...base, ...overrides };
+  return { ...merged, profile_readiness: deriveBvbV31Readiness(merged) };
 }
 
 test("the Sofi adapter does not invent RIASEC, skills or academic performance", () => {
-  const source = document();
+  const source = document({
+    environments: Object.fromEntries(ENVIRONMENT_KEYS.map((key) => [key, key === "safety" ? 7.5 : null])),
+    learning_profiles: Object.fromEntries(LEARNING_PROFILE_KEYS.map((key) => [key, null])),
+    interests: Object.fromEntries(INTEREST_KEYS.map((key) => [key, null])),
+  });
   const answers = bvbDiagnosticAnswers(source);
   assert.equal(adapterKeepsAbsentMeasuresNull(source), true);
   assert.equal(answers.some((item) => item.questionId === "bvb_environment_safety" && item.answer === 7.5), true);
-  assert.equal(answers.some((item) => String(item.questionId).includes("agrarian")), false);
+  assert.equal(answers.some((item) => item.questionId === "bvb_environment_agrarian"), false);
   assert.equal(answers.every((item) => item.questionnaire === "bvb_import"), true);
 });
 
@@ -135,7 +149,7 @@ test("generation is refused until the six BvB clarifications are complete", asyn
       throw new Error("pipeline must not run");
     },
   };
-  const outcome = await executeGenerate({ sessionId: "22222222-2222-4222-8222-222222222222", body: {}, deps });
+  const outcome = await executeGenerate({ sessionId: "22222222-2222-4222-8222-222222222222", body: { importId: "11111111-1111-4111-8111-111111111111" }, deps });
   assert.equal(outcome.ok, false);
   if (!outcome.ok) {
     assert.equal(outcome.status, 409);
@@ -179,7 +193,7 @@ test("a completed BvB import reaches the typed AI pipeline without replacing a q
       throw new Error("stop-before-model");
     },
   };
-  const outcome = await executeGenerate({ sessionId: "22222222-2222-4222-8222-222222222222", body: {}, deps });
+  const outcome = await executeGenerate({ sessionId: "22222222-2222-4222-8222-222222222222", body: { importId: "11111111-1111-4111-8111-111111111111" }, deps });
   assert.equal(outcome.ok, false);
   if (!outcome.ok) assert.equal(outcome.status, 502);
   assert.equal(pipelineCalls, 1);

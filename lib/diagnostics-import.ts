@@ -155,6 +155,10 @@ export function importErrorText(status: number, code?: string): string {
       return "PDF защищён паролем. Сохрани копию без пароля и загрузи её.";
     case "unsupported_media_type":
       return "Сервер принимает только PDF. Проверьте формат файла и выберите документ заново.";
+    case "password_protected":
+      return "PDF защищён паролем. Сохрани документ без защиты и загрузи заново.";
+    case "empty_pdf":
+      return "PDF пустой. Выбери исходный отчёт.";
     case "corrupted_pdf":
       return "Файл повреждён и не читается. Откройте его на устройстве или скачайте документ заново.";
     case "not_bvb_document":
@@ -163,11 +167,19 @@ export function importErrorText(status: number, code?: string): string {
       return "В PDF нет текстового слоя — похоже, это скан. Импорт возможен только для текстовых документов.";
     case "file_too_large":
       return `Файл больше ${formatBytes(IMPORT_LIMITS.maxBytes)} или в нём больше ${IMPORT_LIMITS.maxPages} страниц.`;
+    case "source_file_expired":
+      return "Исходный PDF не хранится на сервере. Выбери файл и загрузи его заново.";
+    case "grade_required":
+    case "grade_invalid":
+    case "grade_conflict":
+      return "Проверь класс: импорт поддерживает 6–11 классы. Если класс изменился, начни новый импорт.";
     case "rate_limited":
       return "Слишком много попыток импорта. Подождите немного и повторите.";
     default:
       break;
   }
+  if (status === 401) return "Не удалось подтвердить сессию. Войди в аккаунт или начни диагностику заново.";
+  if (status === 403 || status === 410) return "Сессия недоступна или истекла. Начни диагностику заново.";
   if (status === 413) return `Файл слишком большой: до ${formatBytes(IMPORT_LIMITS.maxBytes)} и до ${IMPORT_LIMITS.maxPages} страниц.`;
   if (status === 415) return "Сервер принимает только PDF.";
   if (status === 422) return "Документ не удалось разобрать. Проверьте файл или пройдите анкету.";
@@ -176,19 +188,20 @@ export function importErrorText(status: number, code?: string): string {
 }
 
 const UNAVAILABLE_MESSAGE =
-  "Импорт PDF пока не включён на сервере. Ответы не потеряны — можно пройти обычную диагностику: это займёт несколько минут.";
+  "Импорт PDF временно недоступен. Попробуй позже или пройди обычную анкету.";
 
 /**
  * Ответ сервера → исход. 404/405/501/502/503 и не-JSON успешный ответ означают,
  * что функция ещё не развёрнута; выдавать их за ошибку пользователя нельзя.
  */
 export function readImportResponse(status: number, body: unknown, fallbackError?: string): ImportOutcome {
-  if ([404, 405, 501, 502, 503].includes(status)) {
+  if ([405, 501, 502, 503].includes(status)) {
     return { kind: "unavailable", message: UNAVAILABLE_MESSAGE };
   }
+  if (status === 404) return asRecord(body) ? {kind:"rejected",message:"Сессия или документ не найдены. Начни импорт заново."} : {kind:"unavailable",message:UNAVAILABLE_MESSAGE};
   // Тело с понятным SA-02 кодом важнее кода статуса: пользователю нужен совет.
   const maybeError = asRecord(body);
-  if (maybeError && typeof maybeError.code === "string") {
+  if (status >= 400 && maybeError && typeof maybeError.code === "string") {
     return {
       kind: "rejected",
       message: importErrorText(status, maybeError.code),

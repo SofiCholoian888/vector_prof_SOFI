@@ -46,26 +46,28 @@ const PDF_HEADER = [0x25, 0x50, 0x44, 0x46, 0x2d];
 
 export function assertPdfUpload(bytes: Uint8Array, declaredType?: string | null): void {
   if (bytes.byteLength === 0) {
-    throw new PdfReadError("empty_pdf", "PDF is empty", 422);
+    throw new PdfReadError("empty_pdf", "Файл PDF пустой. Загрузите исходный отчёт «Билета в будущее».", 422);
   }
   if (bytes.byteLength > IMPORT_LIMITS.maxBytes) {
-    throw new PdfReadError("file_too_large", "PDF exceeds the size limit", 413);
+    throw new PdfReadError("file_too_large", "PDF больше 10 МБ. Уменьшите файл или загрузите исходный отчёт.", 413);
   }
   const type = (declaredType ?? "").toLowerCase();
   if (type && type !== "application/pdf" && type !== "application/x-pdf" && type !== "application/octet-stream") {
-    throw new PdfReadError("unsupported_media_type", "Only PDF uploads are accepted", 415);
+    throw new PdfReadError("unsupported_media_type", "Принимается только PDF. Загрузите исходный файл отчёта «Билета в будущее».", 415);
   }
   const looksPdf = PDF_HEADER.every((byte, index) => bytes[index] === byte);
   if (!looksPdf) {
     throw new PdfReadError(
       type.includes("pdf") ? "corrupted_pdf" : "unsupported_media_type",
-      looksPdf ? "PDF is damaged" : "Only PDF uploads are accepted",
+      type.includes("pdf")
+        ? "PDF повреждён и не читается. Загрузите исходный файл, не скан и не архив."
+        : "Принимается только PDF. Загрузите исходный файл отчёта «Билета в будущее».",
       type.includes("pdf") ? 422 : 415,
     );
   }
   const head = Buffer.from(bytes.subarray(0, Math.min(bytes.byteLength, 4096))).toString("latin1");
   if (head.includes("/Encrypt")) {
-    throw new PdfReadError("password_protected", "Password-protected PDF is not supported", 422);
+    throw new PdfReadError("password_protected", "PDF с паролем не поддерживается. Сохраните отчёт без защиты и загрузите снова.", 422);
   }
 }
 
@@ -106,16 +108,16 @@ export async function readPdf(bytes: Uint8Array, declaredType?: string | null): 
     const name = error instanceof Error ? error.name : "";
     const message = error instanceof Error ? error.message : "";
     if (name === "PasswordException" || /password/i.test(message)) {
-      throw new PdfReadError("password_protected", "Password-protected PDF is not supported", 422);
+      throw new PdfReadError("password_protected", "PDF с паролем не поддерживается. Сохраните отчёт без защиты и загрузите снова.", 422);
     }
-    throw new PdfReadError("corrupted_pdf", "PDF is damaged", 422);
+    throw new PdfReadError("corrupted_pdf", "PDF повреждён и не читается. Загрузите исходный файл, не скан и не архив.", 422);
   }
 
   if (!Number.isInteger(document.numPages) || document.numPages < 1) {
-    throw new PdfReadError("empty_pdf", "PDF has no pages", 422);
+    throw new PdfReadError("empty_pdf", "В PDF нет страниц. Загрузите исходный отчёт «Билета в будущее».", 422);
   }
   if (document.numPages > IMPORT_LIMITS.maxPages) {
-    throw new PdfReadError("file_too_large", "PDF has too many pages", 413);
+    throw new PdfReadError("file_too_large", "В PDF больше 20 страниц. Загрузите исходный отчёт «Билета в будущее».", 413);
   }
 
   const items: PdfTextItem[] = [];
@@ -163,7 +165,11 @@ export async function readPdf(bytes: Uint8Array, declaredType?: string | null): 
 
   const textLength = items.reduce((sum, item) => sum + item.text.length, 0);
   if (textLength < 40) {
-    throw new PdfReadError("scan_not_supported", "PDF has no text layer", 422);
+    throw new PdfReadError(
+      "scan_not_supported",
+      "Это скан без текстового слоя. OCR не используется — загрузите исходный PDF «Билета в будущее», не фотографию.",
+      422,
+    );
   }
   return { pageCount: document.numPages, items, images };
 }

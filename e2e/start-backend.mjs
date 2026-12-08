@@ -45,6 +45,12 @@ env.GENERATION_STAND = "isolated";
 env.GENERATION_STAND_DATABASE_URL = standUrl;
 env.DATABASE_URL = standUrl;
 env.SESSION_PROOF_ENFORCED = "true";
+// Isolated workshop E2E: no external AI or OOD service calls, real PostgreSQL quotas.
+env.ASSISTANT_ENABLED = "true";
+env.ASSISTANT_RETENTION_DAYS = "30";
+env.ASSISTANT_OOD_MODE = "rules";
+env.ASSISTANT_EXTERNAL_SEARCH = "false";
+for(const key of ["ASSISTANT_OOD_URL","ASSISTANT_OOD_TOKEN","ASSISTANT_OOD_ACCEPTED_VERSION","ASSISTANT_SEARCH_URL","ASSISTANT_SEARCH_TOKEN"]) delete env[key];
 env.SESSION_PROOF_SECRET = "local-stand-e2e-proof-secret-32b";
 env.NODE_ENV = "development";
 env.PORT = "3100";

@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import { imageSize } from "@/lib/image-sizes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   accountErrorMessage,
@@ -21,7 +23,7 @@ import {
   type SessionCard,
 } from "@/lib/account-view";
 import type { AccountUser } from "@/lib/auth-api";
-import { adoptOwnSessionId } from "@/lib/session-store";
+import { adoptOwnSessionId, detachAccountSession } from "@/lib/session-store";
 import { useAuth } from "./AuthProvider";
 
 type Props = {
@@ -62,6 +64,7 @@ export function AccountCabinet({ onSignedOut }: Props) {
       setSelected((current) => (current ? normalized.sessions.find((item) => item.id === current.id) ?? null : null));
     } catch (caught) {
       if (isAccountApiError(caught) && (caught.status === 401 || caught.status === 410)) {
+        detachAccountSession();
         onSignedOut("Сессия входа истекла. Войди заново.");
         return;
       }
@@ -129,6 +132,7 @@ export function AccountCabinet({ onSignedOut }: Props) {
         return;
       }
     }
+    detachAccountSession(sessions.map(session => session.id));
     await refresh();
     onSignedOut();
   }
@@ -145,6 +149,7 @@ export function AccountCabinet({ onSignedOut }: Props) {
     try {
       await deleteAccount({ password: deletePassword });
       setDeletePassword("");
+      detachAccountSession(sessions.map(session => session.id));
       await refresh();
       onSignedOut("Аккаунт и связанные с ним данные удалены.");
     } catch (caught) {
@@ -201,7 +206,7 @@ export function AccountCabinet({ onSignedOut }: Props) {
             открыть их на другом устройстве.
           </p>
         </div>
-        <img src="/assets/mascots/snegurochka/snegurochka_greet_left.png" alt="Снегурочка приветствует" />
+        <Image src="/assets/mascots/snegurochka/snegurochka_greet_left.png" alt="" {...imageSize("/assets/mascots/snegurochka/snegurochka_greet_left.png")} sizes="(max-width: 660px) 90px, 185px" />
       </header>
 
       {(actionNotice || actionError) && (
@@ -324,9 +329,9 @@ export function AccountCabinet({ onSignedOut }: Props) {
                             className="pill outline small"
                             onClick={() => {
                               adoptOwnSessionId(session.id, { grade: session.grade });
-                              setActionNotice("Сессия выбрана для этого браузера. Открываем главную страницу…");
+                              setActionNotice("Открываем сохранённую диагностику…");
                               window.setTimeout(() => {
-                                window.location.href = "/";
+                                window.location.href = "/?resume=1";
                               }, 600);
                             }}
                           >

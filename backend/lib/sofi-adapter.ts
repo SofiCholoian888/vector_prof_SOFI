@@ -1,3 +1,4 @@
+import type { GenerationDiagnostics } from "./ai/generation-diagnostics.ts";
 import agePolicy from "../config/age_policy.json" with { type: "json" };
 
 import type { RawAnswer, StudentContext } from "./ai/dossier.ts";
@@ -108,6 +109,7 @@ export type SofiGenerationMeta = {
   catalogVersion: string | null;
   configVersion?: string | null;
   attempts?: number;
+  diagnostics?: GenerationDiagnostics;
 };
 
 export type SofiModuleResult = {
@@ -167,6 +169,7 @@ export type SofiAiPayload = {
     catalogVersion: string | null;
     configVersion: string | null;
     attempts: number;
+    diagnostics?: GenerationDiagnostics;
   } | null;
   hypotheses: SofiAiPayloadHypothesis[];
 };
@@ -379,6 +382,7 @@ export function adaptSofiResult(
         catalogVersion: result.generation.catalogVersion,
         configVersion: result.generation.configVersion ?? null,
         attempts: result.generation.attempts ?? 0,
+        ...(result.generation.diagnostics && { diagnostics: result.generation.diagnostics }),
       }
     : null;
 

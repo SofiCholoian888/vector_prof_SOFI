@@ -24,6 +24,24 @@ test("email transport stays closed in production until http or smtp is configure
     SMTP_PORT: "2525",
     SMTP_FROM: "vector@example.test",
   }).transport, "smtp");
+  assert.equal(productionDeliveryReady({
+    NODE_ENV: "production",
+    AUTH_EMAIL_TRANSPORT: "smtp",
+    SMTP_HOST: "smtp.mail.ru",
+    SMTP_PORT: "465",
+    SMTP_SECURE: "true",
+    SMTP_FROM: "vector@example.test",
+  }), false);
+  assert.equal(productionDeliveryReady({
+    NODE_ENV: "production",
+    AUTH_EMAIL_TRANSPORT: "smtp",
+    SMTP_HOST: "smtp.mail.ru",
+    SMTP_PORT: "465",
+    SMTP_SECURE: "true",
+    SMTP_FROM: "vector@example.test",
+    SMTP_USER: "vector@example.test",
+    SMTP_PASSWORD: "app-password",
+  }), true);
 });
 
 test("http delivery retries and does not put the code into the error", async () => {
@@ -207,4 +225,26 @@ test("smtp test command does not connect or print the password", () => {
   assert.equal(result.status, 0);
   assert.match(output, /не отправлялось/);
   assert.equal(output.includes("super-secret-value"), false);
+});
+
+
+test("external SMTP without TLS fails closed before any network or AUTH operation", async()=>{
+  const {checkSmtpConnectivity,deliverSmtpOnce}=await import("../lib/auth/email-delivery.ts");
+  const env={NODE_ENV:"production",AUTH_EMAIL_TRANSPORT:"smtp",SMTP_HOST:"smtp.mail.ru",SMTP_PORT:"587",SMTP_SECURE:"false",SMTP_FROM:"vector_codes@mail.ru",SMTP_USER:"mailer",SMTP_PASSWORD:"synthetic-secret"};
+  assert.equal(productionDeliveryReady(env),false);
+  let connected=false;
+  const result=await checkSmtpConnectivity(env,async()=>{connected=true;throw Error("must not connect");});
+  assert.equal(result.status,"failed");assert.equal(result.code,"tls");assert.equal(connected,false);
+  const plan=emailTransportPlan(env);assert.equal(plan.transport,"smtp");
+  if(plan.transport==="smtp")await assert.rejects(()=>deliverSmtpOnce(plan,message),(e:unknown)=>e instanceof DeliveryError&&e.category==="tls");
+});
+test("SMTP probe checks greeting and TLS-protected authentication without sending email",async()=>{
+  const {checkSmtpConnectivity}=await import("../lib/auth/email-delivery.ts");
+  const sent:string[]=[];let closed=false;
+  const env={NODE_ENV:"production",AUTH_EMAIL_TRANSPORT:"smtp",SMTP_HOST:"smtp.mail.ru",SMTP_PORT:"465",SMTP_SECURE:"true",SMTP_FROM:"vector_codes@mail.ru",SMTP_USER:"mailer",SMTP_PASSWORD:"synthetic-secret"};
+  const replies=["220 ready\r\n","250 hello\r\n","235 ok\r\n"];
+  const result=await checkSmtpConnectivity(env,async()=>({write:s=>sent.push(s),read:async()=>replies.shift()??"",close:()=>{closed=true;}}));
+  assert.equal(result.status,"ok");assert.equal(result.authenticated,true);assert.equal(result.senderMatchesExpected,true);assert.equal(closed,true);
+  assert.equal(sent.length,3);assert.match(sent[0],/^EHLO /);assert.match(sent[1],/^AUTH PLAIN /);assert.equal(sent[2],"QUIT\r\n");
+  assert.equal(sent.some(x=>/^(MAIL FROM|RCPT TO|DATA)/.test(x)),false);assert.equal(JSON.stringify(result).includes("synthetic-secret"),false);
 });

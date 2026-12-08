@@ -31,3 +31,13 @@ test("ETA — оценка ожидания начала, а не обещани
   assert.equal(approximateQueueWait(21,20,25),25);
   assert.equal(approximateQueueWait(180,20,25),200);
 });
+
+test("ETA учитывает занятые слоты, включая первую задачу при полной загрузке", () => {
+  assert.equal(approximateQueueWait(1, 20, 25, 20), 25);
+  assert.equal(approximateQueueWait(20, 20, 25, 20), 25);
+  assert.equal(approximateQueueWait(21, 20, 25, 20), 50);
+  assert.equal(approximateQueueWait(180, 20, 25, 20), 225);
+  assert.equal(approximateQueueWait(1, 20, 25, 19), 0);
+  assert.equal(approximateQueueWait(2, 20, 25, 19), 25);
+  assert.equal(approximateQueueWait(1, 20, 25, 30), 25);
+});

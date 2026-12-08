@@ -41,6 +41,7 @@ export const clarificationImages: Record<string,Record<string,string>> = {
     "time_limit": "/assets/questions/question_06/q06_answer_03.png",
     "location": "/assets/questions/question_06/q06_answer_04.png",
     "needs_helper": "/assets/questions/question_06/q06_answer_05.png",
+    "no_constraints": "/assets/mascots/leshii/leshii_wave_left.png",
   },
 };
 export function clarificationImage(questionId:string,optionValue:string):string|undefined {

@@ -4,6 +4,8 @@ import hmac
 import importlib.metadata
 import json
 import logging
+import math
+import re
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +26,34 @@ MAX_BODY = 65536
 
 class OodHTTPServer(ThreadingHTTPServer):
     request_queue_size = 32
+    # Bound connection threads independently of the eight inference slots.
+    # No extra worker or provider capacity is provisioned.
+    def __init__(self,*args,**kwargs):
+        self.connection_slots=BoundedSemaphore(32)
+        super().__init__(*args,**kwargs)
+
+    def process_request(self,request,client_address):
+        if not self.connection_slots.acquire(blocking=False):
+            try:
+                request.settimeout(.1)
+                body=b'{"error":"connection_capacity"}'
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "+str(len(body)).encode()+b"\r\nRetry-After: 1\r\n\r\n"+body)
+            except OSError:
+                pass
+            finally:
+                self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request,client_address)
+        except Exception:
+            self.connection_slots.release()
+            raise
+
+    def process_request_thread(self,request,client_address):
+        try:
+            super().process_request_thread(request,client_address)
+        finally:
+            self.connection_slots.release()
 
 
 class Classifier:
@@ -34,9 +64,16 @@ class Classifier:
                     "sklearn_version": importlib.metadata.version("scikit-learn")}
         if any(manifest.get(key) != value for key, value in expected.items()):
             raise ValueError("Artifact, catalog, schema or scikit-learn version mismatch")
+        if (type(manifest.get("accepted")) is not bool or type(manifest.get("context")) is not bool
+                or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}",str(manifest.get("model_version","")))
+                or not isinstance(manifest.get("temperature"),(int,float)) or not math.isfinite(manifest["temperature"]) or manifest["temperature"]<=0
+                or not isinstance(manifest.get("threshold"),(int,float)) or not 0<=manifest["threshold"]<=1):
+            raise ValueError("Invalid manifest policy fields")
         # Load only the artifact generated from this trusted checkout.
         self.model = joblib.load(path)
         self.manifest = manifest
+        if manifest.get("representation_version", "legacy") not in ("legacy", "context-v2"):
+            raise ValueError("Unsupported model representation")
         self.professions = catalog()
         if list(self.model.classes_) != manifest["labels"]:
             raise ValueError("Unexpected artifact labels")
@@ -63,14 +100,17 @@ class Classifier:
                 if not isinstance(value, str):
                     raise ValueError("invalid_history_value")
                 turns.append({"role": role, "content": value[:limit]})
-        row = {"question": question, "profession_name": self.professions[profession]["name"], "dialogue_history": turns}
-        scores = softmax(self.model.decision_function([text(row, self.manifest["context"])]) /
+        row = {"question": question, "profession_id": profession, "profession_name": self.professions[profession]["name"], "dialogue_history": turns}
+        scores = softmax(self.model.decision_function([text(row, self.manifest["context"], self.manifest.get("representation_version", "legacy"))]) /
                          self.manifest["temperature"], axis=1)
         picked = int(decide(scores, self.manifest["threshold"])[0])
         label = self.manifest["labels"][picked]
         return {"label": RUNTIME_LABEL[label], "action": RUNTIME_ACTION[label], "confidence": float(scores[0, picked]),
                 "model_version": self.manifest["model_version"], "accepted": self.manifest["accepted"],
-                "latency_ms": (perf_counter() - started)*1000}
+                "latency_ms": (perf_counter() - started)*1000,
+                "contract_version": "1.1", "decision_source": "local_ml",
+                "reason_code": "low_confidence" if scores[0].max() < self.manifest["threshold"] else "class_prediction",
+                "context_used": bool(turns)}
 
 
 def make_handler(classifier, token, slots):
@@ -95,7 +135,7 @@ def make_handler(classifier, token, slots):
             if self.path != "/health":
                 return self.respond(404, {"error": "not_found"})
             return self.respond(200, {"status": "ok", "model_version": classifier.manifest["model_version"],
-                                      "accepted": classifier.manifest["accepted"]})
+                                      "accepted": classifier.manifest["accepted"], "contract_version": "1.1"})
 
         def do_POST(self):
             if self.path != "/classify":
@@ -114,6 +154,9 @@ def make_handler(classifier, token, slots):
                 result = classifier.classify(json.loads(self.rfile.read(int(n))))
             except (ValueError, TimeoutError):
                 return self.respond(422, {"error": "invalid_input"})
+            except Exception as error:
+                LOG.warning("classifier_failure type=%s",type(error).__name__)
+                return self.respond(503, {"error": "classifier_unavailable"})
             finally:
                 slots.release()
             LOG.info("prediction label=%s model=%s elapsed_ms=%.2f",

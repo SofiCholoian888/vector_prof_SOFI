@@ -52,7 +52,7 @@ def run(corpus, results, challenge, external=None):
         imported = read_rows(challenge)
         topical = [r for r in imported if r["intent"] != "security" and r["security_label"] == "safe"]
         model, config = candidate.model, candidate.manifest
-        scores, pred = evaluate(model, topical, config["context"], config["temperature"], config["threshold"], detailed=True)
+        scores, pred = evaluate(model, topical, config["context"], config["temperature"], config["threshold"], detailed=True, representation=config.get("representation_version", "legacy"))
         report["challenge"] = {"status": "evaluated", **validated, "metrics": scores,
                                "topical_gates": gates(scores), "group_bootstrap_95pct": group_bootstrap(topical, pred),
                                "security_held_separately": len(imported) - len(topical)}

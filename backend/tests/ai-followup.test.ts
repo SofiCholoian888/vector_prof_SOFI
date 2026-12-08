@@ -72,7 +72,7 @@ test("optional metadata repair does not make unsupported evidence valid", async 
   }, [], context, Date.now() + 10000), /LLM_VALIDATION_FAILED.*A99/);
 });
 
-test("the senior pipeline keeps a long summary and its grounded hypothesis on the first attempt", async () => {
+test("the senior pipeline retains grounded output if a retry cannot add supported hypotheses", async () => {
   const prepared = prepareSofiInput({
     profile: { schoolGrade: 10, municipality: "Екатеринбург" },
     diagnosticAnswers: [
@@ -103,9 +103,9 @@ test("the senior pipeline keeps a long summary and its grounded hypothesis on th
       },
     },
   });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(result.generation?.mode, "llm");
-  assert.equal(result.generation?.attempts, 1);
+  assert.equal(result.generation?.attempts, 2);
   assert.equal(result.summary, longSeniorSummary);
   assert.equal(result.hypotheses?.[0]?.why, why);
   assert.ok(result.warnings?.includes("summary_sentence_too_long"));
@@ -273,4 +273,33 @@ test("removes leaked technical citation wording without replacing the explanatio
   assert.equal(result.attempts, 1);
   assert.equal(data.hypotheses[0].why, "Ответ указывает на интерес к ремонту. Инженер ищет причины поломок.");
   assert.deepEqual(data.hypotheses[0].evidence_refs, ["A1"]);
+});
+
+
+test("a short valid response gets one correction without losing the best valid answer", async () => {
+  const ids = ["prof_001", "prof_002", "prof_003", "prof_004", "prof_005"];
+  const ctx: ValidationContext = {
+    ...context,
+    catalogProfessionIds: new Set(ids),
+    candidateProfessionIds: new Set(ids),
+    candidateEvidenceRefs: Object.fromEntries(ids.map(id => [id, new Set(["A1"])])),
+    professionIndustryById: Object.fromEntries(ids.map(id => [id, "ind_001"])),
+  };
+  const full = { ...payload, path_note: "", industries: [], hypotheses: ids.map(profession_id => ({
+    ...payload.hypotheses[0], profession_id, activity_links: [], trial_ids: [], program_ids: [],
+  })) };
+  const short = { ...full, hypotheses: full.hypotheses.slice(0, 2) };
+  for (const failCorrection of [false, true]) {
+    let calls = 0;
+    const generated = await generateValidatedResponse({
+      async chat() {
+        calls++;
+        if (calls === 2 && failCorrection) throw new Error("LLM_FAILED_ALL_ATTEMPTS: ECONNABORTED");
+        return { text: JSON.stringify(calls === 1 ? short : full), latencyMs: 1 };
+      },
+    }, [], ctx, Date.now() + 10000);
+    assert.equal(calls, 2);
+    assert.ok("hypotheses" in generated.validation.data);
+    assert.equal(generated.validation.data.hypotheses.length, failCorrection ? 2 : 5);
+  }
 });

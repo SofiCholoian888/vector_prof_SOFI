@@ -57,12 +57,12 @@ async function applyMigrationsAfterBvb(pool: { connect: () => Promise<{ query: (
         throw error;
       }
     }
-    const reportMigrationIndex = applied.indexOf("018_report_email.sql");
-    assert.ok(reportMigrationIndex >= 2);
-    assert.deepEqual(applied.slice(reportMigrationIndex - 2, reportMigrationIndex), [
-      "016_account_deletion.sql",
-      "017_bvb_imports.sql",
-    ]);
+    const deletion = applied.indexOf("016_account_deletion.sql");
+    const bvb = applied.indexOf("017_bvb_imports.sql");
+    const reportEmail = applied.indexOf("018_report_email.sql");
+    assert.ok(deletion >= 0);
+    assert.equal(bvb, deletion + 1);
+    assert.equal(reportEmail, bvb + 1);
     return applied;
   } finally {
     client.release();
@@ -98,7 +98,7 @@ const listening = await probe();
 
 test("report email uses a temporary database on the isolated stand", { skip: listening ? false : "isolated PostgreSQL is not listening on 127.0.0.1:55432" }, async () => {
   const stamp = Date.now();
-  const dbName = `vector_prof_pdf_be1213_${stamp}`;
+  const dbName = `vector_prof_pdf_be1213_${stamp}_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
   assert.equal(STAND_HOST, "127.0.0.1");
   assert.equal(STAND_PORT, "55432");
   for (const reserved of [STAND_DATABASE, CLEAN_DATABASE, "postgres", "navigator"]) assert.notEqual(dbName, reserved);
@@ -120,6 +120,7 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
     assert.equal(identity.rows[0].db, "postgres");
     assert.equal(identity.rows[0].usr, STAND_USER);
     assert.notEqual(Number(identity.rows[0].port), 5433);
+    // Каждый запуск владеет только своей временной БД. Не завершать чужие подключения.
     await admin.query(`CREATE DATABASE ${dbName} OWNER ${STAND_USER}`);
     const setup = new pg.Pool({
       host: STAND_HOST,
@@ -203,6 +204,19 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
       const { claimReportSend, exportRoutePdf, sendRoutePdf } = await import("../lib/report-delivery.ts");
       const { deliverReportEmail } = await import("../lib/auth/email-delivery.ts");
       appPool = getPool();
+      // Disconnect only the exact idle backend owned by this isolated test.
+      const recoveryPool = getPool();
+      const initialPid = Number((await recoveryPool.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
+      assert.ok(Number.isInteger(initialPid));
+      const disconnected = new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Idle client disconnect not observed')), 5000);
+        recoveryPool.once('error', () => { clearTimeout(timer); resolve(); });
+      });
+      assert.equal((await setup.query('SELECT pg_terminate_backend($1) AS terminated', [initialPid])).rows[0].terminated, true);
+      await disconnected;
+      const recoveredPid = Number((await recoveryPool.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
+      assert.notEqual(recoveredPid, initialPid);
+      console.info('PG_IDLE_CONNECTION_RECOVERED');
       const fileEnv = {
         ...process.env,
         AUTH_EMAIL_TRANSPORT: "file",
@@ -286,13 +300,13 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
       await setup.end();
     }
   } finally {
-    if (appPool) await appPool.end();
-    delete (globalThis as { pgPool?: unknown }).pgPool;
-    await admin.query(
-      "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
-      [dbName],
-    );
-    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
-    await admin.end();
+    try {
+      if (appPool) await appPool.end();
+      delete (globalThis as { pgPool?: unknown }).pgPool;
+      // Без принудительного завершения соединений: утечка должна провалить тест.
+      await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    } finally {
+      await admin.end();
+    }
   }
 });

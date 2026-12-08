@@ -15,7 +15,10 @@ function verificationCode(email: string) {
 test("register, verify, login, reload and logout stay on the same account", async ({ page }) => {
   const email = `e2e-${Date.now()}@example.test`;
   await page.goto("/account");
-  await page.getByRole("tab", { name: "Регистрация" }).click();
+  await page.getByRole("tab", { name: "Вход" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Регистрация" })).toBeFocused();
+  await expect(page.getByRole("tabpanel", { name: "Регистрация" })).toBeVisible();
   await page.locator("#account-register-email").fill(email);
   await page.locator("#account-register-password").fill(password);
   await page.getByRole("button", { name: "Зарегистрироваться" }).click();

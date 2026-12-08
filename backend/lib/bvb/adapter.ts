@@ -23,7 +23,7 @@ export function storedBvbAnswers(answers: ClarificationAnswerInput[]): BvbImport
 }
 
 export function bvbV31Artifact(document: BvbImportDocument, answers: BvbImportedAnswer[]) {
-  const { contract_status, review_notes, interest_descriptions, ...source } = document;
+  const { contract_status, schema_id, review_notes, interest_descriptions, ...source } = document;
   const input = { ...source, schema_version: BVB_SCHEMA_VERSION, clarification_answers: answers, extraction_notes: review_notes };
   return { ...input, profile_readiness: deriveBvbV31Readiness(input) };
 }
@@ -38,7 +38,7 @@ export function prepareStoredBvbProfile(document: unknown, answers: Clarificatio
     missing_fields: report.missing_fields.filter((field) => field !== "clarification_answers"),
   }, storedBvbAnswers(check.answers));
   return prepareBvbProfile(input, municipality, {
-    useV31Review: true, storedImport: report.schema_version === "0.1.0-draft",
+    useV31Review: true, storedImport: true,
   });
 }
 

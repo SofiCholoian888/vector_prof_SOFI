@@ -10,6 +10,8 @@ import {
 } from "../lib/sofi-generate.ts";
 import type { SofiModuleResult } from "../lib/sofi-adapter.ts";
 import { runSofiPipeline, type SofiPipelineInput } from "../lib/sofi-pipeline.ts";
+import type { SofiPipelineInput } from "../lib/sofi-pipeline.ts";
+import { getClarificationQuestions } from "../lib/catalog-data.ts";
 
 const SESSION_A = "11111111-1111-4111-8111-111111111111";
 const SESSION_B = "22222222-2222-4222-8222-222222222222";
@@ -33,6 +35,7 @@ type SessionFixture = {
   grade: number | null;
   municipality?: string | null;
   diagnostic?: Array<Record<string, unknown>>;
+  attempts?: Record<string, Array<Record<string, unknown>>>;
   clarifications?: Array<Record<string, unknown>>;
 };
 
@@ -51,6 +54,12 @@ function createHarness(sessions: Record<string, SessionFixture>, options: { empt
     const sessionId = String(params[0] ?? "");
     const session = sessions[sessionId];
     if (sql.includes("FROM diagnostics")) {
+      if (params.length === 2) {
+        assert.match(sql, /d\.session_id = \$1/);
+        assert.match(sql, /d\.id = \$2/);
+        const answers = session?.attempts?.[String(params[1])];
+        return answers ? result([{id: String(params[1]), answers}]) : result([]);
+      }
       if (!session?.diagnostic) return result([]);
       return result([{ id: `diagnostic-${sessionId}`, answers: session.diagnostic }]);
     }
@@ -116,7 +125,6 @@ function createHarness(sessions: Record<string, SessionFixture>, options: { empt
       inserts.push(params);
       return result([{ id: REC_ID, created_at: "2026-11-05T00:00:00.000Z" }]);
     }
-    if (sql.includes("bvb_imports")) return result([]);
     throw new Error(`Unexpected SQL: ${sql}`);
   };
 
@@ -822,4 +830,47 @@ test("elementary mapping preserves valid LLM wording for supported directions", 
   assert.equal(result.generation?.mode, "llm");
   assert.deepEqual(result.hypotheses, []);
   assert.ok(result.interest_tags?.some((item) => (item as { why: string }).why === why));
+});
+
+test("diagnostic plus six stored clarifications still generate", async () => {
+  const questions = getClarificationQuestions();
+  assert.equal(questions.length >= 6, true);
+  const clarifications = questions.slice(0, 6).map((question) => ({
+    questionId: question.question_id,
+    answer: question.options[0]?.value ?? "no_constraints",
+  }));
+  const harness = createHarness({
+    [SESSION_A]: {
+      grade: 10,
+      municipality: "Екатеринбург",
+      diagnostic: [{ questionId: "q1", answer: "техника", questionnaire: "Билет в будущее (10 класс)" }],
+      clarifications,
+    },
+  });
+  const outcome = await executeGenerate({ sessionId: SESSION_A, body: {}, deps: harness.deps });
+  assert.equal(outcome.ok, true);
+  if (!outcome.ok) return;
+  assert.equal(outcome.status, 201);
+  const input = harness.pipelineInput();
+  assert.equal((input?.prepared.normalizedAnswers.length ?? 0) >= 1, true);
+});
+
+
+test("explicit diagnostic attempt is selected only inside its owning session", async () => {
+  const first = "11111111-aaaa-4111-8111-111111111111";
+  const foreign = "22222222-bbbb-4222-8222-222222222222";
+  const harness = createHarness({
+    [SESSION_A]: {grade:7, diagnostic:[{questionId:"future_direction",answer:"newer attempt"}], attempts:{
+      [first]:[{questionId:"future_direction",answer:"older attempt"}],
+    }},
+    [SESSION_B]: {grade:9, attempts:{[foreign]:[{questionId:"future_direction",answer:"foreign"}]}},
+  });
+  const denied = await executeGenerate({sessionId:SESSION_A, body:{diagnosticId:foreign}, deps:harness.deps});
+  assert.equal(denied.ok,false);
+  if (!denied.ok) assert.equal(denied.status,409);
+  assert.equal(harness.pipelineCalls(),0);
+  const own = await executeGenerate({sessionId:SESSION_A,body:{diagnosticId:first},deps:harness.deps});
+  assert.equal(own.ok,true);
+  assert.equal(harness.pipelineCalls(),1);
+  assert.ok(harness.calls.some(call=>call.sql.includes("FROM clarifications") && call.params[0]===SESSION_A && call.params[1]===first));
 });

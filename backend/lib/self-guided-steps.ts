@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const STEP_ID = /^step_\d{3}$/i;
+// Both approved Freeze IDs and AN-05 candidate IDs are valid syntax; only Freeze membership authorizes access.
+const STEP_ID = /^step_(?:\d{3}|demo_prof_\d{3,4})$/i;
 const PROFESSION_ID = /^prof_\d{3,4}$/;
 const TRIAL_ID = /^trial_\d{3,4}$/;
 const FREEZE_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../data/export/navigator.json");
@@ -83,8 +84,8 @@ function optionalUrl(value: unknown, label: string): string | null {
   fail(`${label} is not an http(s) url or null`);
 }
 
-function loadCatalog(): Catalog {
-  const parsed = JSON.parse(readFileSync(FREEZE_PATH, "utf8")) as RawRecord;
+export function parseSelfGuidedCatalog(input: unknown): Catalog {
+  const parsed = record(input, "freeze");
   const steps = Array.isArray(parsed.self_guided_steps) ? parsed.self_guided_steps : fail("self_guided_steps is missing");
   const links = Array.isArray(parsed.profession_first_steps) ? parsed.profession_first_steps : fail("profession_first_steps is missing");
   const professions = Array.isArray(parsed.professions) ? parsed.professions : fail("professions is missing");
@@ -92,14 +93,13 @@ function loadCatalog(): Catalog {
   const professionIds = new Set(professions.map((item) => text(record(item, "profession").profession_id, "profession.profession_id")));
   const trialIds = new Set(trials.map((item) => text(record(item, "trial").trial_id, "trial.trial_id")));
   const byStep = new Map<string, SelfGuidedStep>();
-  const linkedProfessions = new Set<string>();
 
   const stepById = new Map<string, RawRecord>();
   for (const item of steps) {
     const row = record(item, "self_guided_step");
     sameKeys(row, STEP_FIELDS, `step ${String(row.step_id)}`);
     const stepId = text(row.step_id, "step_id");
-    if (!STEP_ID.test(stepId) || stepId !== stepId.toLowerCase()) fail(`step id ${stepId} is not step_###`);
+    if (!STEP_ID.test(stepId) || stepId !== stepId.toLowerCase()) fail(`step id ${stepId} is not a supported step ID`);
     if (stepById.has(stepId)) fail(`duplicate step ${stepId}`);
     stepById.set(stepId, row);
   }
@@ -115,8 +115,6 @@ function loadCatalog(): Catalog {
     if (!PROFESSION_ID.test(professionId) || !professionIds.has(professionId)) fail(`link profession ${professionId} is unknown`);
     if (trialId != null && (!TRIAL_ID.test(trialId) || !trialIds.has(trialId))) fail(`link trial ${trialId} is unknown`);
     if (byStep.has(stepId)) fail(`step ${stepId} is linked more than once`);
-    if (linkedProfessions.has(professionId)) fail(`profession ${professionId} has more than one self-guided step`);
-    linkedProfessions.add(professionId);
     byStep.set(stepId, {
       step_id: stepId,
       title: text(source.title, `${stepId}.title`),
@@ -144,7 +142,7 @@ function loadCatalog(): Catalog {
 let cached: Catalog | null = null;
 
 export function selfGuidedCatalog(): Catalog {
-  if (!cached) cached = loadCatalog();
+  if (!cached) cached = parseSelfGuidedCatalog(JSON.parse(readFileSync(FREEZE_PATH, "utf8")));
   return cached;
 }
 
@@ -258,4 +256,19 @@ export function prepareSavedSteps(
     next.push(step.step_id);
   }
   return { ok: true, saved: next };
+}
+
+/** Resolve only existing catalog UUIDs for validation; the persisted route key stays unchanged. */
+export async function prepareSavedStepsForRoute(
+  query: (sql: string, params: unknown[]) => Promise<{rows: Record<string, unknown>[]}>,
+  professionKey: string,
+  saved: string[],
+): Promise<ReturnType<typeof prepareSavedSteps>> {
+  const needsStep = saved.some(id => STEP_ID.test(id));
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!needsStep || !uuid.test(professionKey)) return prepareSavedSteps(professionKey, saved);
+  const result = await query("SELECT graph_profession_id FROM professions WHERE id = $1::uuid", [professionKey]);
+  const graphId = result.rows.length === 1 ? result.rows[0].graph_profession_id : null;
+  if (typeof graphId !== "string") return { ok: false, error: "step_requires_profession" };
+  return prepareSavedSteps(graphId, saved);
 }

@@ -70,6 +70,8 @@ test("generate and track use database budgets without stacking the in-process gu
   assert.doesNotMatch(generate, /abuseGuard/);
   assert.match(track, /consumeLimit\(query, "sessions:global", 60, 120\)/);
   assert.match(track, /sessionProofEnforced\(\)/);
+  assert.match(track, /Session ownership is not configured/);
+  assert.match(generate, /requireExistingSession\(request\)/);
   assert.doesNotMatch(track, /abuseGuard/);
   assert.match(diagnostic, /requireExistingSession\(request\)/);
   assert.match(diagnostic, /Session not found\. Select a track first\./);

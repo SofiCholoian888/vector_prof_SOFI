@@ -35,7 +35,9 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    const bvbImportId = rawBody && typeof rawBody === "object" && "bvbImportId" in rawBody ? rawBody.bvbImportId : undefined;
+    const bvbImportId = rawBody && typeof rawBody === "object"
+      ? ("bvbImportId" in rawBody ? rawBody.bvbImportId : "importId" in rawBody ? rawBody.importId : undefined)
+      : undefined;
     if (bvbImportId !== undefined && (typeof bvbImportId !== "string" || !parseIdempotencyKey(bvbImportId).ok || !bvbImportId.trim())) {
       return jsonError("BvB import ID must be a UUID", 400);
     }

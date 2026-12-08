@@ -57,7 +57,7 @@ test("a text PDF that is not Bilet v Budushchee is rejected", async () => {
 test("a damaged PDF body is corrupted_pdf and the message does not echo the parser internals", async () => {
   const bytes = Uint8Array.from(Buffer.from("%PDF-1.4\n1 0 obj << >> stream\n????\nendstream\ntrailer <<>>\n%%EOF"));
   await assert.rejects(readPdf(bytes, "application/pdf"), (error: unknown) => {
-    return error instanceof PdfReadError && error.code === "corrupted_pdf" && error.message === "PDF is damaged";
+    return error instanceof PdfReadError && error.code === "corrupted_pdf" && error.message.includes("повреждён");
   });
 });
 

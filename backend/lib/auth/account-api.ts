@@ -188,7 +188,7 @@ export function createMemoryAccountStore(): AccountStore & {
     },
     async linkNavigatorSession(id, accountId) {
       const session = navigator.get(id);
-      if (session) session.accountId = accountId;
+      if (session && session.mode !== "demo" && (!session.accountId || session.accountId === accountId)) { session.accountId = accountId; session.expiresAt = null; }
     },
     async listNavigatorSessions(accountId) {
       return [...navigator.values()].filter((session) => session.accountId === accountId).slice(0, 50);
@@ -221,6 +221,7 @@ type Deps = {
   now?: () => Date;
   deliver?: (email: string, purpose: CodePurpose, code: string) => Promise<void>;
   verifyOwnership?: (sessionId: string, proof: string | undefined) => boolean;
+  consumeAuthLimit?: (key: string, seconds: number, max: number) => Promise<boolean>;
 };
 
 export function registrationOpen(env: NodeJS.ProcessEnv) {
@@ -268,7 +269,7 @@ function validEmail(email: string) {
 }
 
 function validPassword(password: unknown): password is string {
-  return typeof password === "string" && password.length >= 8 && password.length <= 128;
+  return typeof password === "string" && password.length >= 10 && password.length <= 128;
 }
 
 function userView(account: AccountRecord) {
@@ -320,7 +321,8 @@ export function createAccountApi(deps: Deps) {
   const deliver = deps.deliver ?? (async () => undefined);
   const hits = new Map<string, number[]>();
 
-  function allow(key: string, seconds: number, max: number) {
+  async function allow(key: string, seconds: number, max: number) {
+    if (deps.consumeAuthLimit) return deps.consumeAuthLimit(key, seconds, max);
     const current = now().getTime();
     const window = (hits.get(key) ?? []).filter((time) => current - time < seconds * 1000);
     if (window.length >= max) return false;
@@ -396,7 +398,7 @@ export function createAccountApi(deps: Deps) {
       if (!validEmail(email) || !validPassword(body.password)) {
         return NextResponse.json({ error: "validation" }, { status: 400 });
       }
-      if (!allow(`register:${email}`, 3600, 5)) {
+      if (!await allow(`register:${email}`, 3600, 5)) {
         return NextResponse.json({ error: "rate_limited", details: { retryAfterMs: 3_600_000 } }, { status: 429 });
       }
       let account = await deps.store.findAccountByEmail(email);
@@ -439,7 +441,7 @@ export function createAccountApi(deps: Deps) {
     async resend(request: NextRequest) {
       const body = await readBody(request);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-      if (!allow(`resend:${email}`, 60, 1)) {
+      if (!await allow(`resend:${email}`, 60, 1)) {
         return NextResponse.json({ error: "rate_limited", details: { retryAfterMs: 60_000 } }, { status: 429 });
       }
       const account = await deps.store.findAccountByEmail(email);
@@ -450,7 +452,7 @@ export function createAccountApi(deps: Deps) {
     async login(request: NextRequest) {
       const body = await readBody(request);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-      if (!allow(`login:${email}`, 900, 5)) {
+      if (!await allow(`login:${email}`, 900, 5)) {
         return NextResponse.json({ error: "rate_limited", details: { retryAfterMs: 900_000 } }, { status: 429 });
       }
       const account = validEmail(email) ? await deps.store.findAccountByEmail(email) : null;
@@ -463,10 +465,10 @@ export function createAccountApi(deps: Deps) {
       const body = await readBody(request);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (!validEmail(email)) return NextResponse.json({ error: "validation" }, { status: 400 });
-      if (!allow(`login-code-burst:${email}`, 60, 1)) {
+      if (!await allow(`login-code-burst:${email}`, 60, 1)) {
         return NextResponse.json({ error: "rate_limited", details: { retryAfterMs: 60_000 } }, { status: 429 });
       }
-      if (!allow(`login-code:${email}`, 3600, 5)) {
+      if (!await allow(`login-code:${email}`, 3600, 5)) {
         return NextResponse.json({ error: "rate_limited", details: { retryAfterMs: 3_600_000 } }, { status: 429 });
       }
       const account = await deps.store.findAccountByEmail(email);
@@ -530,7 +532,7 @@ export function createAccountApi(deps: Deps) {
       const body = await readBody(request);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (!validEmail(email)) return NextResponse.json({ error: "validation" }, { status: 400 });
-      if (!allow(`forgot:${email}`, 3600, 5)) {
+      if (!await allow(`forgot:${email}`, 3600, 5)) {
         return NextResponse.json({ error: "rate_limited", details: { retryAfterMs: 3_600_000 } }, { status: 429 });
       }
       const account = await deps.store.findAccountByEmail(email);
@@ -572,7 +574,10 @@ export function createAccountApi(deps: Deps) {
       }
       await deps.store.linkNavigatorSession(sessionId, auth.account.id);
       const linked = await deps.store.findNavigatorSession(sessionId);
-      return NextResponse.json({ status: "linked", session: linked ? sessionView(linked) : null });
+      if (!linked || linked.accountId !== auth.account.id) {
+        return NextResponse.json({ error: "session_link_conflict" }, { status: 409 });
+      }
+      return NextResponse.json({ status: "linked", session: sessionView(linked) });
     },
 
     async overview(request: NextRequest) {

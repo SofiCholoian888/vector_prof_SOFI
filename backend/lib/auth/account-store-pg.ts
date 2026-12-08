@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { CapacityError, consumeLimit } from "../request-limits.ts";
 import { NextRequest, NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 
@@ -296,7 +298,7 @@ export const pgAccountStore: AccountStore = {
     return result.rows[0] ? sessionFrom(result.rows[0]) : null;
   },
   async linkNavigatorSession(id, accountId) {
-    await query("UPDATE sessions SET account_id = $2, updated_at = now() WHERE id = $1 AND (account_id IS NULL OR account_id = $2)", [id, accountId]);
+    await query("UPDATE sessions SET account_id = $2, expires_at = NULL, updated_at = now() WHERE id = $1 AND (account_id IS NULL OR account_id = $2) AND session_mode IS DISTINCT FROM 'demo' AND (account_id = $2 OR expires_at IS NULL OR expires_at > now())", [id, accountId]);
   },
   async listNavigatorSessions(accountId) {
     const result = await query<SessionRow>(`${SESSION_SQL} WHERE s.account_id = $1 ORDER BY s.updated_at DESC LIMIT 50`, [accountId]);
@@ -361,6 +363,17 @@ function api() {
   return createAccountApi({
     store: pgAccountStore,
     env: process.env,
+    async consumeAuthLimit(key, seconds, max) {
+      // Store a digest rather than a raw email in the shared request budget.
+      const digest = createHash("sha256").update(key).digest("hex");
+      try {
+        await consumeLimit(query, "auth:" + digest, seconds, max);
+        return true;
+      } catch (error) {
+        if (error instanceof CapacityError) return false;
+        throw error;
+      }
+    },
     async deliver(email, purpose, code) {
       await deliver(email, purpose, code);
     },

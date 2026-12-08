@@ -1,6 +1,6 @@
 # Инвентарь backend API
 
-Дата сверки: 30.11.2026. К `origin/main` добавлен импорт БвБ на ветке `feature/be-07-08-bvb-import`. Контракт импорта — REVIEW V2, не утверждённый V3.1.
+Дата сверки: 28.11.2026. Источник — `origin/main` `68ee74cd79388f7d06b27b5e51627ec852fb6a9c`.
 
 Это список маршрутов, у которых в этом коммите есть handler. Поле или HTTP-метод, которого нет в handler, здесь не указан как существующий. Исторические документы не заменяют этот список: [backend/docs/API.md](../backend/docs/API.md), [backend/docs/FRONTEND_API_ADDITIONS.md](../backend/docs/FRONTEND_API_ADDITIONS.md), [docs/release-2026-11-26/API.md](release-2026-11-26/API.md).
 
@@ -52,6 +52,7 @@
 | POST | `/api/diagnostics/import/:importId/retry-analysis` | `X-Session-ID`, `Idempotency-Key` (рекомендуется) | — | `{importId,status,requestId}` | 201, 404, 409, 422 | `backend/app/api/diagnostics/import/[importId]/retry-analysis/route.ts` | `lib/demo-backend.ts` |
 | POST | `/api/diagnostics/import/:importId/clarifications` | `X-Session-ID`; proof при флаге | JSON: ровно шесть `answers` живой анкеты | `importId`, `status`, `extractionStatus`, `profileReadiness`, `clarificationStatus: completed` | 200 | `backend/app/api/diagnostics/import/[importId]/clarifications/route.ts` | нет, контракт BE-08 |
 | POST | `/api/recommendations/generate` | `X-Session-ID`; proof при флаге | JSON `{}` или `clarificationAnswers`; заголовок `Idempotency-Key` — UUID, необязателен | сохранённый результат или задача в работе | 201 или 202 | `backend/app/api/recommendations/generate/route.ts` | `lib/demo-backend.ts`, `e2e/journey.spec.ts` |
+| POST | `/api/recommendations/generate` | `X-Session-ID`; proof при флаге | JSON `diagnosticId` или `importId` (взаимоисключающие); legacy `{}` или `clarificationAnswers`; заголовок `Idempotency-Key` — UUID, необязателен | сохранённый результат или задача в работе | 201 или 202 | `backend/app/api/recommendations/generate/route.ts` | `lib/demo-backend.ts`, `e2e/journey.spec.ts` |
 | GET | `/api/recommendations/jobs/:requestId` | `X-Session-ID`; proof при флаге | path `requestId` — UUID | задача, ошибка пайплайна или сохранённая рекомендация | 200, 202 или 502 | `backend/app/api/recommendations/jobs/[requestId]/route.ts` | `lib/demo-backend.ts` |
 | GET | `/api/recommendations` | `X-Session-ID`; proof при флаге | — | последняя рекомендация, `status: saved` | 200 | `backend/app/api/recommendations/route.ts` | вызова из `app/` и `lib/` нет |
 | GET | `/api/professions` | нет | — | `{ data, count, source }`; `id` — UUID из PostgreSQL, если строка найдена | 200 | `backend/app/api/professions/route.ts` | вызова из `app/` и `lib/` нет; `e2e/account.spec.ts` |
@@ -78,10 +79,16 @@
 | GET | `/api/account` | cookie аккаунта | — | `user`, `sessions`, `profile`, `limits` | 200 | `backend/app/api/account/route.ts` | `lib/auth-api.ts` `fetchAccount` |
 | DELETE | `/api/account` | cookie аккаунта + CSRF | JSON: `password` | `{ status: deleted }` | 200 | `backend/app/api/account/route.ts` | `lib/auth-api.ts` `deleteAccount` |
 | POST | `/api/feedback` | `X-Session-ID`; proof при флаге | JSON: четыре оценки, `request_id` | `{ status: saved, replayed }` | 201 или 200 | `backend/app/api/feedback/route.ts` | `app/RouteActions.tsx` |
-| GET | `/api/profession-assistant/conversations` | cookie аккаунта | query `conversation_id` необязателен | `{ data }` | 200 | `backend/app/api/profession-assistant/conversations/route.ts` | вызова из `app/` и `lib/` нет |
+| GET | `/api/profession-assistant/conversations` | cookie аккаунта либо подтверждённая анонимная сессия | query `conversation_id` или `profession_id` для квоты | `{ data }` или `{ quota }` | 200 | `backend/app/api/profession-assistant/conversations/route.ts` | `app/WorkshopChat.tsx`, `lib/workshop.ts` |
 | DELETE | `/api/profession-assistant/conversations` | cookie аккаунта + CSRF | query `conversation_id` обязателен | пустое тело | 204 | `backend/app/api/profession-assistant/conversations/route.ts` | вызова из `app/` и `lib/` нет |
 | POST | `/api/profession-assistant/message` | cookie аккаунта + CSRF | JSON: `profession_id`, `session_id`, `request_id`, `question` | `conversation_id`, `status`, `answer`, `sources`, `source_type` | 200 | `backend/app/api/profession-assistant/message/route.ts` | вызова из `app/` и `lib/` нет |
 | GET | `/api/route/export/pdf` | cookie аккаунта | query `route_id` обязателен, `version` необязателен | байты PDF | 200 | `backend/app/api/route/export/pdf/route.ts` | `app/RouteActions.tsx` |
+| GET | `/api/ops/performance` | `Authorization: Bearer` + `PERF_METRICS_TOKEN` | — | снимок очереди генерации без персональных данных | 200 или 404 | `backend/app/api/ops/performance/route.ts` | внутренний оператор |
+| POST | `/api/diagnostics/import` | `X-Session-ID`; proof при флаге | multipart: `file`, `grade` 6–11, необязательный `gradeProvenance` | `importId`, `status`, `extractionStatus`, `profileReadiness`, `profile` | 201 | `backend/app/api/diagnostics/import/route.ts` | `lib/diagnostics-import.ts` |
+| GET | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | тот же объект, что у POST | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
+| DELETE | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | `importId`, `status: deleted` | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
+| POST | `/api/diagnostics/import/:importId/retry` | `X-Session-ID`; proof при флаге | — | ошибка `source_file_expired`: исходный PDF не хранится | 409 | `backend/app/api/diagnostics/import/[importId]/retry/route.ts` | `lib/diagnostics-import.ts` |
+| POST | `/api/diagnostics/import/:importId/clarifications` | `X-Session-ID`; proof при флаге | JSON: ровно шесть `answers` живой анкеты | `importId`, `status`, `extractionStatus`, `profileReadiness`, `clarificationStatus: completed` | 200 | `backend/app/api/diagnostics/import/[importId]/clarifications/route.ts` | `lib/demo-backend.ts` |
 | POST | `/api/route/export/pdf` | cookie аккаунта + CSRF | JSON: `route_id`, `request_id`, необязательный `version` | `{ status: sent, replayed }` | 200 | `backend/app/api/route/export/pdf/route.ts` | вызова из `app/` и `lib/` нет |
 
 ## Флаги, PostgreSQL и AI
@@ -134,23 +141,30 @@
 | `DELETE /api/profession-assistant/conversations` | нет | нет | да | да | нет | нет |
 | `POST /api/profession-assistant/message` | нет; `session_id` в теле должен принадлежать аккаунту | нет | да | да | `ASSISTANT_ENABLED=true`, иначе 503 `assistant_not_enabled`; нужны `ASSISTANT_DAILY_LIMIT` и `ASSISTANT_RETENTION_DAYS` | да, только если вопрос классифицирован как `relevant` и не про актуальные зарплаты/вакансии |
 | `GET /api/route/export/pdf` | нет | нет | нет | да; маршрут должен принадлежать аккаунту | нет | нет |
+
+| `GET /api/ops/performance` | нет | нет | нет | да, счётчики `generation_jobs` | `PERF_METRICS_TOKEN` | нет |
+| `POST /api/diagnostics/import` | да | да, если флаг | нет | да, миграция 017 | нет | нет, PDF не уходит во внешний сервис |
+| `GET /api/diagnostics/import/:importId` | да | да, если флаг | нет | да | нет | нет |
+| `DELETE /api/diagnostics/import/:importId` | да | да, если флаг | нет | да | нет | нет |
+| `POST /api/diagnostics/import/:importId/retry` | да | да, если флаг | нет | да | нет | нет |
+| `POST /api/diagnostics/import/:importId/clarifications` | да | да, если флаг | нет | да | нет | нет |
 | `POST /api/route/export/pdf` | нет | нет | да | да, миграция `018_report_email.sql`; письмо уходит только на подтверждённую почту владельца | smtp или локальный file, иначе 503 | нет |
 
-## Импорт «Билет в будущее» (REVIEW, не V3.1)
+## Импорт «Билет в будущее» (V3.1)
 
-Контракт ответа — временный REVIEW V2, `schema_version` `0.1.0-draft`. Утверждённого JSON Schema V3.1 в репозитории нет. Подробности для Димы и Софьи: [BVB_IMPORT_REVIEW.md](BVB_IMPORT_REVIEW.md).
+Контракт ответа — V3.1, `schema_version` `0.3.1`, `$id` `urn:vector:bvb:import:v3.1:2026-11-27`. REVIEW V2 сохранён в `backend/data/contracts/bvb-import-review-v2.json`. Подробности: [BVB_IMPORT_REVIEW.md](BVB_IMPORT_REVIEW.md).
 
 Загрузка: `POST /api/diagnostics/import`, заголовок `X-Session-ID`, тело `multipart/form-data`. Поле `file` — PDF до 10 МБ и 20 страниц. Поле `grade` — целое 6–11, его подтверждает пользователь или система (`gradeProvenance`: `confirmed_by_user` или `school_system`). Класс не берётся из имени файла. Исходный PDF не пишется в БД и в логи. Повторный разбор — `409 source_file_expired`.
 
-Успех — `201`: `status: completed`, `extractionStatus` (`parsed`, `partial`, `manual_review_required`, `failed`), `profileReadiness` (`needs_clarification`, пока не отвечены шесть вопросов; затем `ready`, `ready_limited` или `insufficient_data`). Ошибки файла: `415 unsupported_media_type`, `413 file_too_large`, `422` с `corrupted_pdf`, `password_protected`, `empty_pdf`, `scan_not_supported`, `not_bvb_document`, `grade_required`, `grade_invalid`, `409 grade_conflict`. Чужая сессия получает `404`.
+Успех — `201`: `status: completed`, `extractionStatus` (`parsed`, `partial`, `failed`), `profileReadiness` (`needs_clarification`, пока не отвечены шесть вопросов; затем `ready`, `ready_limited`, `needs_grade` или `insufficient_data`). Один непрочитанный балл при полном блоке интересов не блокирует `ready`. Ошибки файла: `415 unsupported_media_type`, `413 file_too_large`, `422` с `corrupted_pdf`, `password_protected`, `empty_pdf`, `scan_not_supported`, `not_bvb_document`, `grade_required`, `grade_invalid`, `409 grade_conflict`. Чужая сессия получает `404`.
 
-Шесть вопросов — те же `question_id`, что в `backend/data/agent_clarification.json`, включая `no_constraints` у `agent_q6_constraints`. Ответы хранятся отдельно от PDF. `completed` только после шести валидных ответов без дублей. Генерация рекомендации для сессии без обычной анкеты идёт через существующий pipeline и до `completed` отвечает `409 clarifications_incomplete`. Обычная строка `diagnostics` не перезаписывается.
+Шесть вопросов — те же `question_id`, что в `backend/data/agent_clarification.json`, включая `no_constraints` у `agent_q6_constraints`. Ответы хранятся отдельно от PDF. `completed` только после шести валидных ответов без дублей. Генерация по явному `importId` (без `diagnosticId`) идёт через существующий pipeline и до `completed` отвечает `409 clarifications_incomplete`. Обычная строка `diagnostics` не перезаписывается.
 
 ## Сложные контракты
 
 ### Регистрация, подтверждение, пароль, сессия аккаунта
 
-Пароль: строка 8–128 символов. Email приводится к нижнему регистру. Код в JSON ответа не возвращается.
+Пароль: строка 10–128 символов. Email приводится к нижнему регистру. Код в JSON ответа не возвращается.
 
 ```json
 { "email": "student@example.com", "password": "long-enough-password" }
@@ -485,7 +499,7 @@ PDF собирается на сервере из уже сохранённых 
 
 Расхождения клиента и handler, код не менялся:
 
-- `register()` в `lib/auth-api.ts` помечает `password` как необязательный и может отправить тело без него. Handler требует пароль 8–128 символов и отвечает `400 validation`.
+- `register()` в `lib/auth-api.ts` помечает `password` как необязательный и может отправить тело без него. Handler требует пароль 10–128 символов и отвечает `400 validation`.
 - Типы ответов auth-клиента содержат `message`. Handler кладёт код в `error` и статус в `status`. Разбор ошибки в клиенте читает `payload.error`, поэтому тип шире ответа.
 - `AccountOverview.progress` в клиенте необязателен. `GET /api/account` поле `progress` не возвращает. Клиент его не требует.
 - `README.md` до этой сверки писал `GET / POST` для `/api/education-route`. Handler и `lib/education-route.ts` используют `GET` и `PUT`. `POST` у этого пути нет.
@@ -531,7 +545,7 @@ PDF собирается на сервере из уже сохранённых 
 
 ## Уточнение контракта от 29.11.2026
 
-Пароль 8–128 символов, срок всех одноразовых кодов (подтверждение, вход, восстановление) — 10 минут. Сервер возвращает 400 при неверном пароле; клиент показывает минимум 8.
+Пароль 10–128 символов, срок всех одноразовых кодов (подтверждение, вход, восстановление) — 10 минут. Сервер возвращает 400 при неверном пароле; клиент показывает минимум 10.
 
 Шестой вопрос: `no_constraints` исключает любой другой выбор; `free_only` и `can_pay` несовместимы. Backend возвращает 422 при противоречии/повторе; frontend снимает несовместимый выбор в обоих направлениях. Правило применяется и к 1–4 классам.
 
@@ -550,3 +564,14 @@ BE-11: режим OOD по умолчанию `rules`; `shadow` вызывает
 ## Единый образовательный маршрут по SA-04
 
 Ключ `professionKey=none` обозначает единый маршрут сессии для GET и PUT `/api/education-route`. Версия маршрута относится к общему составу. Миграция 020 объединяет сохранённые элементы и завершённые этапы по сессии и оставляет старые строки доступными по их прежним идентификаторам. Ответ для единого маршрута включает `items` с названиями и известными ссылками. Кабинет открывает общий маршрут привязанной диагностики. [SA-04 V1.0](system-analysis/SA-04-v1.0.md)
+
+## Уточнение после стабилизации 02.12.2026 (изменения кода, не акт production-приёмки)
+
+- Для привязанных к аккаунту сессий общей проверки `requireExistingSession` и повторного выбора трека используется действующий `vector_auth_session` владельца, проверенный по хэшу токена в PostgreSQL и активному статусу аккаунта. Старый анонимный proof самостоятельно не предоставляет доступ. Срок анонимной сессии не ограничивает доступ владельца аккаунта через этот gate. Для анонимных сессий прежний proof сохраняется.
+- Изменяющие запросы навигатора с аккаунтом: same-origin Fetch Metadata или CSRF double-submit для клиентов без Fetch Metadata; другие origins отклоняются. Отдельные account endpoints по-прежнему требуют CSRF double-submit. Привязка сессии проверяет фактического владельца после условного UPDATE; конфликт — 409.
+- Лимиты регистрации, входа и повторной отправки кодов используют PostgreSQL request_budgets с хэшированными ключами, вместо сбрасывающихся при создании API in-memory счётчиков. Это фиксированные интервалы; прежние количества и длительности сохранены.
+- GET /api/diagnostic/latest выбирает уточнения по идентификатору возвращаемой диагностики. Полная история попыток и единый маршрут требуют отдельной приёмки.
+- Промпты nav-5-8 и nav-9-11 версии 1.0.6 допускают пять уникальных профессий одной отрасли. Недостаточная выдача не заполняется случайными профессиями.
+
+### Дополнение OOD (кандидат)
+`POST /api/profession-assistant/message` может вернуть `status=safety_support`: только статическое сообщение помощи, conversation_id равен request_id и не является сохранённым диалогом. Не сохраняется и не передаётся LLM; не изменяет карьерную квоту. Не использовать этот ID для следующего сообщения. Для обычной генерации обязательна семантическая проверка; при отказе проверки 502 с прежним контрактом ошибки.

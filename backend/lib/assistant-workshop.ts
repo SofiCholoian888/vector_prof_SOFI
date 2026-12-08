@@ -8,6 +8,8 @@ import {
   ageAllowsTopic, ASSISTANT_QUESTION_LIMIT, assistantTerms, boundedHistory, classifyQuestion, professionContext, safePromptText, sourceType,
   type AssistantSource, type AssistantTopic, type AssistantTurn,
 } from "./assistant-policy";
+import { verifyAssistantAnswer } from "./assistant-answer-guard";
+import { countMetric, observeDuration, recordAssistantCost, recordAssistantUsage } from "./observe";
 import { assistantResponseFormat, assistantResponseSchema } from "./assistant-response-schema";
 import { findAssistantEvidence, type AssistantSearch } from "./assistant-search";
 
@@ -50,9 +52,10 @@ export async function answerProfessionQuestion(input: {
   enableAn04Demo?: boolean;
   classification?: "relevant" | "out_of_domain" | "needs_clarification";
   getClient: () => LLMClient;
+  reviewModelAnswer?: boolean;
 }) {
   if (input.grade < 6) return present("insufficient_data", "Примерочная доступна с шестого класса.");
-  const deadlineAt = Date.now() + 35_000;
+  const deadlineAt = Date.now() + (input.reviewModelAnswer ? 46_000 : 35_000);
   const history = boundedHistory(input.history);
   const decision = classifyQuestion(input.question, history, input.profession.name);
   const status = input.classification ?? decision.status;
@@ -77,7 +80,10 @@ export async function answerProfessionQuestion(input: {
       external.map(({ source }) => source));
   }
 
-  const response = await input.getClient().chat([
+  const client = input.getClient();
+  const generationStarted = Date.now();
+  countMetric("assistant.generation.calls");
+  const response = await client.chat([
     { role: "system", content: await loadAssistantPrompt() },
     { role: "user", content: JSON.stringify({
       profession, comparison, question, history, topics,
@@ -85,6 +91,10 @@ export async function answerProfessionQuestion(input: {
       evidence: evidence.map(({ ref, topic, source, record }) => ({ ref, topic, type: source.type, record })),
     }) },
   ], { timeoutMs: 30_000, deadlineAt, maxAttempts: 1, maxTokens: 650, temperature: 0.2, responseFormat: assistantResponseFormat });
+  observeDuration("assistant.generation", Date.now() - generationStarted);
+  recordAssistantCost(response.providerCostUsd);
+  recordAssistantUsage(response.usage);
+  if (response.finishReason && response.finishReason !== "stop") throw new Error("assistant_generation_truncated");
   const text = response.text.trim().replace(/^\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60$/iu, "$1");
   const parsed = assistantResponseSchema.parse(JSON.parse(text));
   const selected = parsed.source_refs.map((ref) => evidence.find((item) => item.ref === ref));
@@ -103,6 +113,7 @@ export async function answerProfessionQuestion(input: {
   const sources = selectedEvidence.map(({ source }) => source);
   const covered = new Set<AssistantTopic>();
   const career = selectedEvidence.filter(({ topic }) => topic === "profession");
+  let modelExplanation: string | undefined;
   const paragraphs = selectedEvidence.flatMap((item, index) => {
     if (item.topic === "profession" && item.source.type === "internal") {
       if (item !== career[0]) return [];
@@ -129,11 +140,18 @@ export async function answerProfessionQuestion(input: {
         (personalChoice && /(?:выбор|решение).{0,18}(?:за тобой|оста[её]тся)/iu.test(sentence))
       );
       covered.add(item.topic);
+      if (supported) modelExplanation = explanation;
       return [`${supported ? explanation : item.record} [${index + 1}]`];
     }
     covered.add(item.topic);
     return [`${item.record} [${index + 1}]`];
   });
+  if (input.reviewModelAnswer && modelExplanation) {
+    await verifyAssistantAnswer({
+      question, grade: input.grade, history,
+      facts: selectedEvidence.map(({ ref, topic, record }) => ({ ref, topic, record })),
+    }, modelExplanation, deadlineAt, client);
+  }
   if (external.length) {
     sources.push(...external.map(({ source }) => source));
     paragraphs.push(externalNotice);

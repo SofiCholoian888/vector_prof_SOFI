@@ -97,6 +97,7 @@ function world() {
         completed: [0],
         saved_ids: [],
         version: route.version,
+        created_at: "2026-11-30T09:30:00.000Z",
         updated_at: "2026-11-30T10:00:00.000Z",
         school_grade: 10,
         municipality: "Екатеринбург",

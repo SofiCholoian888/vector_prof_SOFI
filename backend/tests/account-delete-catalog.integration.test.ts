@@ -315,8 +315,12 @@ test("account deletion and freeze sync keep the catalog and remove only personal
     assert.equal(second.summary.preserved, 1);
     assert.deepEqual(await professionUuids(tempPool), uuidsAfter);
     assert.equal((await snapshot(tempPool)).professions, 153);
-    const reconciled = runReadOnlyAudit(databaseUrl, 0);
+    // This fixture deliberately keeps legacy links and only synchronizes professions.
+    // The full catalog audit must still reject the incomplete catalog.
+    const reconciled = runReadOnlyAudit(databaseUrl, 2);
     assert.equal(reconciled.exactIdentityMatches, 152);
+    assert.ok(reconciled.links.program_professions.unexpected > 0);
+    assert.ok(reconciled.links.trial_professions.unexpected > 0);
     assert.deepEqual(await professionUuids(tempPool), uuidsAfter);
 
     const missingCsrf = await api.remove(request("http://127.0.0.1/api/account", {
@@ -435,7 +439,7 @@ function runReadOnlyAudit(databaseUrl: string, expectedStatus: number) {
     encoding: "utf8",
   });
   assert.equal(result.status, expectedStatus, `${result.stderr}\n${result.stdout}`);
-  return JSON.parse(result.stdout) as { targetCount: number; exactIdentityMatches: number };
+  return JSON.parse(result.stdout) as { targetCount: number; exactIdentityMatches: number; links: Record<string, { unexpected: number }> };
 }
 
 function runSync(databaseUrl: string, apply: boolean) {

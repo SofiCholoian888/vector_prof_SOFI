@@ -26,6 +26,7 @@ type Job = {
 const jobs = new Map<string, Job>();
 const updates: string[] = [];
 let savedTrialIds: string[] = [];
+let queueSnapshot = { position: 1, active_jobs: 0 };
 const TRIAL_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 function recommendation() {
@@ -51,6 +52,7 @@ function seed(partial: Partial<Job>) {
   jobs.clear();
   updates.length = 0;
   savedTrialIds = [];
+  queueSnapshot = { position: 1, active_jobs: 0 };
   jobs.set(JOB_ID, {
     id: JOB_ID,
     session_id: SESSION,
@@ -90,6 +92,11 @@ globalThis.__securityQuery = async (sql: string, params: unknown[] = []) => {
     job.locked_by = null;
     job.locked_until = null;
     return { rowCount: 1, rows: [job] };
+  }
+  if (sql.includes("AS active_jobs")) {
+    assert.match(sql, /locked_until >= now\(\)/);
+    assert.match(sql, /\(created_at, id\) <=/);
+    return { rowCount: 1, rows: [queueSnapshot] };
   }
   if (sql.includes("FROM generation_jobs")) {
     const job = [...jobs.values()].find((item) => item.session_id === params[0] && item.client_request_id === params[1]);
@@ -148,4 +155,15 @@ test("completed job returns the same persisted trials as recommendation GET", as
   assert.equal(body.trials.length, 1);
   assert.equal(body.trials[0].id, TRIAL_ID);
   assert.equal(body.trials[0].title, "Профессиональная проба");
+});
+
+test("pending job reports nonzero approximate ETA when all slots are occupied", async () => {
+  seed({ status: "pending", recommendation_id: null, locked_by: null, locked_until: null });
+  queueSnapshot = { position: 1, active_jobs: 20 };
+  const response = await call();
+  assert.equal(response.status, 202);
+  const body = await response.json();
+  assert.equal(body.queuePosition, 1);
+  assert.equal(body.estimatedWaitSeconds, 25);
+  assert.equal(body.estimateIsApproximate, true);
 });

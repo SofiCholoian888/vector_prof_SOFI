@@ -13,12 +13,16 @@ const PROOF_VERSION = "v1";
 const PROOF_BYTES = 32;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function secretKey(env: NodeJS.ProcessEnv = process.env): Buffer {
+export function sessionProofConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
   const secret = env.SESSION_PROOF_SECRET;
-  if (!secret || Buffer.byteLength(secret, "utf8") < 32) {
+  return Boolean(secret && Buffer.byteLength(secret, "utf8") >= 32);
+}
+
+function secretKey(env: NodeJS.ProcessEnv = process.env): Buffer {
+  if (!sessionProofConfigured(env)) {
     throw new Error("SESSION_PROOF_SECRET must be configured with at least 32 UTF-8 bytes");
   }
-  return Buffer.from(secret, "utf8");
+  return Buffer.from(env.SESSION_PROOF_SECRET as string, "utf8");
 }
 
 function signature(sessionId: string, nonce: string, key: Buffer): Buffer {

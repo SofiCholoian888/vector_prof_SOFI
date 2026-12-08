@@ -4,20 +4,45 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const graph = JSON.parse(await fs.readFile(path.join(root, "data/navigator_full_graph.json"), "utf8"));
+const raw = JSON.parse(await fs.readFile(path.join(root, "data/export/navigator.json"), "utf8"));
 const groups = ["industries","professions","skills","organizations","education_programs","trials"];
-if (graph.meta?.schema !== "hybrid_v2") throw new Error("Only approved hybrid_v2 is supported");
+const declared = {industries:"industry",professions:"profession",skills:"skill",organizations:"organization",education_programs:"education_program",trials:"trial"};
+const expected = {industries:16,professions:152,skills:193,organizations:151,education_programs:337,trials:184};
+const keys = {industries:"industry_id",professions:"profession_id",skills:"skill_id",organizations:"organization_id",education_programs:"program_id",trials:"trial_id"};
+if (raw.meta?.version !== "data_freeze_1_json_v1") throw new Error("Canonical Data Freeze 1 required");
+const sets = {};
 for (const group of groups) {
-  if (!Array.isArray(graph[group]) || graph[group].length !== graph.meta.counts[group])
-    throw new Error(`Invalid ${group} count`);
+  const rows = raw[group];
+  if (!Array.isArray(rows) || rows.length !== expected[group] || rows.length !== raw.meta.counts[declared[group]]) throw new Error("Invalid count: "+group);
+  sets[group] = new Set(rows.map(x=>x[keys[group]]));
+  if (sets[group].size !== rows.length || rows.some(x=>typeof x[keys[group]]!=="string" || !x[keys[group]].trim())) throw new Error("Invalid IDs: "+group);
 }
-const counts = Object.fromEntries(groups.map(k => [k,graph[k].length]));
-console.log("[Catalog sync] Approved graph:", graph.meta.version, counts);
+const programs = new Map(raw.education_programs.map(x=>[x.program_id,{...x,organization:x.organization_id?{organization_id:x.organization_id,name:x.organization_name}:null,professions:[]}]));
+const trials = new Map(raw.trials.map(x=>[x.trial_id,{...x,organization:x.organization_id?{organization_id:x.organization_id,name:x.organization_name}:null,professions:[]}]));
+const countsLinks = {profession_skill:0,program_profession:0,trial_profession:0};
+for (const p of raw.professions) {
+  if (!sets.industries.has(p.industry_id)) throw new Error("Unknown industry: "+p.profession_id);
+  for (const [field,group,key,count] of [["skills","skills","skill_id","profession_skill"],["programs","education_programs","program_id","program_profession"],["trials","trials","trial_id","trial_profession"]]) {
+    const seen = new Set();
+    for (const link of p[field]??[]) {
+      const id=link[key];
+      if (!sets[group].has(id)||seen.has(id)) throw new Error("Invalid link: "+p.profession_id+"/"+id);
+      seen.add(id); countsLinks[count]++;
+      if(field==="programs") programs.get(id).professions.push({...link,profession_id:p.profession_id});
+      if(field==="trials") trials.get(id).professions.push({...link,profession_id:p.profession_id});
+    }
+  }
+}
+for(const [key,n] of Object.entries(countsLinks)) if(n!==raw.meta.counts[key]) throw new Error("Invalid link count: "+key);
+for(const item of [...programs.values(),...trials.values()]) if(item.organization_id&&!sets.organizations.has(item.organization_id)) throw new Error("Unknown organization: "+item.organization_id);
+const graph={...raw,education_programs:[...programs.values()],trials:[...trials.values()]};
+const counts = Object.fromEntries(groups.map(k=>[k,graph[k].length]));
+console.log("[Catalog sync] Data Freeze 1:",graph.meta.version,counts,countsLinks);
 if (!process.argv.includes("--apply")) {
-  console.log("[Catalog sync] DRY RUN: no database writes. Pass --apply after reviewing a database backup.");
+  console.log("[Catalog sync] DRY RUN: source validated, no database writes.");
   process.exit(0);
 }
-if (process.env.CONFIRM_CATALOG_SYNC !== "hybrid_v2") throw new Error("Set CONFIRM_CATALOG_SYNC=hybrid_v2");
+if (process.env.CONFIRM_CATALOG_SYNC !== "data_freeze_1_json_v1") throw new Error("Set CONFIRM_CATALOG_SYNC=data_freeze_1_json_v1 after backup");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL missing");
 
 const pool = new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -60,17 +85,15 @@ try {
     if (titleMatch.rows.length && idMatch.rows.length && titleMatch.rows[0].id !== idMatch.rows[0].id)
       throw new Error(`Ambiguous profession identity for ${item.profession_id}: title and external ID point to different rows`);
     if (titleMatch.rows.length && titleMatch.rows[0].external_id !== item.profession_id) {
-      const oldExternal = titleMatch.rows[0].external_id;
-      // Keep a stable UUID, and attach the approved catalog identifier.
-      await q("UPDATE professions SET external_id=$1 WHERE id=$2",[item.profession_id,titleMatch.rows[0].id]);
-      console.log("[Catalog sync] Reconciled existing profession by title:",item.profession_id,"previous external ID:",oldExternal);
+      if (titleMatch.rows[0].external_id !== null) throw new Error(`Conflicting external ID for ${item.profession_id}`);
+      await q("UPDATE professions SET external_id=$1 WHERE id=$2 AND external_id IS NULL",[item.profession_id,titleMatch.rows[0].id]);
     }
     ids.professions.set(item.profession_id,await upsert(`INSERT INTO professions(external_id,title,description,industry_id,riasec,demand_level_region,salary_median_region,vacancies_count)
       VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8) ON CONFLICT(external_id) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,
       industry_id=EXCLUDED.industry_id,riasec=EXCLUDED.riasec,demand_level_region=EXCLUDED.demand_level_region,
       salary_median_region=EXCLUDED.salary_median_region,vacancies_count=EXCLUDED.vacancies_count RETURNING id`,
       [item.profession_id,item.name,text(item.what_does_kid),industryId,JSON.stringify(item.riasec??{}),
-       text(item.current_market_state?.demand_level_region),item.current_market_state?.salary_median_rub??null,
+       text(item.current_market_state?.demand_level_region),item.current_market_state?.salary_median_region??null,
        integer(item.current_market_state?.vacancies_count)]));
     // Attach the approved graph ID to the same stable profession UUID.
     // Reject collisions instead of reassigning a graph ID from another row.
@@ -127,6 +150,7 @@ try {
     const actual=(await q(`SELECT COUNT(*)::int AS n FROM ${table} WHERE ${key}=ANY($1::text[])`,[Array.from(ids[group].keys())])).rows[0].n;
     if(actual!==graph[group].length) throw new Error(`Database count mismatch ${group}: ${actual} != ${graph[group].length}`);
   }
+  await q("UPDATE professional_trials SET is_active=false WHERE graph_trial_id=ANY($1::text[])",[graph.trials.filter(t=>t.availability_status==="прошло").map(t=>t.trial_id)]);
   // Legacy records remain intact for historical references; they are not counted as approved catalog entries.
   await q("COMMIT");
   console.log("[Catalog sync] COMMITTED approved catalog:",counts);

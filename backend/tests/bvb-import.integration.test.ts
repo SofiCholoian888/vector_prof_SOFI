@@ -47,6 +47,10 @@ test("bvb import is private to the session and does not replace a diagnostic", {
   assert.ok(files.includes("017_bvb_imports.sql"));
   assert.ok(files.indexOf("018_report_email.sql") > files.indexOf("017_bvb_imports.sql"));
   assert.equal(files.includes("015_account_deletion.sql"), false);
+  assert.ok(files.includes("016_account_deletion.sql"));
+  assert.ok(files.includes("018_report_email.sql"));
+  assert.ok(files.indexOf("016_account_deletion.sql") < files.indexOf("017_bvb_imports.sql"));
+  assert.ok(files.indexOf("017_bvb_imports.sql") < files.indexOf("018_report_email.sql"));
   const connection = { host: STAND_HOST, port: Number(STAND_PORT), user: STAND_USER, password: STAND_PASSWORD };
   const admin = new pg.Client({ ...connection, database: "postgres" });
   await admin.connect();

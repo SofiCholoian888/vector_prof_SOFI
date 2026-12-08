@@ -12,6 +12,6 @@ export async function readJsonBody(request:NextRequest,maxBytes=16000):Promise<u
    if(size>maxBytes){await reader.cancel();throw new BodyError('payload_too_large',413);}chunks.push(next.value);
   }
  }finally{reader.releaseLock();}
- try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+ try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));}
  catch{throw new BodyError('invalid_json',400);}
 }

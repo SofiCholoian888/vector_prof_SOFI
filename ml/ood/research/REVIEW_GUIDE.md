@@ -13,3 +13,16 @@ python ml/ood/research/review.py agreement --review-a review-a.csv --review-b re
 python ml/ood/research/review.py adjudicate --review-a review-a.csv --review-b review-b.csv --decisions decisions.csv --output reviewed-overlay.json
 python ml/ood/research/review.py challenge --challenge frozen-challenge.jsonl --output challenge-manifest.json
 ```
+
+## Комплект независимого Challenge (этап OOD 03.12)
+
+`python ml/ood/research/challenge_kit.py --output /tmp/ood-review` формирует 2 000 пустых слотов автора, включая 200 контрастных пар, с покрытием 152 профессий; отдельные CSV A/B по 600 строк из текущего корпуса предназначены для ревью обучающих данных. Они не заменяют независимо написанные вопросы Challenge. Реальный автор и два разметчика необходимы; до разрешения расхождений и фиксации контрольной суммы приёмка заблокирована.
+
+## Human review workflow v2
+
+Заполнить `challenge-authoring.csv` (author_id, source_ref, вопрос, история; только самостоятельно составленные сценарии, без данных реальных детей). Квоты действующей методологии не изменены. Передать все фактически использованные дополнительные тренировочные JSONL.GZ в повторяемых `--additional`.
+
+1. `python ml/ood/research/challenge_human_review.py prepare --authoring challenge-authoring.csv --phase pilot --output pilot` — 99–100 строк, контрастные пары не разделяются, A/B перемешаны независимо. Разметчики не видят меток, модельных прогнозов или друг друга. author_id/reviewer_id — неперсональные псевдонимы, каждый отвечает отдельно. Поля: relevance_label (3 класса), исследовательская category (9 значений), security_label, expected_action, context_present/ambiguous (yes/no), confidence (1–3), reason, reviewer_id. Не использовать LLM для имитации независимых людей.
+2. `... measure --authoring challenge-authoring.csv --manifest pilot/review-manifest.json --review-a pilot/review-a.csv --review-b pilot/review-b.csv --output pilot-result` — процент совпадений, Cohen κ, nominal Krippendorff α по полям, очередь разногласий. PM/методолог анализирует пилот, фиксирует критерий согласия и ссылку на согласование до массовой разметки.
+3. `... prepare --authoring challenge-authoring.csv --phase full --pilot-report pilot-result/agreement.json --approval-reference <approved-reference> --output full`. Затем measure аналогично для full. Независимый арбитр заполняет только строки adjudication.csv с разногласиями.
+4. `... freeze --authoring challenge-authoring.csv --manifest full/review-manifest.json --review-a full/review-a.csv --review-b full/review-b.csv --adjudication full-result/adjudication.csv --approval-reference <approved-reference> --output frozen` — контрольные суммы, полное покрытие, раздельные роли и полное разрешение конфликтов. Сценарии UNSAFE_CONTENT без отдельной согласованной политики не замораживаются. Проверить семантические парафразы независимо до freeze. В каждом вызове указывать одинаковые `--additional`. Сырые файлы хранить в согласованном закрытом месте, не публиковать реальные чувствительные сведения. Скрипт проверяет структуру, но не личность/независимость людей, не устанавливает accepted=true. Самопроверка CI — не пилотная человеческая разметка.

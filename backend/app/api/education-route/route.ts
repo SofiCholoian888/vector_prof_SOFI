@@ -7,11 +7,13 @@ import {
   professionKeySchema,
   readEducationRoute,
   saveEducationRoute,
+  savedOpportunityKey,
+  unknownGraphOpportunityIds,
 } from "@/lib/education-route";
 import { handleError, jsonError, rateLimited } from "@/lib/http";
 import { resolveSavedRouteItems } from "@/lib/personal-report";
 import { loadRuntimeCatalog } from "@/lib/runtime-catalog";
-import { prepareSavedSteps } from "@/lib/self-guided-steps";
+import { prepareSavedStepsForRoute } from "@/lib/self-guided-steps";
 import { requireExistingSession } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -85,8 +87,19 @@ export async function PUT(request: NextRequest) {
     }
     const parsed = educationRouteSchema.safeParse(body);
     if (!parsed.success) return handleError(parsed.error);
-    const prepared = prepareSavedSteps(parsed.data.professionKey, parsed.data.saved);
+    const prepared = await prepareSavedStepsForRoute(query, parsed.data.professionKey, parsed.data.saved);
     if (!prepared.ok) return jsonError(prepared.error, 422);
+    // Do not admit new unknown graph IDs. Keep existing historical selections intact
+    // until their owner explicitly removes them; the versioned write below still
+    // detects a concurrent change.
+    const unknown = unknownGraphOpportunityIds(prepared.saved);
+    if (unknown.length) {
+      const current = parsed.data.version == null ? null : await readEducationRoute(query, session.sessionId, parsed.data.professionKey);
+      const previouslySaved = new Set((current?.saved ?? []).map(savedOpportunityKey));
+      if (unknown.some(id => !previouslySaved.has(savedOpportunityKey(id)))) {
+        return jsonError("unknown_opportunity", 422);
+      }
+    }
     const saved = await saveEducationRoute(query, session.sessionId, { ...parsed.data, saved: prepared.saved });
     if (saved.status === 404 || !saved.route) return jsonError("Education route not found", 404);
     if (saved.status === 409) {

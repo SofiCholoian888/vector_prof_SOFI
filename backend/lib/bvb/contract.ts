@@ -58,8 +58,12 @@ export type GradeProvenance = "confirmed_by_user" | "school_system" | "unknown";
 export type EnvironmentRecommendationStatus = "recommended" | "no_distinct_environment" | "unknown";
 export type ProfileRecommendationStatus = "recommended" | "undifferentiated" | "unknown";
 export type ClarificationStatus = "pending" | "completed";
+export type ProfileReadiness = BvbV31Readiness;
+export type BvbV31ClarificationAnswer = { question_id: string; values: string[]; custom_text: string | null };
 
 export type BvbImportDocument = {
+  schema_id?: string;
+  extraction_notes?: string[];
   schema_version: typeof BVB_SCHEMA_VERSION | "0.1.0-draft";
   contract_status: typeof BVB_CONTRACT_STATUS | "review-v2-not-approved";
   profile_readiness?: BvbV31Readiness;
@@ -73,6 +77,7 @@ export type BvbImportDocument = {
   student_context: {
     grade: number | null;
     grade_provenance: GradeProvenance;
+    municipality?: string | null;
   };
   assessment_type: AssessmentType;
   extraction_status: ExtractionStatus;

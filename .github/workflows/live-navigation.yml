@@ -1,0 +1,37 @@
+name: Published frontend navigation (synthetic API)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'e2e/navigation.spec.ts'
+      - 'playwright.live.config.ts'
+      - '.github/workflows/live-navigation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-navigation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Public read-only status
+        run: |
+          node --input-type=module <<'JS'
+          const base = 'https://vectorprof-production.up.railway.app';
+          for (const path of ['/', '/api/health', '/api/demo/students']) {
+            const r = await fetch(base + path, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+            console.log(JSON.stringify({ path, status: r.status, ok: r.ok }));
+            if (!r.ok) process.exitCode = 1;
+            await r.body?.cancel();
+          }
+          JS
+      - name: Browser navigation against published assets (no live API calls)
+        run: npx playwright test -c playwright.live.config.ts

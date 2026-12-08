@@ -4,26 +4,37 @@ if (process.env.NODE_TEST_CONTEXT) {
   process.exit(0);
 }
 
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const browserName = process.env.TEST_BROWSER || 'chromium';
+const engine = { chromium, firefox, webkit }[browserName];
+if (!engine) throw new Error('Unsupported browser');
+const axe = process.env.TEST_AXE === 'true' ? require.resolve('axe-core/axe.min.js') : null;
+const accessibility = [];
 import { mkdir, writeFile } from 'node:fs/promises';
 
 /**
  * FE-11: адаптивность + состояния ожидания и ошибок.
  *
- * Проходим не только главную и /account, но и внутренние экраны (старт → анкета →
- * результат → профиль профессии) на узких и широких ширинах, а также состояния
- * ожидания/ошибки/недоступного импорта, которые нельзя получить на главной.
+ * Проверяем главную, выбор диагностики, начальное состояние PDF и форму входа.
+ * Сценарии анкеты, результатов и ошибок проверяются отдельными E2E; этот smoke
+ * использует изолированный Backend и не подменяет production-приёмку.
  */
 const base = (process.env.TEST_BASE_URL || 'http://127.0.0.1:3001').replace(/\/$/, '');
 const accountPath = process.env.TEST_ACCOUNT_PATH || '/account';
-const sizes = [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920, 2560];
+const viewports = [
+  [320, 568], [375, 667], [390, 844], [430, 932], [768, 1024],
+  [1024, 768], [1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440],
+].map(([width, height]) => ({ width, height }));
+const sizes = viewports.map(v => v.width);
 const failures = [];
 await mkdir('test-results/responsive', { recursive: true });
 // В песочнице без браузера скрипт запускается только через `node --test` по ошибке:
 // сообщаем об этом понятно и выходим, не маскируя отсутствие браузера под провал вёрстки.
-const browser = await chromium.launch({
+const browser = await engine.launch({
   headless: true,
-  ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
+  ...(browserName === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
 });
 
 /** Переполнение по горизонтали и «лишние» элементы шире вьюпорта. */
@@ -57,6 +68,14 @@ async function smallButtons(page) {
 
 async function check(page, width, label, { buttons = true } = {}) {
   const dims = await overflow(page);
+  if (axe) {
+    await page.addScriptTag({ path: axe });
+    const result = await page.evaluate(async () => window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'] } }));
+    for (const violation of result.violations) failures.push(`${width}: ${label} WCAG ${violation.id} (${violation.impact ?? 'unknown'})`);
+    accessibility.push({ width, screen: label, violations: result.violations.map(v => ({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})), incomplete: result.incomplete.map(v=>v.id) });
+  }
+  const errorBanner = page.getByText(/Ошибка сервера 5\d\d|Не удалось проверить состояние входа/);
+  if (await errorBanner.first().isVisible()) failures.push(`${width}: ${label} неожиданное сообщение об ошибке`);
   if (dims.scroll > dims.viewport + 3) failures.push(`${width}: ${label} горизонтальный скролл ${JSON.stringify(dims)}`);
   if (buttons && width <= 430) {
     const small = await smallButtons(page);
@@ -64,39 +83,52 @@ async function check(page, width, label, { buttons = true } = {}) {
   }
 }
 
-for (const width of sizes) {
-  const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
+for (const viewport of viewports) {
+  const { width } = viewport;
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push('console: ' + message.text()); });
+  page.on('response', response => {
+    const url = new URL(response.url());
+    if (url.origin !== new URL(base).origin || response.status() < 400) return;
+    if (response.status() === 401 && url.pathname === '/api/auth/me') return;
+    errors.push(`HTTP ${response.status()} ${url.pathname}`);
+  });
+  page.on('requestfailed', request => {
+    const url = new URL(request.url());
+    const reason = request.failure()?.errorText;
+    if (url.origin === new URL(base).origin && !['net::ERR_ABORTED','NS_BINDING_ABORTED','cancelled'].includes(reason))
+      errors.push(`failed request ${url.pathname}: ${reason}`);
+  });
   try {
     const response = await page.goto(base, { waitUntil: 'networkidle', timeout: 30000 });
     if (!response?.ok()) failures.push(`${width}: главная HTTP ${response?.status()}`);
     await page.screenshot({ path: `test-results/responsive/home-${width}.png`, fullPage: true });
     await check(page, width, 'главная');
+    const hero = page.locator('.hero-image img');
+    if (await hero.count() !== 1 || !(await hero.evaluate(img => img.complete && img.naturalWidth > 0 && (img.currentSrc.includes('hero-clean.png') || img.getAttribute('src')?.includes('hero-clean.png'))))) failures.push(`${width}: чистый баннер не загружен`);
 
     // Внутренние экраны: старт, анкета, ожидание и ошибка распознавания.
     const nav = page.getByRole('button', { name: /начать|выбрать класс|начать маршрут/i }).first();
-    if (await nav.count()) {
-      await nav.click({ timeout: 5000 }).catch(() => {});
+    if (!(await nav.count())) failures.push(`${width}: нет действия начала диагностики`);
+    else {
+      await nav.click({ timeout: 5000 });
       await page.waitForTimeout(400);
       await page.screenshot({ path: `test-results/responsive/start-${width}.png`, fullPage: true });
       await check(page, width, 'три входа');
 
-      // Три входа: у каждого объяснение, ожидаемый результат и дальнейшие шаги.
+      // Три входа: все обязательные сценарии представлены краткими карточками.
       const entries = await page.locator('.start-entry').count();
-      if (entries < 3) failures.push(`${width}: на экране входов меньше трёх карточек (${entries})`);
+      if (entries !== 3) failures.push(`${width}: ожидалось три карточки входа (${entries})`);
+      if (await page.evaluate(() => window.scrollY) > 3) failures.push(`${width}: самопроизвольная прокрутка после перехода`);
     }
 
-    // Состояние ошибки: импорт PDF при недоступном API.
-    await page.route('**/api/diagnostics/import**', (route) => route.fulfill({
-      status: 422,
-      contentType: 'application/json',
-      body: JSON.stringify({ error: 'not_bvb_document' }),
-    }));
-    await page.goto(base, { waitUntil: 'networkidle', timeout: 30000 });
+    // Начальное состояние импорта PDF, без отправки документа.
     const importEntry = page.getByRole('button', { name: /Загрузить PDF|импорт/i }).first();
-    if (await importEntry.count()) {
-      await importEntry.click({ timeout: 5000 }).catch(() => {});
+    if (!(await importEntry.count())) failures.push(`${width}: нет перехода к импорту PDF`);
+    else {
+      await importEntry.click({ timeout: 5000 });
       await page.waitForTimeout(300);
       await page.screenshot({ path: `test-results/responsive/import-${width}.png`, fullPage: true });
       await check(page, width, 'импорт PDF');
@@ -118,7 +150,7 @@ for (const width of sizes) {
   }
 }
 await browser.close();
-await writeFile('test-results/responsive/report.json', JSON.stringify({ sizes, failures }, null, 2));
+await writeFile('test-results/responsive/report.json', JSON.stringify({ sizes, viewports, browser: browserName, accessibility, sha: process.env.GITHUB_SHA ?? null, environment: base, failures }, null, 2));
 // Сначала причины — по ним CI строит аннотацию, полный отчёт остаётся в файле.
 if (failures.length) {
   console.log('ПРОВАЛЫ (' + failures.length + '):');

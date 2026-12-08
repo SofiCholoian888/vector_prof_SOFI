@@ -27,6 +27,31 @@ WHERE session_id = $1
 ORDER BY created_at DESC
 LIMIT 1`;
 
+export const ROUTE_BOUND_RECOMMENDATION_SQL = `SELECT
+  id,
+  session_id,
+  summary,
+  hypotheses,
+  trial_ids,
+  next_step,
+  pathways,
+  model_name,
+  created_at,
+  ai_payload,
+  generation_mode,
+  prompt_version,
+  catalog_version,
+  config_version
+FROM recommendations
+WHERE session_id = $1
+  AND $2::timestamptz IS NOT NULL
+  AND created_at < COALESCE(
+    (SELECT MIN(submitted_at) FROM diagnostics WHERE session_id = $1 AND submitted_at > $2),
+    'infinity'::timestamptz
+  )
+ORDER BY created_at DESC
+LIMIT 1`;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }

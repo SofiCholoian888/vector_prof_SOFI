@@ -20,6 +20,7 @@ type Row = {
 const rows = new Map<string, Row>();
 let schemaMissing = false;
 let clock = 0;
+let graphProfession: string | null = null;
 
 function keyOf(sessionId: string, professionKey: string) {
   return `${sessionId}|${professionKey}`;
@@ -38,6 +39,11 @@ function request(sessionId: string | null, body?: unknown, professionKey?: strin
 }
 
 globalThis.__securityQuery = async (sql: string, params: unknown[] = []) => {
+  if (sql.includes("FROM professions")) {
+    assert.match(sql, /WHERE id = \$1::uuid/);
+    assert.deepEqual(params, [PROFESSION]);
+    return graphProfession ? {rowCount:1,rows:[{graph_profession_id:graphProfession}]} : {rowCount:0,rows:[]};
+  }
   if (sql.includes("FROM sessions")) {
     const id = String(params[0]);
     return id === SESSION_A || id === SESSION_B
@@ -264,4 +270,50 @@ test("education route stays on the header session and keeps the newer version", 
   assert.deepEqual((await otherSession.json()).saved, ["step_001"]);
   assert.deepEqual(rows.get(`${SESSION_A}|prof_005`)?.saved_ids, ["trial_011", "step_001"]);
   assert.equal((await route.PUT(request(null, { professionKey: "prof_005", completed: [], saved: ["step_001"], version: 1 }) as never)).status, 401);
+});
+
+
+test("a real catalog UUID route validates graph identity without changing its stored key", async () => {
+  graphProfession = "prof_005";
+  const existing = rows.get(keyOf(SESSION_A, PROFESSION));
+  const payload = {professionKey:PROFESSION, completed:[0,2], saved:["step_001"], version:existing?.version ?? null};
+  const response = await route.PUT(request(SESSION_A, payload) as never);
+  assert.equal(response.status, existing ? 200 : 201);
+  const body = await response.json();
+  assert.equal(body.professionKey, PROFESSION);
+  assert.deepEqual(body.saved, ["step_001"]);
+  assert.deepEqual(rows.get(keyOf(SESSION_A, PROFESSION))?.saved_ids, ["step_001"]);
+  const hidden = await route.GET(request(SESSION_B, undefined, PROFESSION) as never);
+  assert.equal(hidden.status,404);
+  graphProfession = "prof_030";
+  const wrong = await route.PUT(request(SESSION_A, {...payload,version:body.version}) as never);
+  assert.equal(wrong.status,422);
+  assert.equal((await wrong.json()).error,"step_profession_mismatch");
+  graphProfession = "prof_005";
+  const draft = await route.PUT(request(SESSION_A,{...payload,saved:["step_demo_prof_001"],version:body.version}) as never);
+  assert.equal(draft.status,422);
+  assert.equal((await draft.json()).error,"unknown_step");
+  assert.equal(rows.get(keyOf(SESSION_A, PROFESSION))?.version,body.version);
+  graphProfession = null;
+});
+
+
+test("route rejects new unknown graph opportunities and duplicate program aliases", async () => {
+  const key = "prof_999";
+  for (const saved of [["program:prog_9999"], ["prog_9999"], ["trial_9999"]]) {
+    const result = await route.PUT(request(SESSION_A, {professionKey:key, completed:[], saved, version:null}) as never);
+    assert.equal(result.status,422);
+    assert.equal((await result.json()).error,"unknown_opportunity");
+    assert.equal(rows.has(keyOf(SESSION_A,key)),false);
+  }
+  const aliases = await route.PUT(request(SESSION_A,{professionKey:key,completed:[],saved:["prog_024","program:prog_024"],version:null}) as never);
+  assert.equal(aliases.status,422);
+  assert.equal(rows.has(keyOf(SESSION_A,key)),false);
+  rows.set(keyOf(SESSION_A,key),{session_id:SESSION_A,profession_key:key,completed:[],saved_ids:["trial_9999"],version:1,updated_at:"2026-11-10T18:00:00.000Z"});
+  const retained = await route.PUT(request(SESSION_A,{professionKey:key,completed:[0],saved:["trial_9999"],version:1}) as never);
+  assert.equal(retained.status,200);
+  assert.deepEqual((await retained.json()).saved,["trial_9999"]);
+  const removed = await route.PUT(request(SESSION_A,{professionKey:key,completed:[0],saved:[],version:2}) as never);
+  assert.equal(removed.status,200);
+  assert.deepEqual((await removed.json()).saved,[]);
 });

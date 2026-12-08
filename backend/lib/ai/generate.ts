@@ -1,5 +1,6 @@
 import agePolicy from "@/config/age_policy.json" with { type: "json" };
 import llmConfig from "@/config/llm.config.json" with { type: "json" };
+import validationPatterns from "@/config/validation_patterns.json" with { type: "json" };
 import type { ChatMessage, LLMClient } from "./llm/client";
 import { extractJson, type ValidationContext, type ValidationResult, validateResponse } from "./validate";
 import { getRecommendationResponseFormat } from "./output-json-schema";
@@ -114,6 +115,19 @@ function dropInvalidOptionalSections(raw: string, errors: string[], tier: Valida
   return JSON.stringify(data);
 }
 
+function elementaryCorrectionContract(context: ValidationContext) {
+  const policy = agePolicy.tiers.find(tier => tier.id === "1-5")!;
+  return {
+    allowed_ids: {
+      industries: [...context.industryIds],
+      evidence_by_industry: Object.fromEntries(Object.entries(context.industryEvidenceRefs ?? {}).map(([id, refs]) => [id, [...refs]])),
+      activity_types: [...(context.activityTypes ?? [])],
+    },
+    forbidden_words: validationPatterns.forbidden_words_by_tier["1-5"],
+    instruction: `Исправь только ответ для младшего возраста. Верни JSON с schema_version, status, summary, interest_tags, activity_ids, next_step, warnings. Не добавляй профессии, программы и activity_links. При status ok от ${policy.min_items} до ${policy.max_items} разных направлений. Укажи до трёх activity_ids. Для каждого направления используй только его разрешённые evidence_refs. Не более ${policy.max_sentence_words} слов в каждом предложении. Не используй цифры, слова из forbidden_words и оценки способностей. Не придумывай ID. При отсутствии сигнала используй status no_match и пустые списки. Сохрани версию схемы.`,
+  };
+}
+
 export async function generateValidatedResponse(
   client: LLMClient,
   messages: ChatMessage[],
@@ -132,6 +146,27 @@ export async function generateValidatedResponse(
   const calls: GenerationCall[] = [];
   const responseFormat = getRecommendationResponseFormat(context.tier);
   let sanitized = false;
+  // The existing second attempt may improve a short but otherwise valid
+  // response. Never discard such a response if correction fails.
+  type Valid = Extract<ValidationResult, { success: true }>;
+  let best: { validation: Valid; sanitized: boolean } | undefined;
+  const count = (value: Valid) => "hypotheses" in value.data
+    ? value.data.hypotheses.filter(item => item.match_strength !== "weak").length
+    : 0;
+  const supported = [...context.candidateProfessionIds].filter(id =>
+    context.catalogProfessionIds.has(id) &&
+    [...(context.candidateEvidenceRefs?.[id] ?? [])].some(ref => context.answerRefs.has(ref))
+  ).length;
+  function accept(value: Valid, wasSanitized: boolean, attempt: number) {
+    if (!best || count(value) > count(best.validation)) best = { validation: value, sanitized: wasSanitized };
+    const short = context.tier !== "1-5" && value.data.status === "ok" &&
+      count(value) < Math.min(5, supported);
+    return !short || attempt === 2 || deadlineAt - Date.now() < 4000;
+  }
+  function finish(attempt: number) {
+    if (!best) throw new Error("No validated response");
+    return { ...best, attempts: attempt, calls };
+  }
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const remaining = deadlineAt - Date.now();
@@ -153,6 +188,7 @@ export async function generateValidatedResponse(
       const cause = error instanceof Error ? error.message : "unknown LLM error";
       const transient = /LLM_FAILED_ALL_ATTEMPTS: (?:ECONNABORTED|ETIMEDOUT|ECONNRESET|EAI_AGAIN|HTTP 50[0234])$/.test(cause);
       if (attempt === 1 && transient && deadlineAt - Date.now() >= 4000) continue;
+      if (best) return finish(attempt);
       if (lastErrors.length > 0) {
         throw new Error(
           `LLM_CORRECTION_FAILED: ${cause}; предыдущие ошибки валидации: ${lastErrors.join("; ")}`
@@ -170,13 +206,19 @@ export async function generateValidatedResponse(
     });
     const cleaned = normalizeModelResponse(response.text, context);
     const validation = validateResponse(cleaned, context);
+    let rawHypothesisCount:number|null=null;
+    try {const raw=JSON.parse(extractJson(response.text));if(Array.isArray(raw?.hypotheses))rawHypothesisCount=raw.hypotheses.length;} catch { /* malformed response is counted by validation */ }
     observe?.({ status: "response", attempt, latencyMs: response.latencyMs, usage: response.usage,
+      providerCostUsd:response.providerCostUsd,rawHypothesisCount,
       finishReason: response.finishReason, errors: validation.success ? [] : validation.errors });
 
-    if (validation.success) return { validation, attempts: attempt, calls, sanitized };
-
     let responseTextForCorrection = cleaned;
-    let errorsForCorrection = validation.errors;
+    const shortMessage = "Сохрани подтверждённые гипотезы. Просмотри оставшиеся профессии в evidence_by_profession и подбери до пяти обоснованных вариантов. Можно использовать одну и ту же ссылку на ответ для разных профессий, если ответ объясняет интерес к каждой. Сначала поставь до трёх основных вариантов, после них до двух альтернативных. Для каждой укажи самостоятельное объяснение связи с опытом или интересом ученика. Не добавляй неподтверждённые варианты.";
+    let errorsForCorrection: string[];
+    if (validation.success) {
+      if (accept(validation, sanitized, attempt)) return finish(attempt);
+      errorsForCorrection = [shortMessage];
+    } else errorsForCorrection = validation.errors;
     // A schema error in an optional section can hide later text-validation
     // errors. Check once more after those structural errors are removed.
     for (let pass = 0; pass < 2; pass++) {
@@ -184,7 +226,11 @@ export async function generateValidatedResponse(
       if (repairedText === responseTextForCorrection) break;
       responseTextForCorrection = repairedText;
       const repaired = validateResponse(repairedText, context);
-      if (repaired.success) return { validation: repaired, attempts: attempt, calls, sanitized: true };
+      if (repaired.success) {
+        if (accept(repaired, true, attempt)) return finish(attempt);
+        errorsForCorrection = [shortMessage];
+        break;
+      }
       errorsForCorrection = repaired.errors;
     }
     if (errorsForCorrection.some((error) => error.includes("содержит цифры"))) {
@@ -193,15 +239,10 @@ export async function generateValidatedResponse(
         const sanitizedValidation = validateResponse(sanitizedText, context);
         if (sanitizedValidation.success) {
           sanitized = true;
-          return {
-            validation: sanitizedValidation,
-            attempts: attempt,
-            calls,
-            sanitized,
-          };
-        }
+          if (accept(sanitizedValidation, true, attempt)) return finish(attempt);
+          errorsForCorrection = [shortMessage];
+        } else errorsForCorrection = sanitizedValidation.errors;
         responseTextForCorrection = sanitizedText;
-        errorsForCorrection = sanitizedValidation.errors;
         sanitized = true;
       } catch (error) {
         const cause = error instanceof Error ? error.message : "неизвестная ошибка";
@@ -211,38 +252,34 @@ export async function generateValidatedResponse(
 
     lastErrors = errorsForCorrection;
     if (attempt === 1) {
+      const contract = context.tier === "1-5" ? elementaryCorrectionContract(context) : {
+        allowed_ids: {
+          industries: [...context.industryIds],
+          professions: [...context.candidateProfessionIds],
+          profession_industries: Object.entries(context.professionIndustryById ?? {})
+            .filter(([professionId]) => context.candidateProfessionIds.has(professionId))
+            .map(([profession_id, industry_id]) => ({ profession_id, industry_id })),
+          evidence_refs: [...context.answerRefs],
+          activity_types: [...(context.activityTypes ?? [])],
+          evidence_by_profession: Object.fromEntries(Object.entries(context.candidateEvidenceRefs ?? {}).map(([id, refs]) => [id, [...refs]])),
+        },
+        instruction:
+          "Исправь ответ. Верни ТОЛЬКО валидный JSON-объект, без markdown, без текста до или после JSON; если исправить невозможно — {}. Ошибки: " +
+          lastErrors.slice(0, 8).join("; ") +
+          ". Удали цифры и любые числовые значения из всех текстовых полей, сократи каждое предложение до возрастного лимита, добавь warning related_trial_warning при смежном пути. Используй только allowed_ids; industry_id должен соответствовать профессии. Сохрани обязательные поля.",
+      };
       correctionMessages = [
         ...messages,
         { role: "assistant", content: responseTextForCorrection },
         {
           role: "user",
-          content: JSON.stringify({
-            validation_errors: lastErrors,
-            allowed_ids: {
-              industries: [...context.industryIds],
-              professions: [...context.candidateProfessionIds],
-              profession_industries: Object.entries(
-                context.professionIndustryById ?? {}
-              ).filter(([professionId]) =>
-                context.candidateProfessionIds.has(professionId)
-              ).map(([profession_id, industry_id]) => ({
-                profession_id,
-                industry_id,
-              })),
-              evidence_refs: [...context.answerRefs],
-              activity_types: [...(context.activityTypes ?? [])],
-              evidence_by_profession: Object.fromEntries(Object.entries(context.candidateEvidenceRefs ?? {}).map(([id, refs]) => [id, [...refs]])),
-            },
-            instruction:
-              "Исправь ответ. Верни ТОЛЬКО валидный JSON-объект, без markdown, без текста до или после JSON; если исправить невозможно — {}. Ошибки: " +
-              lastErrors.slice(0, 8).join("; ") +
-              ". Удали цифры и любые числовые значения из всех текстовых полей, сократи каждое предложение до возрастного лимита, добавь warning related_trial_warning при смежном пути. Используй только allowed_ids; industry_id должен соответствовать профессии. Сохрани обязательные поля.",
-          }),
+          content: JSON.stringify({ validation_errors: lastErrors, ...contract }),
         },
       ];
     }
   }
 
+  if (best) return finish(calls.length || 1);
   throw new Error(
     lastErrors.length
       ? `LLM_VALIDATION_FAILED: ${lastErrors.join("; ")}`

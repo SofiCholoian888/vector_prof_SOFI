@@ -25,12 +25,18 @@ AMB = ALPHABETICAL_LABELS.index("ambiguous")
 TARGETS = {"macro_f1_min": .85, "ood_recall_min": .90, "relevant_false_reject_max": .05}
 
 
-def text(row, context):
+def text(row, context, representation="legacy"):
     question = row["question"].strip()
     if not context:
         return question
     history = " ".join(f"{item['role']}: {item['content']}" for item in row["dialogue_history"][-8:])
-    return f"Профессия: {row['profession_name']}. История: {history} Вопрос: {question}"
+    base = f"Профессия: {row['profession_name']}. История: {history} Вопрос: {question}"
+    if representation == "context-v2":
+        from context_features import enrich
+        return enrich(row, base)
+    if representation != "legacy":
+        raise ValueError("Unsupported text representation")
+    return base
 
 
 def load_corpus(path):
@@ -101,8 +107,8 @@ def rank(metric):
     return fits, metric["macro_f1"], -(metric["relevant_false_reject"] or 0)
 
 
-def evaluate(model, rows, context, temperature, threshold, detailed=False):
-    probs = softmax(model.decision_function([text(r, context) for r in rows]) / temperature, axis=1)
+def evaluate(model, rows, context, temperature, threshold, detailed=False, representation="legacy"):
+    probs = softmax(model.decision_function([text(r, context, representation) for r in rows]) / temperature, axis=1)
     pred = decide(probs, threshold)
     return metrics(rows, pred, detailed=detailed), pred
 
