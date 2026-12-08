@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { bvbV31Artifact, prepareStoredBvbProfile } from "../lib/bvb/adapter.ts";
 import { validateBvbImport } from "../lib/ai/bvb-import.ts";
@@ -9,9 +11,13 @@ import { parseBvbPdf } from "../lib/bvb/parse.ts";
 import { readLearningProfiles } from "../lib/bvb/parse-radar.ts";
 import { readPdf, type PdfImage } from "../lib/bvb/pdf-document.ts";
 
-const aliceDir = process.env.BVB_FIXTURES_DIR;
-const goldenPath = `${aliceDir}/VECTOR_BVB_GOLDEN_EXAMPLES.json`;
-const available = existsSync(goldenPath);
+const samplesDir = process.env.BVB_FIXTURES_DIR ?? fileURLToPath(new URL("../../public/assets/pdf_bvb/", import.meta.url));
+const goldenPath = join(samplesDir, "VECTOR_BVB_GOLDEN_EXAMPLES.json");
+const hasNumericGolden = existsSync(goldenPath);
+
+function fixturePdf(grade: number) {
+  return join(samplesDir, `BVB_grade_${grade}_sample_redacted.pdf`);
+}
 
 /**
  * Расхождения, которые парсер обязан сохранить, а не подменить эталоном.
@@ -49,7 +55,7 @@ type GoldenExample = {
   };
 };
 
-test("six redacted BvB PDFs match the golden numeric contract", { skip: available ? false : "Set BVB_FIXTURES_DIR to the redacted team fixtures" }, async () => {
+test("six redacted BvB PDFs match the golden numeric contract", { skip: hasNumericGolden ? false : "Approved VECTOR_BVB_GOLDEN_EXAMPLES.json required in BVB_FIXTURES_DIR" }, async () => {
   const golden = JSON.parse(readFileSync(goldenPath, "utf8")) as { examples: GoldenExample[] };
   assert.equal(golden.examples.length, 6);
   for (const example of golden.examples) {
@@ -128,9 +134,10 @@ function paintBadge(chart: PdfImage, cx: number, cy: number, rows: string[] = []
   }
 }
 
-test("radar rereads one faint badge and leaves multiple unresolved badges for review", { skip: !available }, async () => {
-  const { images } = await readPdf(readFileSync(`${aliceDir}/BVB_grade_9_sample_redacted.pdf`));
-  const source = images.find(({ width, height }) => width === 624 && height === 560)!;
+test("radar rereads one faint badge and leaves multiple unresolved badges for review", async () => {
+  const { images } = await readPdf(readFileSync(fixturePdf(9)));
+  const source = images.find(({ width, height }) => width === 624 && height === 560);
+  assert.ok(source);
   const chart = { ...source, rgba: Uint8Array.from(source.rgba) };
   const full = readLearningProfiles([source]);
   assert.equal(full.reliable, true);
@@ -169,8 +176,16 @@ test("radar rereads one faint badge and leaves multiple unresolved badges for re
   assert.deepEqual(unclearChart, { reliable: false, scores: {} });
 });
 
-test("the confirmed grade is stored separately from the PDF contents", { skip: available ? false : "Set BVB_FIXTURES_DIR to the redacted team fixtures" }, async () => {
-  const bytes = readFileSync(`${aliceDir}/BVB_grade_6_sample_redacted.pdf`);
+test("the confirmed grade is stored separately from the PDF contents", async () => {
+  const bytes = readFileSync(fixturePdf(6));
+  const baseline = await parseBvbPdf({
+    bytes,
+    declaredType: "application/pdf",
+    uploadId: "grade-original",
+    fileName: null,
+    grade: 6,
+    gradeProvenance: "confirmed_by_user",
+  });
   const parsed = await parseBvbPdf({
     bytes,
     declaredType: "application/pdf",
@@ -179,10 +194,8 @@ test("the confirmed grade is stored separately from the PDF contents", { skip: a
     grade: 9,
     gradeProvenance: "school_system",
   });
-  const golden = JSON.parse(readFileSync(goldenPath, "utf8")) as { examples: GoldenExample[] };
-  const grade6 = golden.examples.find((example) => example.grade === 6);
   assert.equal(parsed.student_context.grade, 9);
   assert.equal(parsed.student_context.grade_provenance, "school_system");
-  assert.deepEqual(parsed.environments, grade6?.expected_import.environments);
+  assert.deepEqual(parsed.environments, baseline.environments);
   assert.equal(parsed.source.file_name, "BVB_grade_11_sample_redacted.pdf");
 });
