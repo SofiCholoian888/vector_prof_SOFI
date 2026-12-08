@@ -53,6 +53,8 @@ env.ASSISTANT_EXTERNAL_SEARCH = "false";
 for(const key of ["ASSISTANT_OOD_URL","ASSISTANT_OOD_TOKEN","ASSISTANT_OOD_ACCEPTED_VERSION","ASSISTANT_SEARCH_URL","ASSISTANT_SEARCH_TOKEN"]) delete env[key];
 env.SESSION_PROOF_SECRET = "local-stand-e2e-proof-secret-32b";
 env.NODE_ENV = "development";
+env.AUTH_EMAIL_TRANSPORT = "file";
+env.AUTH_EMAIL_FILE_DIR = path.join(backend, ".auth-dev-outbox");
 env.PORT = "3100";
 delete env.GENERATION_WORKER_ENABLED;
 

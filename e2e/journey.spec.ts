@@ -199,7 +199,7 @@ test("grades 9–11 keep an education route and show a 409 conflict", async ({ p
   await expect(page.getByRole("button", { name: "Оставить серверную версию" })).toBeVisible();
 });
 
-test("SA-04 restores choices from two hypotheses after regeneration, reload and sign-in", async ({ page }) => {
+test("SA-04 restores choices on another device and delivers a route PDF", async ({ page, browser, baseURL }) => {
   page.setDefaultTimeout(15_000);
   const generationPath = "**/api/recommendations/generate";
   const program = {
@@ -265,14 +265,36 @@ test("SA-04 restores choices from two hypotheses after regeneration, reload and 
   await page.getByRole("button", { name: "Привязать сессию", exact: true }).click();
   await expect(page.getByText("Сессия привязана к аккаунту", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Выйти из аккаунта" }).click();
-  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-  await page.locator("#account-login-email").fill(email);
-  await page.locator("#account-login-password").fill(password);
-  await page.getByRole("button", { name: "Войти", exact: true }).click();
-  await page.locator(".account-session-main").first().click();
-  await page.getByRole("button", { name: "Открыть маршрут" }).click();
-  await expect(saved.getByRole("heading", { name: program.title })).toBeVisible();
-  await expect(saved.getByRole("heading", { name: trial.title })).toBeVisible();
+  const otherDevice = await browser.newPage({ baseURL });
+  try {
+    guardLocal(otherDevice);
+    await otherDevice.goto("/account");
+    await otherDevice.locator("#account-login-email").fill(email);
+    await otherDevice.locator("#account-login-password").fill(password);
+    await otherDevice.getByRole("button", { name: "Войти", exact: true }).click();
+    await otherDevice.locator(".account-session-main").first().click();
+    await otherDevice.getByRole("button", { name: "Открыть маршрут" }).click();
+    const restored = otherDevice.getByRole("region", { name: "Единый список сохранённых возможностей" });
+    await expect(restored.getByRole("heading", { name: program.title })).toBeVisible();
+    await expect(restored.getByRole("heading", { name: trial.title })).toBeVisible();
+
+    const downloadPromise = otherDevice.waitForEvent("download", { timeout: 20_000 });
+    await otherDevice.getByRole("button", { name: "Скачать маршрут PDF" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("vector-route.pdf");
+    const savedFile = await download.path();
+    expect(fs.readFileSync(savedFile).subarray(0, 5).toString()).toBe("%PDF-");
+
+    await otherDevice.getByRole("button", { name: "Отправить PDF на почту" }).click();
+    await expect(otherDevice.getByText("PDF отправлен на подтверждённую почту аккаунта.")).toBeVisible();
+    const prefix = "report-" + createHash("sha256").update("report:" + email).digest("hex").slice(0, 16) + "-";
+    const outbox = "backend/.auth-dev-outbox";
+    const files = fs.readdirSync(outbox).filter((file) => file.startsWith(prefix) && file.endsWith(".pdf"));
+    expect(files).toHaveLength(1);
+    expect(fs.readFileSync(`${outbox}/${files[0]}`).subarray(0, 5).toString()).toBe("%PDF-");
+  } finally {
+    await otherDevice.close();
+  }
 });
 
 test("the browser explains 429, 502 and a session that stays expired", async ({ page }) => {

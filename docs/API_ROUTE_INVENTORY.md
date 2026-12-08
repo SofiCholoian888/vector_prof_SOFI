@@ -33,7 +33,7 @@
 
 ## Маршруты main
 
-Число пар метод+путь считается по экспортам handlers и проверяется `scripts/check-api-route-inventory.mjs`. Проверка находит 45 пар. Успешный статус — в колонке STATUS. Ошибки — в разделах ниже.
+Скрипт `scripts/check-api-route-inventory.mjs` сверяет таблицу с экспортами обработчиков. Сейчас в таблице 51 пара метода и пути. Успешный статус указан в колонке STATUS. Ошибки описаны в разделах ниже.
 
 | METHOD | PATH | AUTH | REQUEST | RESPONSE | STATUS | SOURCE FILE | FRONTEND USAGE |
 | --- | --- | --- | --- | --- | --- | --- | --- |
