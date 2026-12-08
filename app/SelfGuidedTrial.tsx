@@ -29,7 +29,7 @@ type Props = {
 
 type State =
   | { kind: "loading" }
-  | { kind: "ready"; step: SelfGuidedStep }
+  | { kind: "ready"; steps: SelfGuidedStep[] }
   | { kind: "empty" }
   | { kind: "hidden" }
   | { kind: "error"; message: string };
@@ -37,7 +37,6 @@ type State =
 export default function SelfGuidedTrial({ professionId, professionName, grade, onOpenTrial, onOpenRoute, savedIds = [], onToggleSaved, onlySaved = false }: Props) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const supported = selfGuidedSupported(grade) && Boolean(professionId);
-  const headingId = useId();
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -52,7 +51,7 @@ export default function SelfGuidedTrial({ professionId, professionName, grade, o
       .then((payload) => {
         if (!active) return;
         const steps = normalizeSelfGuidedList(payload);
-        setState(steps.length ? { kind: "ready", step: steps[0] } : { kind: "empty" });
+        setState(steps.length ? { kind: "ready", steps } : { kind: "empty" });
       })
       .catch((error: unknown) => {
         if (!active || controller.signal.aborted) return;
@@ -96,9 +95,13 @@ export default function SelfGuidedTrial({ professionId, professionName, grade, o
     );
   }
 
-  const step = state.step;
-  const saved = savedIds.includes(step.stepId);
-  if (onlySaved && !saved) return null;
+  const visibleSteps = state.steps.filter(step => !onlySaved || savedIds.includes(step.stepId));
+  if (!visibleSteps.length) return null;
+  return <>{visibleSteps.map(step => <SelfGuidedCard key={step.stepId} step={step} saved={savedIds.includes(step.stepId)} onlySaved={onlySaved} onOpenTrial={onOpenTrial} onOpenRoute={onOpenRoute} onToggleSaved={onToggleSaved} />)}</>;
+}
+
+function SelfGuidedCard({ step, saved, onlySaved, onOpenTrial, onOpenRoute, onToggleSaved }: Pick<Props, "onlySaved" | "onOpenTrial" | "onOpenRoute" | "onToggleSaved"> & { step: SelfGuidedStep; saved: boolean }) {
+  const headingId = useId();
   const taskLines = step.task.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const numberedTask = taskLines.length > 1 && taskLines.every((line, index) => line.startsWith(`${index + 1}. `));
   return (

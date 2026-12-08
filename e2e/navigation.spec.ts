@@ -105,3 +105,24 @@ test("NAV-05: сохраняется самостоятельное задани
   await step.getByRole("button",{name:/Задание в маршруте/}).click();
   await expect.poll(()=>routes.get("prof_001")?.saved).toEqual([]);
 });
+
+
+test("NAV-06: все задания доступны, второе сохраняется и отдельно отображается в маршруте", async ({page,baseURL}) => {
+  const {routes}=await fixture(page,baseURL!,10,[],[{step_id:"step_002",title:"Второе самостоятельное задание",profession_id:"prof_001",grade_band:"9-11",task:"Вторая синтетическая задача"}]);
+  const cards=page.locator(".self-guided-card");
+  await expect(cards).toHaveCount(2);
+  const firstCard=cards.filter({hasText:"Учебное самостоятельное задание"});
+  const secondCard=cards.filter({hasText:"Второе самостоятельное задание"});
+  await expect(firstCard).toBeVisible();
+  await expect(secondCard).toBeVisible();
+  await secondCard.getByRole("button",{name:"Сохранить задание в маршрут"}).click();
+  await expect.poll(()=>routes.get("prof_001")?.saved).toEqual(["step_002"]);
+  await expect(firstCard.getByRole("button",{name:"Сохранить задание в маршрут"})).toHaveAttribute("aria-pressed","false");
+  await secondCard.getByRole("button",{name:"К моему маршруту"}).click();
+  const saved=page.locator(".vector-journey .self-guided-saved");
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toContainText("Второе самостоятельное задание");
+  await saved.getByRole("button",{name:/Задание в маршруте/}).click();
+  await expect.poll(()=>routes.get("prof_001")?.saved).toEqual([]);
+  await expect(saved).toHaveCount(0);
+});

@@ -296,3 +296,24 @@ test("a real catalog UUID route validates graph identity without changing its st
   assert.equal(rows.get(keyOf(SESSION_A, PROFESSION))?.version,body.version);
   graphProfession = null;
 });
+
+
+test("route rejects new unknown graph opportunities and duplicate program aliases", async () => {
+  const key = "prof_999";
+  for (const saved of [["program:prog_9999"], ["prog_9999"], ["trial_9999"]]) {
+    const result = await route.PUT(request(SESSION_A, {professionKey:key, completed:[], saved, version:null}) as never);
+    assert.equal(result.status,422);
+    assert.equal((await result.json()).error,"unknown_opportunity");
+    assert.equal(rows.has(keyOf(SESSION_A,key)),false);
+  }
+  const aliases = await route.PUT(request(SESSION_A,{professionKey:key,completed:[],saved:["prog_024","program:prog_024"],version:null}) as never);
+  assert.equal(aliases.status,422);
+  assert.equal(rows.has(keyOf(SESSION_A,key)),false);
+  rows.set(keyOf(SESSION_A,key),{session_id:SESSION_A,profession_key:key,completed:[],saved_ids:["trial_9999"],version:1,updated_at:"2026-11-10T18:00:00.000Z"});
+  const retained = await route.PUT(request(SESSION_A,{professionKey:key,completed:[0],saved:["trial_9999"],version:1}) as never);
+  assert.equal(retained.status,200);
+  assert.deepEqual((await retained.json()).saved,["trial_9999"]);
+  const removed = await route.PUT(request(SESSION_A,{professionKey:key,completed:[0],saved:[],version:2}) as never);
+  assert.equal(removed.status,200);
+  assert.deepEqual((await removed.json()).saved,[]);
+});

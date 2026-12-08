@@ -7,7 +7,7 @@ export const categories=["Профессиональные пробы","Круж
 
 // Tests the actual browser bundle, using ONLY synthetic API replies. No API
 // request, session UUID, cookie, AI request or database write reaches production.
-export async function fixture(page:Page, baseURL:string, grade:number, extraPrograms: unknown[] = []) {
+export async function fixture(page:Page, baseURL:string, grade:number, extraPrograms: unknown[] = [], extraSteps: unknown[] = []) {
   const origin=new URL(baseURL).origin;
   const routes=new Map<string,{professionKey:string;completed:number[];saved:string[];version:number;updatedAt:string}>();
   const writes:string[]=[];
@@ -28,7 +28,7 @@ export async function fixture(page:Page, baseURL:string, grade:number, extraProg
           routes.set(body.professionKey,saved);writes.push(body.professionKey);return json(saved);
         }
       }
-      if(path==="/api/self-guided-steps")return json({data:url.searchParams.get("professionId")==="prof_001"?[{step_id:"step_001",title:"Учебное самостоятельное задание",profession_id:"prof_001",grade_band:grade>=9?"9-11":"5-8",task:"Синтетическая задача",related_existing_trial_id:"trial_001"}]:[],count:1,source:"freeze"});
+      if(path==="/api/self-guided-steps")return json({data:url.searchParams.get("professionId")==="prof_001"?[{step_id:"step_001",title:"Учебное самостоятельное задание",profession_id:"prof_001",grade_band:grade>=9?"9-11":"5-8",task:"Синтетическая задача",related_existing_trial_id:"trial_001"},...extraSteps]:[],count:url.searchParams.get("professionId")==="prof_001"?1+extraSteps.length:0,source:"freeze"});
       if(path==="/api/profession-assistant/conversations")return json({data:[],quota:{remaining:3,limit:3}});
       if(path==="/api/demo/students")return json({data:[]});
       if(path==="/api/clarification/questions")return json({data:[]});
