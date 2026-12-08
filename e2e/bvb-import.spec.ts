@@ -3,15 +3,14 @@ import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
-const fixtures = process.env.BVB_FIXTURES_DIR;
-test.skip(!fixtures, "Set BVB_FIXTURES_DIR to the redacted team fixtures");
+const fixtures = process.env.BVB_FIXTURES_DIR ?? path.join("public", "assets", "pdf_bvb");
 
 async function upload(page: Page, grade: number) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Начать маршрут/ }).click();
+  await page.locator("main > .hero").getByRole("button", { name: "Начать исследование →" }).click();
   await page.getByRole("button", { name: /Загрузить PDF/ }).click();
-  await page.getByLabel("В каком ты классе?").selectOption(String(grade));
-  await page.locator("#import-file").setInputFiles(path.join(fixtures!, `BVB_grade_${grade}_sample_redacted.pdf`));
+  await page.locator("#import-grade").selectOption(String(grade));
+  await page.locator("#import-file").setInputFiles(path.join(fixtures, `BVB_grade_${grade}_sample_redacted.pdf`));
   const pending = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/diagnostics/import" && response.request().method() === "POST");
   await page.getByRole("button", { name: /Прочитать документ/ }).click();
@@ -91,6 +90,7 @@ test("V3.1 gives a result for a PDF with one unreadable learning-profile score",
   expect(completed.preliminaryResult.unreadLearningProfile).toBe("Гуманитарный профиль");
   await expect(page.getByRole("heading", { name: "Твой предварительный профиль интересов" })).toBeVisible();
   await expect(page.getByText(completed.preliminaryResult.nextStep)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Получить рекомендации ещё раз" })).toBeEnabled();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Твой предварительный профиль интересов" })).toBeVisible();
   const sessionId = (await response.request().allHeaders())["x-session-id"];
@@ -133,7 +133,7 @@ test("V3.1 gives a result for a PDF with one unreadable learning-profile score",
 
 test("BvB retries interrupted PDF reading without uploading the file again", async ({ page }) => {
   const { readFile } = await import("node:fs/promises");
-  const pdf = await readFile(path.join(fixtures!, "BVB_grade_8_sample_redacted.pdf"));
+  const pdf = await readFile(path.join(fixtures, "BVB_grade_8_sample_redacted.pdf"));
   const { Client } = createRequire(path.resolve("backend/package.json"))("pg");
   const database = new Client({ connectionString: "postgresql://generation_stand:generation_stand_local_only@127.0.0.1:55432/vector_prof_clean_20261125" });
   await database.connect();

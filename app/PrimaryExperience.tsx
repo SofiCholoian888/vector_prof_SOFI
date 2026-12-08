@@ -15,10 +15,11 @@ const icons = ["🌿","⚙️","🎨","🤝","🔎","🎲"];
 const initialReflection: Reflection = {feeling:"useful",difficulty:"clear",next:"try"};
 
 function Guides({message, snow="snegurochka_pointing", lesh="leshii_gesture"}:{message:string;snow?:string;lesh?:string}) {
+  const leshPath = `/assets/mascots/leshii/${lesh.endsWith(".webp") ? lesh : `${lesh}.png`}`;
   return <div className="primary-guides">
     <Image src={`/assets/mascots/snegurochka/${snow}.png`} alt="Снегурочка" {...imageSize(`/assets/mascots/snegurochka/${snow}.png`)} sizes="(max-width: 700px) 45vw, 240px" />
     <div className="primary-guide-bubble" role="note"><span aria-hidden="true">✦ </span>{message}</div>
-    <Image src={`/assets/mascots/leshii/${lesh}.png`} alt="Леший" {...imageSize(`/assets/mascots/leshii/${lesh}.png`)} sizes="(max-width: 700px) 45vw, 240px" />
+    <Image src={leshPath} alt="Леший" {...imageSize(leshPath)} sizes="(max-width: 700px) 45vw, 240px" />
   </div>;
 }
 
@@ -107,7 +108,7 @@ export default function PrimaryExperience({result, grade, scope, notice, onResta
       <h2>Что хочешь делать дальше?</h2><div className="primary-radio-list">{[["try","Попробовать новое задание"],["share","Показать открытия взрослому"],["later","Вернуться позже"]].map(([id,label])=><label key={id}><input type="radio" checked={reflection.next===id} onChange={()=>setReflection(v=>({...v,next:id}))}/>{label}</label>)}</div></div>
       <div className="primary-actions"><button className="primary-outline" onClick={()=>go("route")}>← Мой маршрут</button><button className="primary-cta" disabled={saving} onClick={submitReflection}>{saving?"Сохраняем…":"Завершить путешествие →"}</button></div></>}
     {stage==="complete"&&<><div className="primary-world-hero primary-finale"><Image src="/assets/mascots/snegurochka/snegurochka_goal.webp" alt="Снегурочка" width={512} height={512} sizes="(max-width: 700px) 40vw, 260px" /><div><span className="primary-kicker">★ Путешествие завершено</span><h1>Моя карта открытий</h1><p>Ты исследовал свои интересы и выбрал, что попробовать дальше. Твои интересы могут меняться — и это здорово!</p></div><Image src="/assets/mascots/leshii/leshii_goal.webp" alt="Леший" width={512} height={512} sizes="(max-width: 700px) 40vw, 260px" /></div>
-      <Guides message="Это твоя карта открытий! Сохрани идеи и возвращайся к ним, когда захочешь." snow="snegurochka_celebrate" lesh="leshii_jumping_left"/><div className="primary-panel"><h2>Мои интересы</h2>{interests.length?<div className="primary-tags">{interests.map(({label})=><span key={label}>{label}</span>)}</div>:<p>Пока нет подтверждённых направлений.</p>}<h2>Мои задания</h2>{chosen.length?<ul>{chosen.map(a=><li key={a.id}>{a.title} — {completed.includes(a.id)?"выполнено":"хочу попробовать"}</li>)}</ul>:<p>Пока ничего не выбрано.</p>}{saveState==="saved"?<p role="status" className="primary-success">✓ Рефлексия сохранена на сервере.</p>:<p role="alert" className="primary-warning">Не удалось подтвердить сохранение на сервере. Выборы остались в этом браузере — можно повторить отправку.</p>}</div>
+      <Guides message="Это твоя карта открытий! Сохрани идеи и возвращайся к ним, когда захочешь." snow="snegurochka_celebrate" lesh="leshii_goal.webp"/><div className="primary-panel"><h2>Мои интересы</h2>{interests.length?<div className="primary-tags">{interests.map(({label})=><span key={label}>{label}</span>)}</div>:<p>Пока нет подтверждённых направлений.</p>}<h2>Мои задания</h2>{chosen.length?<ul>{chosen.map(a=><li key={a.id}>{a.title} — {completed.includes(a.id)?"выполнено":"хочу попробовать"}</li>)}</ul>:<p>Пока ничего не выбрано.</p>}{saveState==="saved"?<p role="status" className="primary-success">✓ Рефлексия сохранена на сервере.</p>:<p role="alert" className="primary-warning">Не удалось подтвердить сохранение на сервере. Выборы остались в этом браузере — можно повторить отправку.</p>}</div>
       <div className="primary-actions"><button className="primary-outline" onClick={()=>go("reflection")}>← К дневнику</button>{saveState!=="saved"&&<button className="primary-cta" onClick={submitReflection}>Повторить сохранение</button>}<button className="primary-outline" onClick={onRestart}>На главную</button></div></>}
   </section>;
 }

@@ -167,10 +167,7 @@ test("grades 9–11 keep an education route and show a 409 conflict", async ({ p
   await page.getByRole("button", { name: "Отметить как пройденный" }).click();
   await expect(page.getByText("1 / 5")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Посмотреть профессиональные гипотезы" }).click();
-  await page.getByRole("button", { name: "Изучить профессию" }).first().click();
-  await page.getByRole("button", { name: "Образовательные программы" }).click();
-  await page.getByRole("button", { name: "Мой профессиональный маршрут" }).click();
+  await expect(page.getByRole("region", { name: "Единый список сохранённых возможностей" })).toBeVisible();
   await expect(page.getByText("1 / 5")).toBeVisible();
 
   await page.route("**/api/education-route", async (route) => {

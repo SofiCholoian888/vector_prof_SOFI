@@ -86,7 +86,7 @@ export default function Home(){
    setResumeRequested(false);
    if(next!=="analysis")generationPoll.current?.abort();
    const url=new URL(window.location.href);
-   if(["analysis","profile","results","nextSteps","opportunities","route"].includes(next))url.searchParams.set("resume","1");
+   if(["analysis","bvbReview","profile","results","nextSteps","opportunities","route"].includes(next))url.searchParams.set("resume","1");
    else url.searchParams.delete("resume");
    if(next==="route")url.searchParams.set("view","route");
    else url.searchParams.delete("view");
@@ -248,15 +248,16 @@ export default function Home(){
  function chooseDemoAnswer(option:number){const question=clarifications[demoQuestion];if(!question)return;setDemoAnswers(a=>({...a,[demoQuestion]:toggleClarificationChoice(question,a[demoQuestion]||[],option)}))}
  function nextDemoQuestion(){if(demoQuestion===clarifications.length-1){setDemoAiError("");setView("analysis");void requestDemoAi()}else setDemoQuestion(v=>v+1)}
  async function requestBvbRetry(importId:string){
-   generationPoll.current?.abort();
+   setView("bvbReview");
    const controller=new AbortController();
    generationPoll.current=controller;
    bvbRetryKey.current??=crypto.randomUUID();
-   setBvbRetryImportId(importId);setDemoAiBusy(true);setDemoAiError("");setQueueDisplay(null);setView("bvbReview");
+   setBvbRetryImportId(importId);setDemoAiBusy(true);setDemoAiError("");setQueueDisplay(null);
    try{
      const generated=await retryBvbAnalysis(importId,bvbRetryKey.current,{signal:controller.signal,onProgress:setQueueDisplay});
      if(controller.signal.aborted)return;
      bvbRetryKey.current=null;
+     setDemoAiBusy(false);
      setDemoAiNotice(generated.notice??"");setResult(generated.result);
      setSelectedProfessionId(null);setView("profile");
    }catch(error){
@@ -265,7 +266,7 @@ export default function Home(){
      setDemoAiError(error instanceof Error?error.message:"Не удалось получить рекомендации.");
    }finally{if(!controller.signal.aborted)setDemoAiBusy(false)}
  }
- async function requestDemoAi(){generationPoll.current?.abort();const controller=new AbortController();generationPoll.current=controller;setDemoAiBusy(true);setQueueDisplay(null);setDemoAiError("");setDemoAiNotice("");try{const dossier=mode==="demo"?dossiers.find(s=>s.studentId===demoSelected):undefined;const clarificationAnswers=clarifications.map((q,i)=>{const values=(demoAnswers[i]||[]).map(index=>q.options[index].value);const customText=bvbCustomAnswers[q.question_id]?.trim()??"";return {questionId:q.question_id,answer:importId&&values.includes("other")?{values,customText}:values}});if(clarificationAnswers.length!==6||clarificationAnswers.some(({answer})=>Array.isArray(answer)?!answer.length:!answer.customText))throw new Error("Ответь на все шесть вопросов и уточни вариант «Другое»");const diagnosticAnswers=diagnostic.map(q=>({questionId:q.id,answer:dAnswers[q.id]?.length===1?dAnswers[q.id][0]:dAnswers[q.id]||[]}));const generated=await generateDemoWithBackend({dossier,bvbImportId:importId??undefined,grade,track,diagnosticAnswers,clarificationAnswers,signal:controller.signal,onProgress:setQueueDisplay});if(controller.signal.aborted)return;if(generated.bvbReview){setBvbRetryImportId(generated.bvbRetryImportId);setPreliminaryBvbResult(generated.bvbReview===true?null:generated.bvbReview);setResult(null);setView("bvbReview");return;}setDemoAiNotice(generated.notice??"");setResult(generated.result);setSelectedProfessionId(null);setView(!showsProfessions(grade)?"results":"profile")}catch(e:any){if(e instanceof DOMException&&e.name==="AbortError")return;setDemoAiNotice("");setDemoAiError(e instanceof Error?e.message:"Не удалось получить AI-рекомендации")}finally{if(!controller.signal.aborted)setDemoAiBusy(false)}}
+ async function requestDemoAi(){generationPoll.current?.abort();const controller=new AbortController();generationPoll.current=controller;setDemoAiBusy(true);setQueueDisplay(null);setDemoAiError("");setDemoAiNotice("");try{const dossier=mode==="demo"?dossiers.find(s=>s.studentId===demoSelected):undefined;const clarificationAnswers=clarifications.map((q,i)=>{const values=(demoAnswers[i]||[]).map(index=>q.options[index].value);const customText=bvbCustomAnswers[q.question_id]?.trim()??"";return {questionId:q.question_id,answer:importId&&values.includes("other")?{values,customText}:values}});if(clarificationAnswers.length!==6||clarificationAnswers.some(({answer})=>Array.isArray(answer)?!answer.length:!answer.customText))throw new Error("Ответь на все шесть вопросов и уточни вариант «Другое»");const diagnosticAnswers=diagnostic.map(q=>({questionId:q.id,answer:dAnswers[q.id]?.length===1?dAnswers[q.id][0]:dAnswers[q.id]||[]}));const generated=await generateDemoWithBackend({dossier,bvbImportId:importId??undefined,grade,track,diagnosticAnswers,clarificationAnswers,signal:controller.signal,onProgress:setQueueDisplay});if(controller.signal.aborted)return;setDemoAiBusy(false);if(generated.bvbReview){setBvbRetryImportId(generated.bvbRetryImportId);setPreliminaryBvbResult(generated.bvbReview===true?null:generated.bvbReview);setResult(null);setView("bvbReview");return;}setDemoAiNotice(generated.notice??"");setResult(generated.result);setSelectedProfessionId(null);setView(!showsProfessions(grade)?"results":"profile")}catch(e:any){if(e instanceof DOMException&&e.name==="AbortError")return;setDemoAiNotice("");setDemoAiError(e instanceof Error?e.message:"Не удалось получить AI-рекомендации")}finally{if(!controller.signal.aborted)setDemoAiBusy(false)}}
  const routeScope=mode==="demo"?{mode:"demo" as const,studentId:demoSelected}:{mode:"own" as const};
  const [signedIn,setSignedIn]=useState(false);
  useEffect(()=>{let active=true;void backendGet("/api/auth/me").then((data:any)=>{if(active)setSignedIn(Boolean(data?.authenticated))}).catch(()=>{if(active)setSignedIn(false)});return()=>{active=false}},[]);
