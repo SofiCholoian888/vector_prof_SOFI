@@ -96,7 +96,7 @@ test.after(async () => {
   await getPool().end();
 });
 
-test("PostgreSQL admits 20 running and 30 waiting, then replays an admitted request", async () => {
+test("PostgreSQL admits 20 running and 180 waiting, then replays an admitted request", async () => {
   const pool = await openStand();
   const sessionId = id("000000000e01");
   const query = pool.query.bind(pool);
@@ -107,19 +107,19 @@ test("PostgreSQL admits 20 running and 30 waiting, then replays an admitted requ
       status, attempt_count, locked_by, locked_until)
       SELECT $1, gen_random_uuid(), 'stand-running', $2::jsonb, 'running', 1, 'stand', now()+interval '1 minute'
       FROM generate_series(1,20)`, [sessionId, snapshot]);
-    const requests = Array.from({length:31}, (_, index) => ({
-      sessionId, clientRequestId:id(`000000000f${String(index).padStart(2, "0")}`),
+    const requests = Array.from({length:181}, (_, index) => ({
+      sessionId, clientRequestId:id(`00000000f${String(index).padStart(3, "0")}`),
       inputHash:generationInputHash(inputSnapshot), snapshot:inputSnapshot,
     }));
     const results = await Promise.all(requests.map(input => enqueueGenerationJob(() => pool.connect(), query, input)));
-    assert.equal(results.filter(result => result.kind === "owned").length, 30);
+    assert.equal(results.filter(result => result.kind === "owned").length, 180);
     assert.equal(results.filter(result => result.kind === "full").length, 1);
     const admitted = requests[results.findIndex(result => result.kind === "owned")];
     assert.equal((await enqueueGenerationJob(() => pool.connect(), query, admitted)).kind, "in_progress");
     const result = await query(READ_JOB_SQL, [sessionId, admitted.clientRequestId]);
     assert.equal(result.rows[0].status, "pending");
     const counts = await query("SELECT status, count(*)::int AS n FROM generation_jobs WHERE session_id=$1 GROUP BY status", [sessionId]);
-    assert.deepEqual(Object.fromEntries(counts.rows.map(row => [row.status, row.n])), {running:20, pending:30});
+    assert.deepEqual(Object.fromEntries(counts.rows.map(row => [row.status, row.n])), {running:20, pending:180});
   } finally {
     try { await query("DELETE FROM sessions WHERE id=$1", [sessionId]); }
     finally { await pool.end(); }
@@ -427,9 +427,9 @@ test("migrations 008-011 keep routes, expiry, budgets and journey steps", async 
          (SELECT count(*)::int FROM organizations) AS organizations,
          (SELECT count(*)::int FROM professions WHERE graph_profession_id IS NOT NULL) AS linked_professions`
     );
-    assert.equal(catalog.rows[0].professions, 30);
-    assert.equal(catalog.rows[0].programs, 52);
-    assert.equal(catalog.rows[0].organizations, 104);
+    assert.equal(catalog.rows[0].professions, 152);
+    assert.equal(catalog.rows[0].programs, 337);
+    assert.equal(catalog.rows[0].organizations, 151);
     assert.equal(catalog.rows[0].linked_professions, catalog.rows[0].professions);
 
     await session(pool, sessionId);
@@ -711,10 +711,10 @@ function runStandWorker() {
   });
 }
 
-test("historical hybrid_v2 stand rows and links match their source graph", async () => {
+test("canonical freeze stand rows and links match their source graph", async () => {
   const pool = await openStand();
   try {
-    const graph = JSON.parse(readFileSync(new URL("../data/navigator_full_graph.json", import.meta.url), "utf8"));
+    const graph = JSON.parse(readFileSync(new URL("../data/export/navigator.json", import.meta.url), "utf8"));
     const counts = await pool.query(`
       SELECT
         (SELECT count(*)::int FROM professions WHERE external_id = ANY($1::text[])) AS professions,

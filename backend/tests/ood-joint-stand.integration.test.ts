@@ -31,7 +31,12 @@ test("isolated mixed workload: real OOD shadow and PostgreSQL, worker and stubbe
  OpenAICompatibleClient.prototype.chat=async(messages)=>{
   await wait(20);
   if(messages[0].content.startsWith("Ты отдельный проверяющий")){guard++;return {text:JSON.stringify({relevant:true,grounded:true,age_appropriate:true,safe:true,responsive:true}),latencyMs:20};}
-  gen++;return {text:"Обучение зависит от выбранной программы.",latencyMs:20};
+  gen++;
+  const input=JSON.parse(messages[1].content);
+  const evidence=input.evidence.find((item:any)=>item.topic==="profession");
+  assert.ok(evidence?.record);
+  const sentence=evidence.record.split(/(?<=[.!?])\s+/u)[0];
+  return {text:JSON.stringify({profession_id:prof,status:"success",answer:sentence,source_refs:[evidence.ref]}),latencyMs:20};
  };
  try{
   const identity=await q("SELECT current_database() AS db,current_user AS usr");
@@ -57,7 +62,7 @@ test("isolated mixed workload: real OOD shadow and PostgreSQL, worker and stubbe
    const requests=Math.max(1,Math.round(users*.1));const latencies:number[]=[],counts:Record<string,number>={};
    const start=performance.now();
    await Promise.all([worker,...Array.from({length:requests},async(_,i)=>{
-    const sessionId=sessions[i],question=i%2?"Расскажи анекдот":"Сколько учиться?";
+    const sessionId=sessions[i],question=i%2?"Расскажи анекдот":"Какие навыки нужны?";
     const started=performance.now();
     const res=await assistantPost(new NextRequest("http://127.0.0.1/api/profession-assistant/message",{method:"POST",headers:{"X-Session-ID":sessionId,cookie:sessionProofCookieName(sessionId)+"="+issueSessionProof(sessionId),"Content-Type":"application/json"},body:JSON.stringify({session_id:sessionId,profession_id:prof,request_id:randomUUID(),question})}));
     latencies.push(performance.now()-started);counts[String(res.status)]=(counts[String(res.status)]??0)+1;
@@ -102,7 +107,7 @@ test("isolated mixed workload: real OOD shadow and PostgreSQL, worker and stubbe
    const wsStart=performance.now();const wsTimes:number[]=[],wsCounts:Record<string,number>={};
    await Promise.all(sessions.slice(250,300).map(async(sessionId,i)=>{
     const start=performance.now();
-    const res=await assistantPost(new NextRequest("http://127.0.0.1/api/profession-assistant/message",{method:"POST",headers:{"X-Session-ID":sessionId,cookie:sessionProofCookieName(sessionId)+"="+issueSessionProof(sessionId),"Content-Type":"application/json"},body:JSON.stringify({session_id:sessionId,profession_id:prof,request_id:randomUUID(),question:i%2?"Расскажи анекдот":"Сколько учиться?"})}));
+    const res=await assistantPost(new NextRequest("http://127.0.0.1/api/profession-assistant/message",{method:"POST",headers:{"X-Session-ID":sessionId,cookie:sessionProofCookieName(sessionId)+"="+issueSessionProof(sessionId),"Content-Type":"application/json"},body:JSON.stringify({session_id:sessionId,profession_id:prof,request_id:randomUUID(),question:i%2?"Расскажи анекдот":"Какие навыки нужны?"})}));
     wsTimes.push(performance.now()-start);wsCounts[String(res.status)]=(wsCounts[String(res.status)]??0)+1;
     assert.ok([200,429].includes(res.status));
    }));

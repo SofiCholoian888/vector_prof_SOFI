@@ -56,16 +56,22 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
  }
  assert.equal((await q("SELECT * FROM request_budgets WHERE key LIKE 'auth:%'")).rowCount,1);
 
- const body={profession_id:profession,session_id:session,request_id:requestId,question:'А сколько учиться?'};
+ const body={profession_id:profession,session_id:session,request_id:requestId,question:'Какие навыки нужны?'};
  let calls=0;
  const original=OpenAICompatibleClient.prototype.chat;
  OpenAICompatibleClient.prototype.chat=async(messages)=>{
   if(messages[0].content.startsWith('Ты отдельный проверяющий'))return {text:JSON.stringify({relevant:true,grounded:true,age_appropriate:true,safe:true,responsive:true}),latencyMs:1};
   calls++;
-  assert.deepEqual(messages.slice(1,-1).map(message=>message.content),[
-   'Вопрос 2','Ответ 2','Вопрос 3','Ответ 3','Вопрос 4','Ответ 4',
+  const input=JSON.parse(messages[1].content);
+  assert.deepEqual(input.history,[
+   {question:'Вопрос 2',answer:'Ответ 2'},
+   {question:'Вопрос 3',answer:'Ответ 3'},
+   {question:'Вопрос 4',answer:'Ответ 4'},
   ],'the model receives only the last three exchanges in chronological order');
-  return {text:'Обучение зависит от выбранной программы. Посмотри варианты в каталоге.',latencyMs:1};
+  const evidence=input.evidence.find((item:any)=>item.topic==='profession');
+  assert.ok(evidence?.record);
+  const sentence=evidence.record.split(/(?<=[.!?])\s+/u)[0];
+  return {text:JSON.stringify({profession_id:profession,status:'success',answer:sentence,source_refs:[evidence.ref]}),latencyMs:1};
  };
  try{
   const support=await assistantPost(req({...body,question:'Меня бьют дома, мне страшно'},{cookie:''}));assert.equal(support.status,200);assert.equal((await support.json()).status,'safety_support');
@@ -106,7 +112,7 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   });
   try {
    OpenAICompatibleClient.prototype.chat=async()=>({text:JSON.stringify({profession_id:profession,status:'success',answer:'',source_refs:['E1']}),latencyMs:1});
-   const searchBody={...body,request_id:randomUUID(),question:'Где смотреть статистику зарплат инженера-механика?'};
+   const searchBody={...body,request_id:randomUUID(),question:'Какая зарплата сегодня?'};
    const searchResponse=await assistantPost(req(searchBody));assert.equal(searchResponse.status,200);
    const found=await searchResponse.json();assert.equal(found.source_type,'external');assert.equal(found.sources[0].url,'https://official.invalid/market');
    const replay=await assistantPost(req(searchBody));assert.equal(replay.status,200);
@@ -120,10 +126,10 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   OpenAICompatibleClient.prototype.chat=async()=>{throw new Error('provider down');};
   assert.equal((await assistantPost(req({...body,request_id:randomUUID()}))).status,502);
   assert.equal((await q('SELECT * FROM assistant_request_leases')).rowCount,0);
-  assert.equal((await q('SELECT used FROM assistant_profession_usage WHERE session_id=$1 AND profession_id=$2',[session,profession])).rows[0].used,3,'provider failure refunded; OOD counts');
+  assert.equal((await q('SELECT used FROM assistant_profession_usage WHERE session_id=$1 AND profession_id=$2',[session,profession])).rows[0].used,4,'provider failure refunded; OOD counts');
   const quotaRequest=req(undefined,{method:'GET',url:`http://localhost/api/profession-assistant/conversations?profession_id=${profession}`});
   const quotaResponse=await assistantHistory(quotaRequest);assert.equal(quotaResponse.status,200);
-  assert.deepEqual((await quotaResponse.json()).quota,{profession_limit:15,profession_remaining:12,daily_limit:60,daily_remaining:57});
+  assert.deepEqual((await quotaResponse.json()).quota,{profession_limit:15,profession_remaining:11,daily_limit:60,daily_remaining:56});
   // Crash fixture: a charged reservation survives process death, with no message.
   const day=String((await q("SELECT (now() AT TIME ZONE 'UTC')::date::text AS day")).rows[0].day);
   await q('UPDATE assistant_profession_usage SET used=used+1 WHERE session_id=$1 AND profession_id=$2',[session,profession]);
@@ -132,9 +138,10 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   await q("INSERT INTO assistant_request_leases(owner_key,request_id,expires_at,session_id,profession_id,account_id,quota_day) VALUES($1,$2,now()-interval '1 second',$3,$4,$5,$6)",["account:"+account,randomUUID(),session,profession,account,day]);
   for(let i=0;i<2;i++){
    const recovered=await assistantHistory(quotaRequest);assert.equal(recovered.status,200);
-   assert.deepEqual((await recovered.json()).quota,{profession_limit:15,profession_remaining:12,daily_limit:60,daily_remaining:57});
+   assert.deepEqual((await recovered.json()).quota,{profession_limit:15,profession_remaining:11,daily_limit:60,daily_remaining:56});
   }
   assert.equal((await q('SELECT * FROM assistant_request_leases')).rowCount,0,'abandoned reservation refunded exactly once');
+  await q('DELETE FROM request_budgets WHERE key=$1',[`assistant:minute:account:${account}`]);
   await q('UPDATE assistant_account_profession_usage SET used=15 WHERE account_id=$1 AND profession_id=$2',[account,profession]);
   const newSession=randomUUID();await q("INSERT INTO sessions(id,track_type,account_id) VALUES($1,'explore',$2)",[newSession,account]);await q('INSERT INTO profiles(session_id,school_grade) VALUES($1,9)',[newSession]);
   const newSessionResponse=await assistantPost(req({...body,session_id:newSession,request_id:randomUUID()}));assert.equal(newSessionResponse.status,429);

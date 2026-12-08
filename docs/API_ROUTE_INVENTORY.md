@@ -45,13 +45,8 @@
 | GET | `/api/diagnostic/latest` | `X-Session-ID`; proof при флаге | — | `diagnosticId`, `submittedAt`, `answers`, `clarification` | 200 | `backend/app/api/diagnostic/latest/route.ts` | вызова из `app/` и `lib/` нет; есть `backend/app/page.tsx` и скрипты |
 | GET | `/api/clarification/questions` | нет | query `grade` необязателен, целое 1–11 | `{ data, count }` | 200 | `backend/app/api/clarification/questions/route.ts` | `lib/demo-backend.ts` |
 | POST | `/api/clarification/submit` | `X-Session-ID`; proof при флаге | JSON: `answers` обязателен, 1–6 | `clarificationId`, `savedAnswers`, `status: submitted` | 201 | `backend/app/api/clarification/submit/route.ts` | `lib/demo-backend.ts` |
-| POST | `/api/diagnostics/import` | `X-Session-ID`; proof при флаге | multipart: `file`, `grade` 6–11, необязательный `gradeProvenance` | `importId`, `status`, `extractionStatus`, `profileReadiness`, `profile` | 201 | `backend/app/api/diagnostics/import/route.ts` | `lib/diagnostics-import.ts` |
-| GET | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | тот же объект, что у POST | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
-| DELETE | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | `importId`, `status: deleted` | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
-| POST | `/api/diagnostics/import/:importId/retry-extraction` и `/retry` | `X-Session-ID`, `Idempotency-Key` (рекомендуется) | пусто или `multipart file` | `{importId,status}` | 201, 404, 409 | `backend/app/api/diagnostics/import/[importId]/retry-extraction/route.ts` | `app/DiagnosticsImport.tsx` |
+| POST | `/api/diagnostics/import/:importId/retry-extraction` | `X-Session-ID`, `Idempotency-Key` (рекомендуется) | пусто или `multipart file` | `{importId,status}` | 201, 404, 409 | `backend/app/api/diagnostics/import/[importId]/retry-extraction/route.ts` | `app/DiagnosticsImport.tsx` |
 | POST | `/api/diagnostics/import/:importId/retry-analysis` | `X-Session-ID`, `Idempotency-Key` (рекомендуется) | — | `{importId,status,requestId}` | 201, 404, 409, 422 | `backend/app/api/diagnostics/import/[importId]/retry-analysis/route.ts` | `lib/demo-backend.ts` |
-| POST | `/api/diagnostics/import/:importId/clarifications` | `X-Session-ID`; proof при флаге | JSON: ровно шесть `answers` живой анкеты | `importId`, `status`, `extractionStatus`, `profileReadiness`, `clarificationStatus: completed` | 200 | `backend/app/api/diagnostics/import/[importId]/clarifications/route.ts` | нет, контракт BE-08 |
-| POST | `/api/recommendations/generate` | `X-Session-ID`; proof при флаге | JSON `{}` или `clarificationAnswers`; заголовок `Idempotency-Key` — UUID, необязателен | сохранённый результат или задача в работе | 201 или 202 | `backend/app/api/recommendations/generate/route.ts` | `lib/demo-backend.ts`, `e2e/journey.spec.ts` |
 | POST | `/api/recommendations/generate` | `X-Session-ID`; proof при флаге | JSON `diagnosticId` или `importId` (взаимоисключающие); legacy `{}` или `clarificationAnswers`; заголовок `Idempotency-Key` — UUID, необязателен | сохранённый результат или задача в работе | 201 или 202 | `backend/app/api/recommendations/generate/route.ts` | `lib/demo-backend.ts`, `e2e/journey.spec.ts` |
 | GET | `/api/recommendations/jobs/:requestId` | `X-Session-ID`; proof при флаге | path `requestId` — UUID | задача, ошибка пайплайна или сохранённая рекомендация | 200, 202 или 502 | `backend/app/api/recommendations/jobs/[requestId]/route.ts` | `lib/demo-backend.ts` |
 | GET | `/api/recommendations` | `X-Session-ID`; proof при флаге | — | последняя рекомендация, `status: saved` | 200 | `backend/app/api/recommendations/route.ts` | вызова из `app/` и `lib/` нет |
@@ -62,6 +57,9 @@
 | GET | `/api/self-guided-steps/:stepId` | нет | path `step_###`; те же query | `{ data, source: "freeze" }` | 200 | `backend/app/api/self-guided-steps/[stepId]/route.ts` | `lib/self-guided-steps.ts` |
 | GET | `/api/education-route` | `X-Session-ID`; proof при флаге | query `professionKey` обязателен | маршрут | 200 | `backend/app/api/education-route/route.ts` | `lib/education-route.ts`, `lib/route-actions.ts` |
 | PUT | `/api/education-route` | `X-Session-ID`; proof при флаге | JSON: `professionKey`, `completed`, `saved`, `version` | маршрут | 201 или 200 | `backend/app/api/education-route/route.ts` | `lib/education-route.ts` |
+| GET | `/api/education-route/unified` | `X-Session-ID` и проверка владельца | — | `items`, включая источники и прогресс | 200 | `backend/app/api/education-route/unified/route.ts` | `app/UnifiedRouteOverview.tsx` |
+| PATCH | `/api/education-route/unified` | `X-Session-ID` и проверка владельца | `key`, `sources`, `progress` | `updated: true` | 200, 409 | `backend/app/api/education-route/unified/route.ts` | `app/UnifiedRouteOverview.tsx` |
+| DELETE | `/api/education-route/unified` | `X-Session-ID` и проверка владельца | `key`, `sources` с версиями | `removed: true` | 200, 409 | `backend/app/api/education-route/unified/route.ts` | `app/UnifiedRouteOverview.tsx` |
 | GET | `/api/reflection` | `X-Session-ID`; proof при флаге | — | `{ data, count }` | 200 | `backend/app/api/reflection/route.ts` | вызова из `app/` и `lib/` нет |
 | POST | `/api/reflection` | `X-Session-ID`; proof при флаге | JSON: `rating` обязателен | `id`, `created_at`, `status: saved`; при шаге ещё `journeyStep`, `stage`, `ageTier` | 201 | `backend/app/api/reflection/route.ts` | `app/PrimaryExperience.tsx` |
 | GET | `/api/demo/students` | нет | — | `{ data, count }`, `Cache-Control: no-store` | 200 | `backend/app/api/demo/students/route.ts` | `lib/demo-backend.ts` |
@@ -87,9 +85,10 @@
 | POST | `/api/diagnostics/import` | `X-Session-ID`; proof при флаге | multipart: `file`, `grade` 6–11, необязательный `gradeProvenance` | `importId`, `status`, `extractionStatus`, `profileReadiness`, `profile` | 201 | `backend/app/api/diagnostics/import/route.ts` | `lib/diagnostics-import.ts` |
 | GET | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | тот же объект, что у POST | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
 | DELETE | `/api/diagnostics/import/:importId` | `X-Session-ID`; proof при флаге | — | `importId`, `status: deleted` | 200 | `backend/app/api/diagnostics/import/[importId]/route.ts` | `lib/diagnostics-import.ts` |
-| POST | `/api/diagnostics/import/:importId/retry` | `X-Session-ID`; proof при флаге | — | ошибка `source_file_expired`: исходный PDF не хранится | 409 | `backend/app/api/diagnostics/import/[importId]/retry/route.ts` | `lib/diagnostics-import.ts` |
+| POST | `/api/diagnostics/import/:importId/retry` | `X-Session-ID`; proof при флаге | пусто или `multipart file` | совместимый путь повторного чтения PDF | 201, 404, 409 | `backend/app/api/diagnostics/import/[importId]/retry/route.ts` | `lib/diagnostics-import.ts` |
 | POST | `/api/diagnostics/import/:importId/clarifications` | `X-Session-ID`; proof при флаге | JSON: ровно шесть `answers` живой анкеты | `importId`, `status`, `extractionStatus`, `profileReadiness`, `clarificationStatus: completed` | 200 | `backend/app/api/diagnostics/import/[importId]/clarifications/route.ts` | `lib/demo-backend.ts` |
 | POST | `/api/route/export/pdf` | cookie аккаунта + CSRF | JSON: `route_id`, `request_id`, необязательный `version` | `{ status: sent, replayed }` | 200 | `backend/app/api/route/export/pdf/route.ts` | вызова из `app/` и `lib/` нет |
+
 
 ## Флаги, PostgreSQL и AI
 
@@ -563,7 +562,7 @@ BE-11: режим OOD по умолчанию `rules`; `shadow` вызывает
 
 ## Единый образовательный маршрут по SA-04
 
-Ключ `professionKey=none` обозначает единый маршрут сессии для GET и PUT `/api/education-route`. Версия маршрута относится к общему составу. Миграция 020 объединяет сохранённые элементы и завершённые этапы по сессии и оставляет старые строки доступными по их прежним идентификаторам. Ответ для единого маршрута включает `items` с названиями и известными ссылками. Кабинет открывает общий маршрут привязанной диагностики. [SA-04 V1.0](system-analysis/SA-04-v1.0.md)
+Интерфейс сохраняет данные с версией выбранного направления через GET и PUT `/api/education-route`. Общий список текущей диагностической сессии читает `GET /api/education-route/unified` и использует версии всех затронутых источников для изменения статуса, рефлексии и удаления. Записи с ключом `none` и старые идентификаторы сохраняются в общем представлении. Миграция 023 добавляет метаданные выполнения. [SA-04 V1.0](system-analysis/SA-04-v1.0.md)
 
 ## Уточнение после стабилизации 02.12.2026 (изменения кода, не акт production-приёмки)
 
