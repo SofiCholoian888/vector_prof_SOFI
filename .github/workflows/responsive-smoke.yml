@@ -1,24 +1,81 @@
 name: Responsive visual and interaction smoke tests
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'lib/**'
+      - 'public/**'
+      - 'backend/**'
+      - 'e2e/start-backend.mjs'
+      - 'next.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/responsive-smoke.mjs'
+      - '.github/workflows/responsive-smoke.yml'
   push:
     branches: [main]
     paths:
       - 'app/**'
+      - 'lib/**'
+      - 'public/**'
+      - 'backend/**'
+      - 'e2e/start-backend.mjs'
+      - 'next.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
       - 'tests/responsive-smoke.mjs'
       - '.github/workflows/responsive-smoke.yml'
 jobs:
   responsive:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: vector_prof_clean_20261125
+          POSTGRES_USER: generation_stand
+          POSTGRES_PASSWORD: generation_stand_local_only
+        ports:
+          - '55432:5432'
+        options: >-
+          --health-cmd "pg_isready -U generation_stand -d vector_prof_clean_20261125"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      GENERATION_STAND: isolated
+      GENERATION_STAND_DATABASE_URL: postgresql://generation_stand:generation_stand_local_only@127.0.0.1:55432/vector_prof_clean_20261125
+      DATABASE_URL: postgresql://generation_stand:generation_stand_local_only@127.0.0.1:55432/vector_prof_clean_20261125
+      BACKEND_INTERNAL_URL: http://127.0.0.1:3100
+      NEXT_PUBLIC_API_BASE_URL: ''
+      TEST_BROWSER: ${{ matrix.browser }}
+      TEST_AXE: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - run: npm ci
-      - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium
+      - run: npm ci --prefix backend
+      - run: npm install --no-save --package-lock=false axe-core@4.10.3
+      - name: Migrate and seed isolated PostgreSQL
+        run: |
+          npm run db:migrate --prefix backend
+          npm run db:seed --prefix backend
+      - name: Start isolated Backend
+        run: |
+          node e2e/start-backend.mjs > /tmp/vector-backend.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3100/api/health >/dev/null && exit 0; sleep 2; done
+          tail -100 /tmp/vector-backend.log
+          exit 1
+      - name: Install Playwright browser
+        run: ./node_modules/.bin/playwright install --with-deps ${{ matrix.browser }}
       - name: Build and start frontend
         run: |
           npm run build
@@ -26,9 +83,19 @@ jobs:
           for i in $(seq 1 40); do curl -fsS http://127.0.0.1:3001/ >/dev/null && exit 0; sleep 2; done
           cat /tmp/vector-next.log
           exit 1
-      - run: node tests/responsive-smoke.mjs
-      - uses: actions/upload-artifact@v4
+      - name: Responsive smoke
+        run: |
+          set +e
+          node tests/responsive-smoke.mjs 2>&1 | tee /tmp/smoke.log
+          STATUS=${PIPESTATUS[0]}
+          if [ $STATUS -ne 0 ]; then
+            # Причина видна в первых строках отчёта, а логи джобы не всегда доступны.
+            REASON=$(sed -n '/ПРОВАЛЫ/,/^}/p' /tmp/smoke.log | grep '^  - ' | head -6 | cut -c1-160 | tr '\n' ' ')
+            echo "::error title=responsive smoke::${REASON:-см. report.json в артефакте}"
+          fi
+          exit $STATUS
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: responsive-screenshots
+          name: responsive-screenshots-${{ matrix.browser }}
           path: test-results/responsive

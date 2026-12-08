@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { pool, query } from "@/lib/db";
 import { handleError, jsonError } from "@/lib/http";
-import { authorizeSessionOwnership, readSessionId, sessionProofEnforced } from "@/lib/session";
+import { authorizeStoredSession, readSessionId, sessionProofEnforced } from "@/lib/session";
 import { issueSessionProof, sessionProofCookieName, sessionProofCookieOptions } from "@/lib/session-proof";
 import { executeTrackSelect } from "@/lib/track-select";
 
@@ -54,9 +54,9 @@ export async function POST(request: NextRequest) {
       await client.query("BEGIN");
       // Serialize first-time claims of the same UUID across app instances.
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [header.sessionId]);
-      const existing = await client.query("SELECT id FROM sessions WHERE id = $1", [header.sessionId]);
+      const existing = await client.query("SELECT id, account_id FROM sessions WHERE id = $1 FOR UPDATE", [header.sessionId]);
       if ((existing.rowCount ?? 0) > 0) {
-        const denied = authorizeSessionOwnership(request, header.sessionId);
+        const denied = await authorizeStoredSession(request, header.sessionId, existing.rows[0]?.account_id, (sql, params) => client.query(sql, params));
         if (denied) {
           await client.query("ROLLBACK");
           return denied;

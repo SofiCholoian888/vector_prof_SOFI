@@ -1,0 +1,41 @@
+{
+  "revision": "AN-05.16",
+  "source_commit": "cb83ec3",
+  "source_pr": 22,
+  "publication_allowed": false,
+  "freeze_comparison": "400cdd24ce9ccf7c4f4bb57ee799d4e89f0ab125",
+  "files": [
+    {
+      "name": "navigator_master.xlsx",
+      "bytes": 274259,
+      "sha256": "9f94125846b819563e92402780b6eeeeb068fe5a818a1512bad17b1c230bfed6"
+    },
+    {
+      "name": "navigator.json",
+      "bytes": 2369572,
+      "sha256": "0a289720c13a9e2280319eb277ffccc755de2b6b4322133712bedbd4fbca24ef"
+    }
+  ],
+  "coverage": {
+    "professions": 152,
+    "steps": 152,
+    "links": 152,
+    "school_publishable": 0
+  },
+  "risk_levels": {
+    "повышенный": 77,
+    "низкий": 7,
+    "умеренный": 68
+  },
+  "changed_workbook_sheets": [
+    "profession_first_step",
+    "self_guided_step"
+  ],
+  "changed_export_sections": [
+    "meta",
+    "profession_first_steps",
+    "professions",
+    "self_guided_steps",
+    "trials"
+  ]
+}

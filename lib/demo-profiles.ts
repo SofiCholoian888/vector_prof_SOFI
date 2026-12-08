@@ -6,7 +6,7 @@ export const demoProfiles = [
     "id": 1,
     "name": "Аня",
     "grade": 2,
-    "group": "1–4",
+    "group": "1–5",
     "interests": [
       "Животные",
       "Рисование"
@@ -17,7 +17,7 @@ export const demoProfiles = [
     "id": 2,
     "name": "Миша",
     "grade": 4,
-    "group": "1–4",
+    "group": "1–5",
     "interests": [
       "Конструкторы",
       "Природа"
@@ -28,7 +28,7 @@ export const demoProfiles = [
     "id": 3,
     "name": "Соня",
     "grade": 6,
-    "group": "5–8",
+    "group": "6–8",
     "interests": [
       "Чтение",
       "Музыка"
@@ -39,7 +39,7 @@ export const demoProfiles = [
     "id": 4,
     "name": "Егор",
     "grade": 6,
-    "group": "5–8",
+    "group": "6–8",
     "interests": [
       "Спорт",
       "Техника"
@@ -50,7 +50,7 @@ export const demoProfiles = [
     "id": 5,
     "name": "Вика",
     "grade": 7,
-    "group": "5–8",
+    "group": "6–8",
     "interests": [
       "Видео",
       "Помощь другим"
@@ -61,7 +61,7 @@ export const demoProfiles = [
     "id": 6,
     "name": "Даня",
     "grade": 7,
-    "group": "5–8",
+    "group": "6–8",
     "interests": [
       "Программирование",
       "Игры"
@@ -72,7 +72,7 @@ export const demoProfiles = [
     "id": 7,
     "name": "Полина",
     "grade": 8,
-    "group": "5–8",
+    "group": "6–8",
     "interests": [
       "Дизайн",
       "Фотография"
@@ -83,7 +83,7 @@ export const demoProfiles = [
     "id": 8,
     "name": "Артём",
     "grade": 8,
-    "group": "5–8",
+    "group": "6–8",
     "interests": [
       "Анализ данных",
       "Стратегии"

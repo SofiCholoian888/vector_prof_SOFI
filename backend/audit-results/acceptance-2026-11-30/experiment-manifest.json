@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-30",
+  "branch": "audit/hypothesis-quality",
+  "base_commit": "17c20a3c3728fa92e1a67f8a7c273ce8963cca95",
+  "catalog_version": "data_freeze_1_json_v1",
+  "chat_model": "GigaChat-3-Lightning",
+  "embedding_model": "EmbeddingsGigaR",
+  "embedding_dimensions": 2560,
+  "embedding_query_mode": "plain",
+  "configs": {
+    "rag.config.json": "1.5.1",
+    "age_policy.json": "1.1.0",
+    "llm.config.json": "1.3.2"
+  },
+  "prompts": {
+    "1-5": {
+      "prompt": "nav-1-5@1.0.2",
+      "schema": "tier-1-5@1.0.0",
+      "sha256": "2e6ae3af656f3a6350eb05f0f5e998f8ea9f9b320ec106db0f08268e6a6853a7"
+    },
+    "6-8": {
+      "prompt": "nav-6-8@1.0.0",
+      "schema": "tier-6-8@1.0.0",
+      "sha256": "8c4ef151a6e878dd998e9dafd6be7035a0ee3db6e4d35a5602e334eb49167765"
+    },
+    "9-11": {
+      "prompt": "nav-9-11@1.0.7",
+      "schema": "tier-9-11@1.0.0",
+      "sha256": "773a0d595d6edd49d6e757ceb43568e01071a5cb39ab0a4d3e3cecda572a3c14"
+    }
+  },
+  "bvb_prompt": "bvb-interpretation@1.0.2",
+  "workshop_prompt": "profession-assistant@1.0.1",
+  "source_sha256": {
+    "backend/data/export/navigator.json": "49e07af39589bcda54697d10362b734cad19e435b32f50b259185bfed2495750",
+    "backend/data/catalog.index.json": "bbc814d65d73fbd04d898792966ab3635eb2a70a7ad46c797a40eb9467a80df7",
+    "backend/data/mock_students_data.json": "eb46bdee38bab4c0bde24847a98edda5697ead35c6bed19b92e085da115f4f29",
+    "backend/tests/fixtures/bvb/golden-imports.json": "3be48dc098c4b88f3fdc2593d516390f74773315bd5fccf4e14a1d5505eda0e8",
+    "ml/ood/research/acceptance.py": "ae75398f288af88bb0e21d0b8d991d87d8332885d66fbc092b056e3a4bfcd13e"
+  },
+  "artifact_sha256": {
+    "skills.json": "ee64315ca8401f2004b9641f0241f9cb1455b2d976d22ae606d5d8e957d630e3",
+    "rebuilt-index-coverage.json": "bf26bdff5021b3a68956dd1e2c6f0e4f373140d57f9dd58ca7d71ddbd534eb07",
+    "index-comparison.csv": "59c81967672cd485cfa4a947516c2cb3639e0115a51c7d55dc9d66bac72896e4",
+    "index-comparison.json": "0cfc7e739d34c7ef7b20c7e4ead3c7f8ae7db1cd815022aaa3831d56516a5f35",
+    "after-dedup/index-comparison.csv": "04afe1c03a0a331601c96538dcf6d2062b90ad6f7c0a9ce50097a28392e73579",
+    "after-dedup/index-comparison.json": "28f971b3e4020574cc303e9306427d7c254bd1c97aa44e65a6cce947fc53bea4",
+    "duplicate-query-controls.json": "e26410797207cd430265746e866cdc4655b2a1f0454a238ae597d6ca8b3c4ad9",
+    "recommendation-acceptance.csv": "99ccb7eedd7bee87814c6b6388461d9293d36e6503d9b980b730b74caaac89f3",
+    "bvb-promoted/experiment-manifest.json": "c4da6b1fc0445d767c1ced8b504f996474be4245a0f387fc4a5edfc8d19b291b",
+    "bvb-promoted/golden-validation-results.json": "0b529b3ec230c222fdda98ba4293c4d32b333f98f4fc290f2408a4514968426e",
+    "bvb-promoted/quality-metrics.csv": "7204abc7d98d955c3448db5ddf09c6d0a487f83b4053097aa5c6629df56ba563",
+    "bvb-promoted/integration-results.jsonl": "ddcf57e22d45d1e6dfd6bf53eca42e7341ff51bf34d27e2abbf4e2e906a85667",
+    "bvb-promoted/semantic-ablation.csv": "25ea8957a645f6064847769e895f0136031e299354011dfd1a2ed8dd4400fe6b",
+    "workshop.jsonl": "4bb2e4cfd42a113c370f4d50f20bc545f1cd141d4c3f9c15a2a39f5d8ebec837",
+    "ood-acceptance.json": "1ee9cd3ef676b516783c3881329848bd77a2c137bfaff68ab1f9c39c401d7630"
+  },
+  "scopes": {
+    "recommendations": "15 synthetic demo profiles; sequential live gateway requests without shared query cache",
+    "rebuild_comparison": "15 demo profiles and 16 probes; paired runs with an identical live query vector cache",
+    "bvb": "6 redacted team fixtures; 54 controlled lexical variants and 18 live semantic variant rows",
+    "workshop": "9 synthetic scenarios; live chat gateway, denied external without provider credentials",
+    "ood": "group-held-out research data; independent human challenge unavailable"
+  }
+}

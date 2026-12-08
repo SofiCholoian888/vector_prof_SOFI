@@ -1,0 +1,14 @@
+.page { padding: clamp(18px, 4vw, 54px) var(--vx-gutter); }
+.lead { background: var(--vx-accent-soft); padding: var(--vx-space); border-radius: var(--vx-radius); }
+.lead h1 { margin: 14px 0 8px; font-size: clamp(2rem, 5vw, 4.65rem); line-height: 1.02; letter-spacing: -.06em; }
+.lead p, .copy p { color: var(--vx-muted); max-width: 50ch; line-height: 1.55; }
+.back, .link { display: inline-flex; align-items: center; min-height: 32px; color: var(--vx-accent-hover); font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.index { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 18px 0; }
+.index a { display: inline-flex; min-height: 32px; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
+.sections { display: grid; gap: 12px; }
+.section { scroll-margin-top: 16px; display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.7fr); gap: 16px; align-items: center; padding: var(--vx-space); background: var(--vx-surface); border: 1px solid var(--vx-line); border-radius: var(--vx-radius); }
+.copy h2 { margin: 0; line-height: 1.11; font-size: clamp(1.35rem, 2.7vw, 2.3rem); letter-spacing: -.035em; }
+.copy p { margin: 10px 0; }
+.section img { width: 100%; height: auto; display: block; border-radius: var(--vx-radius-small); }
+.cta { display: inline-flex; align-items: center; margin-top: 24px; }
+@media (max-width: 760px) { .section { grid-template-columns: 1fr; } }

@@ -1,20 +1,30 @@
 import { z } from "zod";
+import { loadRuntimeCatalog } from "./runtime-catalog.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SAVED_ID = /^(?:program:prog_\d{3,4}|program:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|prog_\d{3,4}|trial_\d{3,4}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
+const SAVED_ID = /^(?:profession:prof_\d{3,4}|program:prog_\d{3,4}|program:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|prog_\d{3,4}|trial_\d{3,4}|step_(?:\d{3}|demo_prof_\d{3,4})|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 
 export const professionKeySchema = z.union([z.literal("none"), z.string().regex(UUID), z.string().regex(/^prof_\d{3,4}$/)]);
+
+/** Legacy graph program IDs and their typed aliases identify the same record. */
+export function savedOpportunityKey(id: string): string {
+  const key = id.toLowerCase();
+  return /^prog_\d{3,4}$/.test(key) ? `program:${key}` : key;
+}
 
 export const educationRouteSchema = z.object({
   professionKey: professionKeySchema,
   completed: z.array(z.number().int().min(0).max(4)).max(5),
-  saved: z.array(z.string().regex(SAVED_ID)).max(40),
+  saved: z.array(z.string().regex(SAVED_ID)).max(10_000),
   version: z.number().int().min(1).max(1_000_000).nullable(),
 }).strict().superRefine((route, ctx) => {
+  if (route.professionKey !== "none" && route.saved.length > 40) {
+    ctx.addIssue({ code: "custom", path: ["saved"], message: "Too many saved items" });
+  }
   if (new Set(route.completed).size !== route.completed.length) {
     ctx.addIssue({ code: "custom", path: ["completed"], message: "Duplicate route stage" });
   }
-  if (new Set(route.saved.map((item) => item.toLowerCase())).size !== route.saved.length) {
+  if (new Set(route.saved.map(savedOpportunityKey)).size !== route.saved.length) {
     ctx.addIssue({ code: "custom", path: ["saved"], message: "Duplicate saved id" });
   }
 });
@@ -124,4 +134,19 @@ export async function saveEducationRoute(
   if (written) return { status: input.version == null ? 201 : 200, route: written };
   const current = await readEducationRoute(query, sessionId, input.professionKey);
   return { status: current ? 409 : 404, route: current };
+}
+
+/** Check graph IDs against the same runtime catalog used for recommendations.
+ * Existing unavailable records may be retained or removed, never silently dropped.
+ * UUID-based opportunities, age and profession relationships require separate validation.
+ */
+export function unknownGraphOpportunityIds(saved: string[], catalog = loadRuntimeCatalog().catalog): string[] {
+  const programs = new Set(catalog.education_programs.map(item => item.program_id));
+  const trials = new Set(catalog.trials.map(item => item.trial_id));
+  return saved.filter(id => {
+    const key = savedOpportunityKey(id);
+    if (/^program:prog_\d{3,4}$/.test(key)) return !programs.has(key.slice(8));
+    if (/^trial_\d{3,4}$/.test(key)) return !trials.has(key);
+    return false;
+  });
 }

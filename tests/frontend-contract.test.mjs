@@ -14,7 +14,9 @@ test("demo students are served from canonical backend dossiers",()=>{
 test("Sofi receives canonical clarification answers",()=>{
  assert.match(page,/fetchClarificationQuestions/);
  assert.match(page,/questionId:q\.question_id/);
- assert.match(backend,/\/api\/clarification\/submit/);
+ assert.match(backend,/\/api\/diagnostic\/submit/);
+ assert.match(backend,/clarificationAnswers:\s*input\.clarificationAnswers/);
+ assert.match(backend,/diagnosticId:\s*diagnostic\.diagnosticId/);
  assert.match(backend,/\/api\/recommendations\/generate/);
 });
 test("own route retains grade-specific baseline diagnosis",()=>{
@@ -25,6 +27,13 @@ test("own route retains grade-specific baseline diagnosis",()=>{
 test("same-origin API proxy remains configured",()=>{
  assert.match(config,/source: "\/api\/:path\*"/);
 });
-test("main route uses the shared freeze profession key parser",()=>{
- assert.match(page,/const routeProfession=professionKeyFor\(selectedProfessionId\)/);
+test("the unified overview uses one session key across professions",()=>{
+ assert.match(page,/<UnifiedRouteOverview key=\{routeSessionId\} sessionId=\{routeSessionId\}/);
+ assert.match(page,/routeStorageKey\(routeScope, selectedProfessionId, routeSessionId\)/);
+});
+
+test("hypothesis cards display the saved reason and the profile separates raw answers", () => {
+ assert.match(page, /<p>\{h\.reason\|\|/);
+ assert.match(page, /<p>\{result\?\.summary\|\|/);
+ assert.match(page, /<details><summary>Ответы анкеты<\/summary>/);
 });

@@ -1,0 +1,18 @@
+{
+  "revision": "AN-05 Iteration 5.1",
+  "source_name": "VECTOR_AN05_ITER5_1_ИСПРАВЛЕННЫЕ_152.xlsx",
+  "source_sha256": "3696b99fa1cd76cca0a04ca84fd2d217d3d5ceb472ee730425ff396368eefb08",
+  "overlay_sha256": "61d3408ca9c01f05b73f827e1a4fceab17b2967c1c943ba6c90c1c63b2c21a2b",
+  "publication_allowed": false,
+  "steps": 152,
+  "links": 152,
+  "age_instructions": 304,
+  "existing_freeze_ids": 42,
+  "additional_ids": 110,
+  "methodology_pending": 152,
+  "practical_not_run": 152,
+  "open_p0": [
+    "prof_127"
+  ],
+  "historical_manifest": "../manifest.json"
+}

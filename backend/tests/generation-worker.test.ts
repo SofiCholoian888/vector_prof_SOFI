@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getEventListeners } from "node:events";
 
 import {
   generationInputHash,
@@ -9,7 +10,10 @@ import {
 } from "../lib/generation-jobs.ts";
 import {
   runGenerationOnce,
+  waitForWorkerPoll,
   startGenerationWorker,
+  createWorkerQueueProbe,
+  WORKER_READY_SQL,
   WORKER_ATTACH_SQL,
   WORKER_CLAIM_SQL,
   WORKER_EXHAUST_SQL,
@@ -64,6 +68,11 @@ function createStore() {
   function createQuery(local: { data: Tables | null; token: symbol }): DbQuery {
     const view = () => local.data ?? committed;
     return async (sql, params = []) => {
+      if (sql === WORKER_READY_SQL) {
+        return view().jobs.some((item) => item.status === "pending" ||
+          (item.status === "running" && item.locked_until != null && String(item.locked_until) < DB_NOW))
+          ? result([{ ready: 1 }]) : empty();
+      }
       if (sql === "BEGIN") {
         if (local.data) throw new Error("nested transaction");
         local.data = structuredClone(committed);
@@ -197,6 +206,7 @@ function createStore() {
         view().recommendations.push(row);
         return result([{ id: row.id, created_at: "2026-11-10T01:00:00.000Z" }]);
       }
+      if (sql.includes("bvb_imports")) return empty();
       throw new Error(`Unexpected SQL: ${sql}`);
     };
   }
@@ -455,10 +465,11 @@ test("a request without an idempotency key does not take a worker lock", async (
         if (sql.includes("FROM professions")) return result([{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title: "Инженер", graph_profession_id: "prof_004" }]);
         if (sql.includes("FROM clarifications") || sql.includes("FROM professional_trials") || sql.includes("FROM education_programs")) return empty();
         if (sql.includes("INSERT INTO recommendations")) return result([{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", created_at: "2026-11-10T01:00:00.000Z" }]);
+        if (sql.includes("bvb_imports")) return empty();
         throw new Error(`Unexpected SQL: ${sql}`);
       },
       connect: async () => ({ query: async () => empty(), release() {} }),
-      pipeline: async () => ({ summary: "Без ключа", next_step: "Дальше", hypotheses: [], warnings: [], generation: { mode: "retrieval_only", tier: "5-8", promptVersion: null, catalogVersion: "hybrid_v2", configVersion: "age-1", attempts: 0 } }),
+      pipeline: async () => ({ summary: "Без ключа", next_step: "Дальше", hypotheses: [], warnings: [], generation: { mode: "retrieval_only", tier: "6-8", promptVersion: null, catalogVersion: "hybrid_v2", configVersion: "age-1", attempts: 0 } }),
       modelName: "test-model",
     },
   });
@@ -557,4 +568,68 @@ test("a restarted worker picks up the pending job left by the previous process",
   await restarted();
   assert.equal(calls, 2);
   assert.equal(store.jobs().some((item) => item.client_request_id === REQUEST_B && item.attempt_count > 0), true);
+});
+
+
+test("idle worker polling releases abort listeners on every completed wait", async () => {
+  const controller = new AbortController();
+  for (let i=0;i<25;i++){
+    await waitForWorkerPoll(1,controller.signal);
+    assert.equal(getEventListeners(controller.signal,"abort").length,0);
+  }
+  const pending=waitForWorkerPoll(60000,controller.signal);
+  assert.equal(getEventListeners(controller.signal,"abort").length,1);
+  controller.abort();
+  await pending;
+  assert.equal(getEventListeners(controller.signal,"abort").length,0);
+  await waitForWorkerPoll(60000,controller.signal);
+});
+
+
+test("idle queue probe is shared by all 20 slots and caches only an empty result", async () => {
+  let now = 1000;
+  let calls = 0;
+  let ready = false;
+  const probe = createWorkerQueueProbe(async (sql) => {
+    assert.equal(sql, WORKER_READY_SQL);
+    calls += 1;
+    return ready ? result([{ ready: 1 }]) : empty();
+  }, 1000, () => now);
+  assert.deepEqual(await Promise.all(Array.from({ length: 20 }, () => probe())), Array(20).fill(false));
+  assert.equal(calls, 1);
+  now = 1999;
+  assert.equal(await probe(), false);
+  assert.equal(calls, 1);
+  now = 2000;
+  ready = true;
+  assert.equal(await probe(), true);
+  assert.equal(calls, 2);
+  assert.equal(await probe(), true);
+  assert.equal(calls, 3);
+});
+
+test("idle worker does not open claim transactions and stops cleanly", async () => {
+  let queries = 0;
+  let connections = 0;
+  let probed!: () => void;
+  const firstProbe = new Promise<void>((resolve) => { probed = resolve; });
+  const stop = startGenerationWorker({
+    ...deps(createStore(), async () => { throw new Error("unexpected generation"); }),
+    concurrency: 20,
+    idleMs: 1000,
+    query: async (sql) => {
+      assert.equal(sql, WORKER_READY_SQL);
+      queries += 1;
+      probed();
+      return empty();
+    },
+    connect: async () => {
+      connections += 1;
+      throw new Error("idle worker must not open transactions");
+    },
+  });
+  await firstProbe;
+  await stop();
+  assert.equal(queries, 1);
+  assert.equal(connections, 0);
 });

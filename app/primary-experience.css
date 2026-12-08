@@ -54,3 +54,5 @@
 }
 /* Allow the analysis illustration to occupy its own reserved space before the footer. */
 @media(max-width:640px){.vector-analysis-walk{overflow:hidden!important;margin-bottom:28px!important}.vector-analysis-walk img{object-fit:contain!important;object-position:center bottom!important}.vector-analysis-screen{padding-bottom:24px}}
+
+.primary-activity-card{min-width:0;overflow-wrap:anywhere;gap:10px}.primary-activity-card h3,.primary-activity-card p{margin:0}.primary-activity-card a{display:block;color:#2455a1;text-decoration:underline;text-underline-offset:3px;padding:8px 0;margin-bottom:8px}.primary-activity-card .primary-outline{width:100%;min-height:48px}.primary-activity-meta{margin:0 0 6px}.primary-route-item>*{min-width:0;overflow-wrap:anywhere}@media(max-width:760px){.primary-world-hero.primary-finale{grid-template-columns:repeat(2,minmax(0,1fr));text-align:center}.primary-finale>div{grid-column:1/-1;grid-row:1}.primary-world-hero.primary-finale img:last-child{display:block}.primary-world-hero.primary-finale img{max-height:120px;grid-row:2}}

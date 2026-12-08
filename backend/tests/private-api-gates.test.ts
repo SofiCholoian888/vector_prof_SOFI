@@ -21,6 +21,8 @@ const publicRoutes = [
   "health",
   "professions",
   "professions/[id]",
+  "self-guided-steps",
+  "self-guided-steps/[stepId]",
   "trials",
 ];
 function source(route: string): string {
@@ -35,7 +37,7 @@ test("every private API handler checks session ownership and expiry", () => {
 });
 test("track selection separately gates existing UUID claims", () => {
   const code = source("track/select");
-  assert.match(code, /authorizeSessionOwnership\(request, header\.sessionId\)/);
+  assert.match(code, /await authorizeStoredSession\(request, header\.sessionId,/);
   assert.match(code, /pg_advisory_xact_lock/);
   assert.match(code, /sessionProofEnforced\(\)/);
 });

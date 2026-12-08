@@ -48,9 +48,14 @@
    PGSSL=true
    AI_API_BASE_URL=https://litellmru.ds-hub-cf.ru/v1
    AI_API_KEY=replace-with-ai-gateway-key
-   AI_MODEL=GigaChat-2-Pro
+   AI_MODEL=GigaChat-3-Lightning
+   LLM_EMBEDDINGS_MODEL=EmbeddingsGigaR
+   EMBEDDING_QUERY_MODE=plain
    AI_TIMEOUT_MS=45000
    ```
+   Если в окружении задан `LLM_MODEL`, пайплайн берёт модель из него.
+   Для конфигурации, проверенной в AI‑02, задайте `LLM_MODEL=GigaChat-3-Lightning`.
+   [Результаты живых прогонов](hypothesis-quality-followup.md)
 3. Root directory — корень этого проекта (`package.json` с `next`).
 4. Build command: `npm run build`. Install: `npm install`.
 5. После деплоя проверьте `GET /api/health`. Ожидается `database: "connected"`. Поле `aiConfigured` равно `true`, только если заданы три AI-переменные; это **не** проверка, что шлюз отвечает.
@@ -98,3 +103,17 @@ docker compose exec app npm run db:seed
 - Не гарантирует бесплатность тарифов.
 - Не настраивает авторизацию, RLS и соответствие 152-ФЗ.
 - Не открывает доступ к GigaChat с облачных IP.
+
+
+## Дополнение 01.12.2026: действующий Railway, очередь и осторожное масштабирование
+
+Исторические указания выше описывают старую учебную конфигурацию, а не текущую установку. Для нового Railway используется проект `hopeful-learning` с раздельными сервисами `vector_prof`, `backend`, `worker`, `Postgres`, `ood`. Прямое обращение к backend — по приватной сети; публичный домен только у frontend. `GENERATION_WORKER_ENABLED=true` требуется именно на Backend, иначе очередь не используется. Worker должен получать `DATABASE_URL` и `AI_API_KEY` через защищённые ссылочные переменные; отправка секретов в Git запрещена. Задать одинаковое `GENERATION_CONCURRENCY=20` на Worker и Backend, `GENERATION_QUEUE_LIMIT=180` на Backend. Не устанавливать `GENERATION_GATEWAY_CAPACITY_VERIFIED=true` до утверждения квоты шлюза и живого нагрузочного прогона. Для 30+170/50+150 сверить pool и max_connections, замерить p95/p99, 429/5xx, стоимость. Для OOD модель ещё не принята, shadow не означает enforce. Деплой считать успешным только после статус SUCCESS и проверки /api/health. [Подробный runbook PERF](../../docs/performance-2026-12-01/README.md).
+
+
+## Disaster Recovery: проверка 04.12.2026
+
+Production-резервирование отложено решением PM. Не запускать pg_dump production или восстановление без разрешения, утверждённого защищённого хранилища и отдельной цели восстановления. Не использовать GitHub и публичные артефакты для данных пользователей.
+
+Изолированная проверка: workflow `postgres-acceptance.yml`, `backend/scripts/dr-isolated-restore.mjs`. Только локальный синтетический PostgreSQL, `DR_CONFIRM_SYNTHETIC=true`, сверка идентификатора Docker-контейнера, порта и идентификатора БД. Скрипт создаёт новый архив с правами 0600, восстанавливает в новую случайно именованную БД одной транзакцией с `--exit-on-error`, проверяет хеши всех таблиц и определения ограничений, удаляет только свои временные ресурсы. Не предназначен для подключения к production.
+
+Доказательство: Actions 47333118124, job 145041572053: архив 213074 байта, dump 219 мс, restore 376 мс, совпадение всех таблиц, 149 валидированных ограничений. Это лабораторное время, не production RTO. Production RPO/RTO неизвестны, пока не утверждены расписание, retention, шифрование, доступы и не выполнен отдельный drill на разрешённой копии. Для промышленного восстановления: остановить приём записей по согласованному регламенту; выбрать проверенный snapshot/архив; восстановить только в изолированную новую БД; сверить SHA, миграции, UUID, FK, историю и очереди; провести smoke; переключение на восстановленную БД и откат — только после отдельного согласования. До этого статус production DR — DEFERRED BY PM.

@@ -1,0 +1,139 @@
+name: E2E (account + journey)
+
+# Сквозные тесты FE-03/04 (аккаунт) и сценариев диагностики: Playwright на изолированном стенде.
+# Стенд поднимается так же, как локально: Postgres на 55432 + миграции + сиды + dev-серверы.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'lib/**'
+      - 'e2e/**'
+      - 'backend/app/**'
+      - 'backend/lib/**'
+      - 'backend/migrations/**'
+      - 'playwright.config.ts'
+      - '.github/workflows/e2e.yml'
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: vector_prof_clean_20261125
+          POSTGRES_USER: generation_stand
+          POSTGRES_PASSWORD: generation_stand_local_only
+        ports:
+          - '55432:5432'
+        options: >-
+          --health-cmd "pg_isready -U generation_stand -d vector_prof_clean_20261125"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      GENERATION_STAND: isolated
+      GENERATION_STAND_DATABASE_URL: postgresql://generation_stand:generation_stand_local_only@127.0.0.1:55432/vector_prof_clean_20261125
+      DATABASE_URL: postgresql://generation_stand:generation_stand_local_only@127.0.0.1:55432/vector_prof_clean_20261125
+      SESSION_PROOF_ENFORCED: 'true'
+      SESSION_PROOF_SECRET: local-stand-e2e-proof-secret-32b
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
+      # Non-load, read-only smoke check against the explicitly approved target.
+      # Never send cookies, session IDs, secrets, or AI generation requests.
+      - name: Target production public read-only smoke
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'JS'
+          const base = 'https://vectorprof-production.up.railway.app';
+          let failed = false;
+          for (const [path,check] of [
+            ['/', async r => r.ok && (r.headers.get('content-type') || '').includes('text/html')],
+            ['/api/health', async r => r.ok && (await r.json()).database === 'connected'],
+            ['/api/demo/students', async r => { const p=await r.json(); return r.ok && p.count === 15 && p.data?.length === 15; }],
+          ]) {
+            const start=performance.now();
+            try {
+              const r=await fetch(base+path,{signal:AbortSignal.timeout(15000),redirect:'error',cache:'no-store'});
+              const ok=await check(r); await r.body?.cancel().catch(()=>{});
+              console.log(JSON.stringify({kind:'production_public_smoke',path,status:r.status,ok,elapsedMs:Math.round(performance.now()-start)}));
+              failed ||= !ok;
+            } catch (e) {
+              console.log(JSON.stringify({kind:'production_public_smoke',path,ok:false,error:e?.cause?.code || e?.name || 'unknown'}));
+              failed=true;
+            }
+          }
+          if (failed) process.exitCode=1;
+          JS
+
+      - name: Install frontend
+        run: npm ci
+      - name: Install backend
+        run: npm ci --prefix backend
+
+      - name: Migrate and seed the isolated stand
+        working-directory: backend
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      # Раннер закреплён на ubuntu-24.04: Playwright 1.58 не поддерживает Chromium
+      # на ubuntu26.04 ("Playwright does not support chromium on ubuntu26.04-x64").
+      # Системные библиотеки в образе уже есть, поэтому без --with-deps (он требует sudo).
+      - name: Playwright diagnostics
+        run: |
+          node -e "console.log('playwright:', require('@playwright/test/package.json').version)"
+          ls -l node_modules/.bin/playwright
+          ./node_modules/.bin/playwright --version
+      - name: Install Chromium for Playwright
+        env:
+          DEBUG: pw:install
+        run: |
+          set +e
+          OUTPUT=$(./node_modules/.bin/playwright install chromium 2>&1)
+          STATUS=$?
+          echo "$OUTPUT" | tail -30
+          if [ $STATUS -ne 0 ]; then
+            # Логи джобы бывают недоступны: дублируем причину в аннотацию.
+            echo "::error title=playwright install failed::$(echo "$OUTPUT" | tr '\n' ' ' | tail -c 800)"
+          fi
+          exit $STATUS
+
+      - name: Run Playwright
+        env:
+          DEBUG: pw:webserver
+        run: |
+          set +e
+          npm run test:e2e 2>&1 | tee /tmp/playwright.log
+          STATUS=${PIPESTATUS[0]}
+          if [ $STATUS -ne 0 ]; then
+            # Причина обычно в начале лога — берём первые ошибки, а не хвост.
+            FAILED=$(grep -E "Error|error|Cannot find|Module not found|EADDR|refus" /tmp/playwright.log | head -6 | cut -c1-220 | tr '\n' ' ' | cut -c1-900)
+            echo "::error title=E2E failed::${FAILED}"
+          fi
+          exit $STATUS
+
+      - name: Show server logs on failure
+        if: failure()
+        run: |
+          for f in e2e/logs/backend.log e2e/logs/frontend.log; do
+            [ -f "$f" ] || continue
+            echo "::error title=$f::$(tail -c 900 "$f" | tr '\n' ' ')"
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: e2e-logs
+          path: |
+            e2e/logs
+            test-results
+          if-no-files-found: ignore

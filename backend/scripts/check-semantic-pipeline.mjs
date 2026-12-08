@@ -4,6 +4,7 @@
 //     scripts/check-semantic-pipeline.mjs [--profiles=15,3,12] \
 //     [--expect-retrieval=semantic|lexical|mock] [--expect-generation=llm|retrieval_only] \
 //     [--out=audit-results/semantic/local-pipeline-smoke.jsonl]
+// Для проверки резерва без шлюза: --expect-lexical --expect-generation=retrieval_only.
 //
 // Коды выхода: 0 — все ожидания выполнены, 1 — расхождение, 2 — нет доступа к шлюзу.
 import assert from "node:assert/strict";
@@ -24,7 +25,7 @@ const args = new Map(
   })
 );
 
-const expectRetrieval = args.get("expect-retrieval") ?? null;
+const expectRetrieval = args.get("expect-retrieval") ?? (args.has("expect-lexical") ? "lexical" : null);
 const expectGeneration = args.get("expect-generation") ?? null;
 const outFile = args.get("out") ? path.resolve(root, args.get("out")) : null;
 
@@ -39,7 +40,8 @@ const students = JSON.parse(fs.readFileSync(path.join(root, "data/mock_students_
 const catalog = loadRuntimeCatalog().catalog;
 const catalogProfessionIds = new Set(catalog.professions.map((profession) => profession.profession_id));
 
-if (!readEmbeddingsGateway(process.env) || !readChatGateway(process.env)) {
+const needsGateway = expectRetrieval !== "lexical" || expectGeneration === "llm";
+if (needsGateway && (!readEmbeddingsGateway(process.env) || !readChatGateway(process.env))) {
   console.error("BLOCKED: нужны LLM_BASE_URL, LLM_API_KEY, LLM_MODEL и LLM_EMBEDDINGS_MODEL.");
   process.exit(2);
 }

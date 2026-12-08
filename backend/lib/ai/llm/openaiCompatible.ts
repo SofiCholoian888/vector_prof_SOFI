@@ -126,10 +126,12 @@ export class OpenAICompatibleClient implements LLMClient {
 
         console.info("[AI gateway] chat completion", JSON.stringify({ outcome: "success", attempt, attemptMs: Date.now() - attemptStartedAt, totalMs: Date.now() - startedAt, status: response.status }));
         recordSuccess();
-        const reportedCost = Number(response.headers?.["x-litellm-response-cost"]);
+        const costHeader = response.headers?.["x-litellm-response-cost"];
+        const reportedCost = typeof costHeader === "number" || (typeof costHeader === "string" && costHeader.trim() !== "") ? Number(costHeader) : NaN;
         return {
           text,
           usage: response.data.usage,
+          finishReason: choice?.finish_reason,
           latencyMs: Date.now() - startedAt,
           ...(Number.isFinite(reportedCost) && reportedCost >= 0
             ? { providerCostUsd: reportedCost }

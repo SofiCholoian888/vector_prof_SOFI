@@ -5,22 +5,22 @@ on:
     branches: [main, integration/backend-2026-11-07]
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Demo session isolation tests
-        run: node --experimental-strip-types --import ./tests/register-relative-ts.mjs --test tests/demo-session-isolation.test.mjs tests/demo-backend.test.mjs
-      - name: Personal cabinet contract tests
-        run: node --experimental-strip-types --import ./tests/register-relative-ts.mjs --test tests/account-cabinet.test.mjs
+      - name: Frontend regression tests
+        run: npm test
       - name: Typecheck
         run: npm run typecheck
       - name: Route persistence and PDF version checks
-        run: node --experimental-strip-types --import ./tests/register-relative-ts.mjs --test tests/education-route.test.ts tests/route-actions.test.ts tests/frontend-contract.test.mjs
+        run: node --experimental-strip-types --import ./tests/register-relative-ts.mjs --test tests/education-route.test.ts tests/self-guided-steps.test.ts tests/route-actions.test.ts tests/frontend-contract.test.mjs
+      - name: FE-01…FE-07 feature contract tests
+        run: node --experimental-strip-types --import ./tests/register-relative-ts.mjs --test tests/frontend-features.test.mjs tests/profession-images.test.mjs
       - name: Production build
         run: npm run build
         env:

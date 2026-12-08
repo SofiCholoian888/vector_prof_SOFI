@@ -47,6 +47,7 @@ test("the idempotency key is stored before the first POST and 202 does not look 
   let polls = 0;
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return new Response(JSON.stringify({ diagnosticId: OWN }), { status: 201 });
     const path = String(url);
     calls.push(path);
     if (path.endsWith("/api/track/select")) {
@@ -212,6 +213,7 @@ test("polling timeout and an HTML 502 keep the same request id", async () => {
   const restore = install(store);
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return new Response(JSON.stringify({ diagnosticId: OWN }), { status: 201 });
     if (String(url).endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({ requestId: "ignored", jobStatus: "running", status: "in_progress", retryAfterMs: 1 }), { status: 202 });
     }
@@ -234,6 +236,7 @@ test("polling timeout and an HTML 502 keep the same request id", async () => {
     const timedOut = readGenerationRequest({ mode: "own" }, store);
     assert.equal(timedOut?.state, "open");
     globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return new Response(JSON.stringify({ diagnosticId: OWN }), { status: 201 });
       if (String(url).endsWith("/api/recommendations/generate") || String(url).includes("/api/recommendations/jobs/")) return new Response("<html>bad gateway</html>", { status: 502 });
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     };
@@ -261,6 +264,7 @@ test("a missing diagnostic does not settle the request or start another generati
   const previous = globalThis.fetch;
   const calls: string[] = [];
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return new Response(JSON.stringify({ diagnosticId: OWN }), { status: 201 });
     const path = String(url);
     calls.push(path);
     if (path.endsWith("/api/recommendations/generate")) {
@@ -293,6 +297,7 @@ test("a confirmed failed job can be retried with a new request id", async () => 
   const restore = install(store);
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return new Response(JSON.stringify({ diagnosticId: OWN }), { status: 201 });
     if (String(url).endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({ error: "AI service request failed", details: { jobStatus: "failed", errorCode: "pipeline_failed" } }), { status: 502 });
     }
@@ -366,6 +371,34 @@ test("a missing generation schema does not look like a finished recommendation",
   });
   assert.equal(restored, null);
   assert.equal(calls.some((path) => path.endsWith("/api/recommendations/generate")), false);
+});
+
+test("a lexical fallback is visible even when the model succeeded, including after restore", async () => {
+  const stored = storage([["X-Session-ID", OWN]]);
+  const recommendation = {
+    recommendationId: "saved",
+    generation: { mode: "llm", retrievalMode: "lexical" },
+    warnings: ["embedding_unavailable_lexical_fallback"],
+  };
+  const presented = presentGeneration(201, recommendation, true);
+  assert.ok(presented.ok && !presented.pending);
+  assert.equal(presented.fallback, false);
+  assert.match(presented.notice ?? "", /поиск по тексту ответов/);
+  assert.doesNotMatch(presented.notice ?? "", /ответ модели сейчас не использован/);
+  const restored = await resumeStoredGeneration({ mode: "own" }, {
+    storage: stored,
+    fetchImpl: async () => Response.json({ recommendation }),
+  });
+  assert.ok(restored && "result" in restored);
+  assert.equal(restored.notice, presented.notice);
+
+  const withoutFallbackWarning = presentGeneration(201, { ...recommendation, warnings: [] }, true);
+  assert.ok(withoutFallbackWarning.ok && !withoutFallbackWarning.pending);
+  assert.equal(withoutFallbackWarning.notice, null);
+  const both = presentGeneration(201, { ...recommendation, generation: { mode: "retrieval_only", retrievalMode: "lexical" } }, true);
+  assert.ok(both.ok && !both.pending);
+  assert.match(both.notice ?? "", /поиск по тексту ответов/);
+  assert.match(both.notice ?? "", /ответ модели сейчас не использован/);
 });
 
 test("retrying an open generation restores it without submitting another diagnostic", async () => {

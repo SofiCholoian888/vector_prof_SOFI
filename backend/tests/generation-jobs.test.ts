@@ -63,8 +63,8 @@ function createWorld() {
   let releasePipeline: (() => void) | null = null;
   let pipelineMode: SofiModuleResult["generation"] = {
     mode: "llm",
-    tier: "5-8",
-    promptVersion: "nav-5-8@test",
+    tier: "6-8",
+    promptVersion: "nav-6-8@test",
     catalogVersion: "hybrid_v2",
     configVersion: "age-1",
     attempts: 1,
@@ -223,6 +223,7 @@ function createWorld() {
       return rows([{ id: PROFESSION_ID, title: "Инженер", graph_profession_id: "prof_004" }]);
     }
     if (sql.includes("FROM professional_trials") || sql.includes("FROM education_programs")) return empty();
+    if (sql.includes("bvb_imports")) return empty();
     throw new Error(`Unexpected SQL: ${sql}`);
   };
 
@@ -287,7 +288,7 @@ function createWorld() {
     useRetrievalOnly() {
       pipelineMode = {
         mode: "retrieval_only",
-        tier: "5-8",
+        tier: "6-8",
         promptVersion: null,
         catalogVersion: "hybrid_v2",
         configVersion: "age-1",

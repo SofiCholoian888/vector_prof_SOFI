@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { generationCapacity } from "./generation-capacity.ts";
 
 import {
   JOB_LOCK,
@@ -23,6 +24,11 @@ import {
 const JOB_COLUMNS = `id, session_id, client_request_id, input_hash, input_snapshot,
   status, recommendation_id, error_code, stage_timings, attempt_count, locked_by, locked_until`;
 
+// A read-only probe avoids opening a claim transaction for each idle slot.
+export const WORKER_READY_SQL = `SELECT 1 FROM generation_jobs
+WHERE status = 'pending' OR (status = 'running' AND locked_until < now())
+LIMIT 1`;
+
 export const WORKER_ATTACH_SQL = `SELECT ${JOB_COLUMNS.split(",").map(column => "j." + column.trim()).join(", ")},
   COALESCE(j.recommendation_id, r.id) AS saved_recommendation_id
 FROM generation_jobs j
@@ -31,7 +37,7 @@ LEFT JOIN recommendations r
 WHERE j.status IN ('pending', 'running')
   AND (j.status = 'pending' OR j.locked_until < now())
   AND (j.recommendation_id IS NOT NULL OR r.id IS NOT NULL)
-ORDER BY j.created_at
+ORDER BY j.created_at, j.id
 FOR UPDATE OF j SKIP LOCKED
 LIMIT 1`;
 
@@ -58,7 +64,7 @@ WHERE attempt_count < $1
     status = 'pending'
     OR (status = 'running' AND locked_until < now())
   )
-ORDER BY created_at
+ORDER BY created_at, id
 FOR UPDATE SKIP LOCKED
 LIMIT 1`;
 
@@ -266,22 +272,46 @@ export async function runGenerationOnce(deps: WorkerDeps): Promise<boolean> {
   return true;
 }
 
+// Share the in-flight probe and cache only a negative result for one poll interval.
+// Claims, retries and recovery continue to use the existing transactional SQL.
+export function createWorkerQueueProbe(query: DbQuery, idleMs: number, now: () => number = Date.now) {
+  let emptyUntil = 0;
+  let inFlight: Promise<boolean> | null = null;
+  return async (): Promise<boolean> => {
+    if (now() < emptyUntil) return false;
+    if (inFlight) return inFlight;
+    inFlight = query(WORKER_READY_SQL).then((result) => {
+      const ready = result.rows.length > 0;
+      if (!ready) emptyUntil = now() + idleMs;
+      return ready;
+    }).finally(() => { inFlight = null; });
+    return inFlight;
+  };
+}
+
 export function startGenerationWorker(deps: WorkerDeps): () => Promise<void> {
   const abort = new AbortController();
   // Claim distinct jobs with SKIP LOCKED. The advisory locks in limitedPipeline
   // remain the global ceiling across API requests and worker replicas.
-  const concurrency = Math.max(1, Math.min(20, Math.floor(deps.concurrency ?? 20)));
+  const concurrency = Math.max(1, Math.min(generationCapacity().concurrency, Math.floor(deps.concurrency ?? generationCapacity().concurrency)));
+  const idleMs = deps.idleMs ?? 1000;
+  const queueReady = createWorkerQueueProbe(deps.query, idleMs);
   const loops = Array.from({ length: concurrency }, (_, index) => (async () => {
     const workerDeps = { ...deps, workerId: `${deps.workerId ?? "generation"}-${index}` };
     while (!abort.signal.aborted) {
       try {
+        if (!(await queueReady())) {
+          if (!abort.signal.aborted) await waitForWorkerPoll(idleMs, abort.signal);
+          continue;
+        }
+        if (abort.signal.aborted) break;
         const worked = await runGenerationOnce(workerDeps);
         if (abort.signal.aborted) break;
-        if (!worked) await sleep(deps.idleMs ?? 1000, abort.signal);
+        if (!worked) await waitForWorkerPoll(idleMs, abort.signal);
       } catch (error) {
         console.error("generation worker stopped a cycle", error instanceof Error ? error.name : "unknown");
         if (abort.signal.aborted) break;
-        await sleep(deps.idleMs ?? 1000, abort.signal);
+        await waitForWorkerPoll(idleMs, abort.signal);
       }
     }
   })());
@@ -291,13 +321,14 @@ export function startGenerationWorker(deps: WorkerDeps): () => Promise<void> {
   };
 }
 
-function sleep(ms: number, signal: AbortSignal) {
+export function waitForWorkerPoll(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
     const finish = () => {
       clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
       resolve();
     };
+    const timer = setTimeout(finish, ms);
     if (signal.aborted) finish();
     else signal.addEventListener("abort", finish, { once: true });
   });

@@ -12,7 +12,7 @@
 - Каталог профессий/программ/проб из Excel (seed) + overlay `data/navigator_full_graph.json`.
 - Вопросы диагностики и агента читаются из JSON (`bilet_questions_master.json`, `agent_clarification.json`) — это справочник, не ответы ученика.
 - GigaChat: ограниченный каталог в промпте, нормализация ответа модели, без выдуманных контактов и RIASEC-баллов школьника.
-- Документы: `docs/API.md`, `docs/FRONTEND_HANDOFF.md`, `docs/DEPLOY.md`, `docs/MVP_STATUS.md`.
+- Документы: актуальный список маршрутов — `docs/API_ROUTE_INVENTORY.md` в корне репозитория. Исторические: `docs/API.md`, `docs/FRONTEND_HANDOFF.md`, `docs/DEPLOY.md`, `docs/MVP_STATUS.md`.
 
 ## Где что лежит в PostgreSQL
 
@@ -70,3 +70,8 @@ npm run e2e:mocks:persist
 - UI (Дима).
 - Выбор хостинга и фактический выкат.
 - Прогон generate для всех 15 учеников (дорого по квоте; репрезентативно — 2, 8, 15).
+
+
+## Передача после PERF-01—10 (1 декабря 2026)
+
+Мы вынесли настройки очереди в `lib/generation-capacity.ts`. При интеграции Backend и Worker обязательно включить `GENERATION_WORKER_ENABLED=true` на Backend, согласовать `GENERATION_CONCURRENCY=20` на обоих сервисах и `GENERATION_QUEUE_LIMIT=180` на Backend, проверить безопасную ссылку `AI_API_KEY` для Worker. Инструменты управления очередью не предполагают нового Python-сервиса OOD внутри Worker: OOD — отдельный приватный сервис. Тесты queue, idempotency, job GET и сценарии нагрузки нужны как gate, не подменять автоматическим зелёным CI живой тест. [Контракт](../../docs/performance-2026-12-01/README.md).

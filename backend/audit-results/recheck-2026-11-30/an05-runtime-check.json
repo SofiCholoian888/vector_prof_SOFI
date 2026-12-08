@@ -1,0 +1,11 @@
+{
+  "before": {
+    "accepted": true,
+    "version": "data_freeze_1"
+  },
+  "after": {
+    "accepted": false,
+    "error": "CatalogUnavailableError"
+  },
+  "canonicalVersion": "data_freeze_1_json_v1"
+}

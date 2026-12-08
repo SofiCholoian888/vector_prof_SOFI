@@ -6,16 +6,23 @@ import { expect, test } from "@playwright/test";
 
 const password = "correct-horse-battery";
 
-function verificationCode(email: string) {
-  const name = createHash("sha256").update(`verify:${email}`).digest("hex").slice(0, 16);
-  const file = path.join("backend", ".auth-dev-outbox", `verify-${name}.txt`);
+function accountCode(email: string, purpose: "verify" | "reset") {
+  const name = createHash("sha256").update(`${purpose}:${email}`).digest("hex").slice(0, 16);
+  const file = path.join("backend", ".auth-dev-outbox", `${purpose}-${name}.txt`);
   return fs.readFileSync(file, "utf8").trim();
+}
+
+function verificationCode(email: string) {
+  return accountCode(email, "verify");
 }
 
 test("register, verify, login, reload and logout stay on the same account", async ({ page }) => {
   const email = `e2e-${Date.now()}@example.test`;
   await page.goto("/account");
-  await page.getByRole("tab", { name: "Регистрация" }).click();
+  await page.getByRole("tab", { name: "Вход" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Регистрация" })).toBeFocused();
+  await expect(page.getByRole("tabpanel", { name: "Регистрация" })).toBeVisible();
   await page.locator("#account-register-email").fill(email);
   await page.locator("#account-register-password").fill(password);
   await page.getByRole("button", { name: "Зарегистрироваться" }).click();
@@ -44,6 +51,41 @@ test("register, verify, login, reload and logout stay on the same account", asyn
   expect(logout.status).toBe(403);
   await page.getByRole("button", { name: "Выйти из аккаунта" }).click();
   await expect(page.getByRole("heading", { name: "Вход в аккаунт" })).toBeVisible();
+});
+
+test("password recovery signs out the previous device and accepts the new password", async ({ page, browser, baseURL }) => {
+  const email = `recovery-${Date.now()}@example.test`;
+  const newPassword = "new-correct-horse-battery";
+  expect((await page.request.post("/api/auth/register", { data: { email, password } })).status()).toBe(202);
+  expect((await page.request.post("/api/auth/verify", { data: { email, code: verificationCode(email) } })).ok()).toBe(true);
+
+  const previousDevice = await browser.newContext({ baseURL });
+  try {
+    expect((await previousDevice.request.post("/api/auth/login", { data: { email, password } })).ok()).toBe(true);
+    expect((await previousDevice.request.get("/api/account")).ok()).toBe(true);
+
+    await page.goto("/account");
+    await page.getByRole("tab", { name: "Забыл пароль" }).click();
+    await page.locator("#account-forgot-email").fill(email);
+    await page.getByRole("button", { name: "Отправить код", exact: true }).click();
+    await expect(page.locator("#account-reset-code")).toBeVisible();
+    await page.locator("#account-reset-code").fill(accountCode(email, "reset"));
+    await page.locator("#account-forgot-password").fill(newPassword);
+    await page.getByRole("button", { name: "Изменить пароль" }).click();
+    await expect(page.getByText(/Пароль изменён/)).toBeVisible();
+    expect((await previousDevice.request.get("/api/account")).status()).toBe(401);
+    expect((await previousDevice.request.post("/api/auth/login", { data: { email, password } })).status()).toBe(401);
+
+    await page.locator("#account-login-email").fill(email);
+    await page.locator("#account-login-password").fill(newPassword);
+    await page.getByRole("button", { name: "Войти", exact: true }).click();
+    await expect(page.getByRole("heading", { name: new RegExp(email.split("@")[0]) })).toBeVisible();
+    const account = await page.request.get("/api/account");
+    expect(account.ok()).toBe(true);
+    expect((await account.json()).user.email).toBe(email);
+  } finally {
+    await previousDevice.close();
+  }
 });
 
 test("accounts do not see each other and the catalog API stays on the freeze", async ({ playwright }) => {

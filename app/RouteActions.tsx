@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from 'react';
 import { API_BASE } from '@/lib/api';
+import { csrfToken } from '@/lib/auth-api';
 import { savedRouteForExport, routeActionError } from '@/lib/route-actions';
 import { sessionHeader, type SessionScope } from '@/lib/session-store';
 
@@ -14,6 +15,11 @@ const questions = [
 export default function RouteActions({ scope, storageKey, professionKey }: { scope: SessionScope; storageKey: string; professionKey: string }) {
   const [downloading, setDownloading] = useState(false);
   const [pdfError, setPdfError] = useState('');
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailNotice, setEmailNotice] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const emailRequest = useRef<{ key: string; requestId: string } | null>(null);
+  const emailInFlight = useRef(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [feedbackError, setFeedbackError] = useState('');
@@ -35,6 +41,27 @@ export default function RouteActions({ scope, storageKey, professionKey }: { sco
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (error) { setPdfError(error instanceof Error ? error.message : 'Не удалось скачать маршрут.'); }
     finally { setDownloading(false); }
+  }
+
+  async function sendPdfEmail() {
+    if (emailInFlight.current) return;
+    emailInFlight.current = true; setEmailBusy(true); setEmailError(''); setEmailNotice('');
+    try {
+      const { routeId, version } = await savedRouteForExport(scope, storageKey, professionKey, localStorage);
+      const key = routeId + ':' + version;
+      if (emailRequest.current?.key !== key) emailRequest.current = { key, requestId: crypto.randomUUID() };
+      const token = csrfToken();
+      if (!token) throw new Error('Войди в личный кабинет и подтверди почту.');
+      const response = await fetch(`${API_BASE}/api/route/export/pdf`, {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
+        body: JSON.stringify({ route_id: routeId, version, request_id: emailRequest.current.requestId }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.status !== 'sent') throw new Error(result?.error === 'delivery_in_progress' ? 'Письмо уже отправляется. Повтори проверку позже.' : routeActionError(response.status));
+      setEmailNotice('PDF отправлен на подтверждённую почту аккаунта.');
+    } catch (error) { setEmailError(error instanceof Error ? error.message : 'Не удалось отправить PDF.'); }
+    finally { emailInFlight.current = false; setEmailBusy(false); }
   }
 
   async function send(event: React.FormEvent<HTMLFormElement>) {
@@ -64,6 +91,9 @@ export default function RouteActions({ scope, storageKey, professionKey }: { sco
     <p>PDF содержит сохранённые шаги и выбранные возможности. Для скачивания <a href="/account">войди в кабинет</a> и привяжи диагностику.</p>
     <button type="button" className="pill primary" disabled={downloading} onClick={() => void download()}>{downloading ? 'Готовим PDF…' : 'Скачать маршрут PDF'}</button>
     {pdfError && <p role="alert">{pdfError}</p>}
+    <button type="button" className="pill outline" disabled={emailBusy || Boolean(emailNotice)} onClick={() => void sendPdfEmail()}>{emailBusy ? 'Отправляем PDF…' : 'Отправить PDF на почту'}</button>
+    {emailNotice && <p role="status">{emailNotice}</p>}
+    {emailError && <p role="alert">{emailError}</p>}
     {sent ? <p role="status">Спасибо! Твой отзыв сохранён.</p> : <form onSubmit={send}>
       <h3>Как тебе Вектор?</h3><p>1 — совсем не подходит, 5 — полностью подходит.</p>
       <fieldset disabled={sending} className="route-feedback-fields">

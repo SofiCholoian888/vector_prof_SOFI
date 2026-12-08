@@ -1,0 +1,34 @@
+/* FE-12 · Самостоятельные пробы в профиле профессии */
+.vector-profession-story>.self-guided-card{grid-column:1/-1}
+.self-guided-card{margin:18px 0 28px;padding:clamp(16px,3vw,34px);border:1px solid var(--vx-line,#d7e1e9);border-radius:var(--vx-radius,20px);background:#fff;box-shadow:none;min-width:0}
+.self-guided-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.self-guided-badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:5px 11px;border-radius:20px;background:#e7f8ee;color:#16704b}
+.self-guided-note{font-size:11px;color:#6b7896;font-weight:700}
+.self-guided-card h2{font-size:clamp(22px,2.8vw,32px);line-height:1.25;margin:12px 0 10px;color:#15234c}
+.self-guided-task{margin:0 0 16px;font-size:15px;line-height:1.6;color:#3f4f70}
+.self-guided-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px 18px;margin:0 0 16px}
+.self-guided-facts>div{min-width:0}
+.self-guided-facts dt{font-size:12px;letter-spacing:.5px;text-transform:uppercase;font-weight:800;color:#7484a3;margin-bottom:3px}
+.self-guided-facts dd{margin:0;font-size:15px;line-height:1.55;color:#2f3f5f}
+.self-guided-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.self-guided-related{margin:12px 0 0;font-size:12px;line-height:1.5;color:#4a587a}
+.self-guided-origin{margin:12px 0 0;padding-top:10px;border-top:1px dashed #dbe5f6;font-size:11px;line-height:1.5;color:#7b88a8}
+.self-guided-loading p,.self-guided-empty p{margin:10px 0 0;font-size:13px;line-height:1.55;color:#4a587a}
+.self-guided-empty{background:var(--vx-paper,#f5f8fa)}
+@media(max-width:700px){.self-guided-card{padding:18px 16px;border-radius:20px}.self-guided-actions .pill{width:100%;text-align:center}}
+
+/* Задание — самостоятельный маршрутный шаг, а не мероприятие. */
+.self-guided-card .self-guided-task{white-space:pre-line;overflow-wrap:anywhere;line-height:1.65;color:#263957}
+.self-guided-task-list{padding-left:1.5em;margin-top:16px}.self-guided-task-list li{padding-left:6px;margin-bottom:10px}
+.self-guided-safety{background:#fff5da;border:1px solid #e6ca82;border-radius:14px;padding:12px 15px;color:#60420d;margin:12px 0 16px}.self-guided-safety p{margin:5px 0 0;font-size:14px;line-height:1.5;color:#60420d}
+.self-guided-note,.self-guided-facts dt,.self-guided-origin{color:#4a587a}.self-guided-actions .pill{min-height:44px}.vector-journey-bottom>.self-guided-saved{grid-column:1/-1;margin:0}
+@media(max-width:400px){.self-guided-facts{grid-template-columns:1fr}.self-guided-card .self-guided-task{font-size:14px}}
+
+.self-guided-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,220px);gap:20px;align-items:center;margin:10px 0 20px}
+.self-guided-intro img{display:block;width:100%;height:auto}
+.self-guided-intro h2{overflow-wrap:anywhere}
+.self-guided-intro .self-guided-note{font-size:14px;line-height:1.5;font-weight:400}
+.self-guided-section-title{font-size:17px;margin:12px 0 8px;color:var(--vx-ink,#172b43)}
+.self-guided-facts>div{background:var(--vx-paper,#f5f8fa);padding:14px;border-radius:12px;overflow-wrap:anywhere}
+.self-guided-empty .pill{margin-top:14px}
+@media(max-width:600px){.self-guided-intro{grid-template-columns:minmax(0,1fr) 100px;gap:8px}.self-guided-intro h2{font-size:22px}}

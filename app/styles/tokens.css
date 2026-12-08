@@ -1,0 +1,20 @@
+:root {
+  --vx-ink: #172b43;
+  --vx-muted: #526579;
+  --vx-paper: #f5f8fa;
+  --vx-surface: #fff;
+  --vx-line: #d7e1e9;
+  --vx-accent: #006d68;
+  --vx-accent-hover: #00544f;
+  --vx-accent-soft: #e7f5ef;
+  --vx-focus: #215a9b;
+  --vx-error: #91262d;
+  --vx-radius-small: 10px;
+  --vx-radius: 20px;
+  --vx-shadow: 0 8px 26px rgb(23 43 67 / 7%);
+  --vx-space: clamp(16px, 2.7vw, 40px);
+  --vx-control: 44px;
+  --vx-content: 86rem;
+  --vx-gutter: clamp(16px, 3.2vw, 48px);
+  --vx-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+}

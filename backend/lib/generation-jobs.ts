@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { generationCapacity } from "./generation-capacity.ts";
 
 type DbQueryResult = {
   rowCount: number | null;
@@ -140,7 +141,8 @@ export const OWNED_RECOMMENDATION_SQL = `SELECT
   generation_mode,
   prompt_version,
   catalog_version,
-  config_version
+  config_version,
+  (SELECT school_grade FROM profiles WHERE profiles.session_id = recommendations.session_id) AS school_grade
 FROM recommendations
 WHERE id = $1 AND session_id = $2`;
 
@@ -168,6 +170,7 @@ export type GenerationInputSnapshot = {
   diagnosticAnswers: Array<{ questionId: string; answer: unknown; questionnaire?: string }>;
   clarificationAnswers: Array<{ questionId: string; answer: unknown }>;
   professionIds: string[];
+  bvbImport?: unknown;
 };
 
 export type JobStatus = "pending" | "running" | "completed" | "failed";
@@ -236,6 +239,7 @@ export function generationInputHash(input: {
   diagnosticAnswers: Array<{ questionId: string; answer: unknown; questionnaire?: string }>;
   clarificationAnswers: Array<{ questionId: string; answer: unknown }>;
   professionIds: string[];
+  bvbImport?: unknown;
 }): string {
   const diagnosticAnswers = [...input.diagnosticAnswers]
     .map((item) => ({
@@ -258,6 +262,7 @@ export function generationInputHash(input: {
     diagnosticAnswers: digest(diagnosticAnswers),
     clarificationAnswers: digest(clarificationAnswers),
     professionIds: [...input.professionIds].sort(),
+    ...(input.bvbImport !== undefined && { bvbImport: digest(input.bvbImport) }),
   });
 }
 
@@ -460,7 +465,7 @@ export function inProgressBody(job: GenerationJob): Record<string, unknown> {
     requestId: job.clientRequestId,
     jobStatus: job.status === "pending" ? "pending" : "running",
     status: "in_progress",
-    retryAfterMs: 2000,
+    retryAfterMs: job.status === "pending" ? 5000 : 2000,
   };
 }
 
@@ -486,7 +491,7 @@ export async function enqueueGenerationJob(
       return job ? decideExisting(job, input.inputHash) : { kind: "unavailable" };
     }
     const capacity = await client.query("SELECT count(*)::int AS waiting FROM generation_jobs WHERE status = 'pending'");
-    if (Number(capacity.rows[0]?.waiting ?? 0) >= 30) {
+    if (Number(capacity.rows[0]?.waiting ?? 0) >= generationCapacity().queueLimit) {
       await client.query("COMMIT");
       return { kind: "full" };
     }

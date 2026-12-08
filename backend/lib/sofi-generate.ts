@@ -1,3 +1,7 @@
+import { isMissingSchemaError } from "./db.ts";
+import { prepareStoredBvbProfile } from "./bvb/adapter.ts";
+import { missingClarificationIds } from "./bvb/clarifications.ts";
+import { limitBvbHypotheses, type PreparedBvbProfile } from "./ai/bvb-profile-adapter.ts";
 import { CapacityError } from "./request-limits.ts";
 import type { PoolClient } from "pg";
 import { loadRuntimeCatalog } from "./runtime-catalog.ts";
@@ -31,7 +35,6 @@ import {
   buildPathwayOptions,
   type CatalogOpportunity,
   type PathwayOption,
-  type PathwayType,
 } from "./pathways.ts";
 import { generateRecommendationsSchema } from "./schemas.ts";
 import {
@@ -75,22 +78,6 @@ export type GenerateDeps = {
 export type GenerateOutcome =
   | { ok: true; status: 201 | 202; body: Record<string, unknown> }
   | { ok: false; status: number; error: string; details?: unknown };
-
-const JUNIOR_PATHWAYS: PathwayOption[] = (
-  ["club", "college", "online_course"] as PathwayType[]
-).map((type) => ({
-  type,
-  available: false,
-  note: "Для 1–4 классов показываем направления интересов, без профессий, колледжей и курсов.",
-}));
-
-const MIDDLE_PATHWAYS: PathwayOption[] = (
-  ["club", "college", "online_course"] as PathwayType[]
-).map((type) => ({
-  type,
-  available: false,
-  note: "Для 5–8 классов показываем профессии без колледжей, вузов и образовательных программ.",
-}));
 
 function stampForSnapshot(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
@@ -162,9 +149,9 @@ const CLARIFICATION_LOAD_SQL = `SELECT
      ORDER BY c.submitted_at DESC
      LIMIT 1`;
 
-function mapClarificationAnswers(value: unknown): Array<{ questionId: string; answer: AnswerValue }> {
+function mapClarificationAnswers(value: unknown, limit = 6): Array<{ questionId: string; answer: AnswerValue }> {
   return (Array.isArray(value) ? value : [])
-    .slice(0, 6)
+    .slice(0, limit)
     .map((item) => {
       const answer = item as Record<string, unknown>;
       return {
@@ -293,6 +280,7 @@ export function freezeProfessionRows(professions: Array<{ profession_id: string;
 export async function executeGenerate(input: {
   sessionId: string;
   body: unknown;
+  bvbImportId?: string;
   idempotencyKey?: string | null;
   deps: GenerateDeps;
   queueEnabled?: boolean;
@@ -307,7 +295,8 @@ export async function executeGenerate(input: {
     };
   }
 
-  const diagnostic = await input.deps.query(
+  const bvbImportId = input.bvbImportId ?? parsedBody.data.importId ?? parsedBody.data.bvbImportId;
+  const diagnostic = bvbImportId ? { rowCount: 0, rows: [] } : await input.deps.query(
     `SELECT
        d.id,
        json_agg(
@@ -322,22 +311,75 @@ export async function executeGenerate(input: {
      JOIN diagnostic_answers da
        ON da.diagnostic_id = d.id
      WHERE d.session_id = $1
+     ${parsedBody.data.diagnosticId ? "AND d.id = $2" : ""}
      GROUP BY d.id, d.submitted_at
      ORDER BY d.submitted_at DESC
      LIMIT 1`,
-    [input.sessionId]
+    parsedBody.data.diagnosticId ? [input.sessionId, parsedBody.data.diagnosticId] : [input.sessionId]
   );
-    if (!diagnostic.rowCount) {
-    return {
-      ok: false,
-      status: 409,
-      error: "Complete the diagnostic before generating recommendations",
-      details: { code: "diagnostic_required" },
+  let diagnosticRow = diagnostic.rows[0];
+  let bvbImport: unknown;
+  let bvbMode = false;
+  if (!diagnostic.rowCount && parsedBody.data.diagnosticId) {
+    return { ok: false, status: 409, error: "Complete the diagnostic before generating recommendations", details: { code: "diagnostic_required" } };
+  }
+  if (!diagnostic.rowCount) {
+    let imported;
+    try {
+      imported = await input.deps.query(
+        `SELECT id, profile, clarification_status, extraction_status, created_at
+         FROM bvb_imports
+         WHERE session_id = $1 ${bvbImportId ? "AND id = $2" : ""}
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        bvbImportId ? [input.sessionId, bvbImportId] : [input.sessionId],
+      );
+    } catch (error) {
+      if (!isMissingSchemaError(error)) throw error;
+      imported = { rowCount: 0, rows: [] };
+    }
+    if (!imported.rowCount) {
+      return {
+        ok: false,
+        status: bvbImportId ? 404 : 409,
+        error: "Complete the diagnostic before generating recommendations",
+        details: { code: bvbImportId ? "import_not_found" : "diagnostic_required" },
+      };
+    }
+    const importedRow = imported.rows[0] ?? {};
+    if (importedRow.extraction_status === "failed" || importedRow.extraction_status === "manual_review_required") {
+      return {
+        ok: false,
+        status: 409,
+        error: "The imported profile does not contain enough data",
+        details: { code: "insufficient_data", extractionStatus: importedRow.extraction_status },
+      };
+    }
+    if (importedRow.clarification_status !== "completed") {
+      const answered = await input.deps.query(
+        `SELECT question_id FROM bvb_import_clarification_answers WHERE import_id = $1`,
+        [String(importedRow.id ?? "")],
+      );
+      return {
+        ok: false,
+        status: 409,
+        error: "Answer all six clarification questions before generating recommendations",
+        details: {
+          code: "clarifications_incomplete",
+          missingQuestionIds: missingClarificationIds(answered.rows.map((row) => String(row.question_id ?? ""))),
+        },
+      };
+    }
+    bvbImport = importedRow.profile;
+    bvbMode = true;
+    diagnosticRow = {
+      id: importedRow.id,
+      answers: [],
+      submitted_at: importedRow.created_at,
     };
   }
 
-  const diagnosticRow = diagnostic.rows[0];
-  if (parsedBody.data.clarificationAnswers) {
+  if (!bvbMode && parsedBody.data.clarificationAnswers) {
     const clarificationErrors = validateClarificationAnswers(
       parsedBody.data.clarificationAnswers
     );
@@ -359,7 +401,14 @@ export async function executeGenerate(input: {
     }
   }
 
-  const clarification = await input.deps.query(CLARIFICATION_LOAD_SQL, [input.sessionId, String(diagnosticRow.id)]);
+  const clarification = bvbMode
+    ? await input.deps.query(
+      `SELECT COALESCE(json_agg(json_build_object('questionId', question_id, 'answer', answer) ORDER BY question_id), '[]'::json) AS answers
+       FROM bvb_import_clarification_answers
+       WHERE import_id = $1`,
+      [String(diagnosticRow.id)],
+    )
+    : await input.deps.query(CLARIFICATION_LOAD_SQL, [input.sessionId, String(diagnosticRow.id)]);
 
   const profileResult = await input.deps.query(
     `SELECT school_grade, municipality
@@ -419,15 +468,31 @@ export async function executeGenerate(input: {
       questionnaire: storedQuestionnaire || questionnaireName(schoolGrade),
     };
   });
-  const clarificationAnswers = mapClarificationAnswers(clarification.rows[0]?.answers);
+  const clarificationAnswers = mapClarificationAnswers(clarification.rows[0]?.answers, bvbMode ? Infinity : 6);
   const suppliedClarifications = parsedBody.data.clarificationAnswers
     ? mapClarificationAnswers(parsedBody.data.clarificationAnswers)
     : null;
   // A keyed request freezes the validated body. The pipeline, snapshot and hash
   // must use that same input. A request without a key keeps the stored reload.
-  const generationClarifications = input.idempotencyKey
-    ? (suppliedClarifications ?? clarificationAnswers)
-    : clarificationAnswers;
+  const generationClarifications = bvbMode
+    ? clarificationAnswers
+    : input.idempotencyKey
+      ? (suppliedClarifications ?? clarificationAnswers)
+      : clarificationAnswers;
+  const municipality = typeof profile.municipality === "string" ? profile.municipality : "";
+  let bvbProfile: PreparedBvbProfile | undefined;
+  if (bvbMode) {
+    const external = prepareStoredBvbProfile(bvbImport, generationClarifications, municipality);
+    if (!external || !("profile" in external) || external.profile?.dossier.student.grade !== schoolGrade) {
+      return {
+        ok: false,
+        status: 409,
+        error: "The imported profile is not ready for recommendations",
+        details: { code: "insufficient_data", profileReadiness: external?.readiness === "limited" ? "ready_limited" : "insufficient_data" },
+      };
+    }
+    bvbProfile = external.profile;
+  }
   let prepared;
   try {
     prepared = prepareSofiInput({
@@ -457,10 +522,10 @@ export async function executeGenerate(input: {
     const snapshot: GenerationInputSnapshot = {
       schemaVersion: 1,
       schoolGrade,
-      municipality: typeof profile.municipality === "string" ? profile.municipality : "",
+      municipality,
       trackType: typeof trackRow.rows[0]?.track_type === "string" ? trackRow.rows[0].track_type : "",
       diagnosticId: String(diagnosticRow.id),
-      diagnosticSubmittedAt: stampForSnapshot(diagnosticVersion.rows[0]?.submitted_at),
+      diagnosticSubmittedAt: stampForSnapshot(bvbMode ? diagnosticRow.submitted_at : diagnosticVersion.rows[0]?.submitted_at),
       clarificationId: suppliedClarifications || clarificationVersion.rows[0]?.id == null
         ? ""
         : String(clarificationVersion.rows[0].id),
@@ -470,6 +535,7 @@ export async function executeGenerate(input: {
       diagnosticAnswers,
       clarificationAnswers: generationClarifications,
       professionIds: professions.map((item) => item.id),
+      ...(bvbMode && { bvbImport }),
     };
     const inputHash = generationInputHash(snapshot);
     const claim = input.queueEnabled && input.idempotencyKey
@@ -569,6 +635,7 @@ export async function executeGenerate(input: {
     idempotencyKey: input.idempotencyKey ?? null,
     ownedJob,
     prepared,
+    bvbProfile,
     professions,
     tier,
     titles,
@@ -627,6 +694,7 @@ async function finishOwnedGeneration(source: {
   idempotencyKey: string | null;
   ownedJob: GenerationJob | null;
   prepared: PreparedSofiInput;
+  bvbProfile?: PreparedBvbProfile;
   professions: ProfessionCatalogRow[];
   tier: AgeTier;
   titles: Map<string, string>;
@@ -646,7 +714,8 @@ async function finishOwnedGeneration(source: {
   let sofiResult: SofiModuleResult;
   const pipelineStarted = Date.now();
   try {
-    sofiResult = await input.deps.pipeline({ prepared, professions });
+    sofiResult = await input.deps.pipeline({ prepared, professions, ...(source.bvbProfile && { bvbProfile: source.bvbProfile }) });
+    if (source.bvbProfile?.readiness === "limited") sofiResult = limitBvbHypotheses(sofiResult);
   } catch (error) {
     const pipelineDurationMs = Date.now() - pipelineStarted;
     console.error(
@@ -713,7 +782,7 @@ async function finishOwnedGeneration(source: {
   const adapted = adaptSofiResult(sofiResult, mappingRows);
   console.log("[Sofi mapping] result:",JSON.stringify({rawHypotheses:sofiResult.hypotheses?.length??0,mapped:adapted.hypotheses.length,unmapped:adapted.unmapped.length,unmappedIds:adapted.unmapped.slice(0,5).map(item=>item.catalogProfessionId),generationMode:sofiResult.generation?.mode??null}));
   console.log(JSON.stringify({ event: "sofi_mapping", rawHypotheses: sofiResult.hypotheses?.length ?? 0, mapped: adapted.hypotheses.length, unmapped: adapted.unmapped.length, generationMode: sofiResult.generation?.mode ?? null }));
-  const junior = tier === "1-4";
+  const junior = tier === "1-5";
   // Keep catalog-backed recommendations visible even when the legacy SQL
   // professions table has no graph_profession_id mapping. Do not invent UUIDs.
   const catalogProfessionNames = new Map<string, string>();
@@ -746,13 +815,9 @@ async function finishOwnedGeneration(source: {
     ? { ...adapted.aiPayload, hypotheses: [] }
     : adapted.aiPayload;
 
-  let nextStepOptions: PathwayOption[];
+  let nextStepOptions: PathwayOption[] = [];
   const professionOpportunities = new Map<string, PathwayOption[]>();
-  if (junior) {
-    nextStepOptions = JUNIOR_PATHWAYS;
-  } else if (tier === "5-8") {
-    nextStepOptions = MIDDLE_PATHWAYS;
-  } else {
+  if (programsVisibleForTier(tier)) {
     const programsResult = await input.deps.query(
       `SELECT
          ep.id,
@@ -860,7 +925,7 @@ async function finishOwnedGeneration(source: {
     if (dbTrialIds.has(id)) continue;
     trials.push({
       id, title: trial.title ?? "",
-      description: (tier === "5-8" ? trial.description_5_8 : trial.description_9_11) ?? "",
+      description: (tier === "6-8" ? trial.description_5_8 : trial.description_9_11) ?? "",
       format: trial.format ?? null,
       duration_minutes: trial.duration_minutes ?? null,
       municipality: trial.municipality ?? null,
@@ -882,7 +947,7 @@ async function finishOwnedGeneration(source: {
       return trial ? [trial] : [];
     });
     const profession = details?.catalogProfessionId ? graphProfessionsById.get(details.catalogProfessionId) : undefined;
-    const description = tier === "5-8" ? profession?.description_5_8 : profession?.description_9_11;
+    const description = tier === "6-8" ? profession?.description_5_8 : profession?.description_9_11;
     const skills = Array.isArray(profession?.key_skills) ? profession.key_skills.map(publicSkill).filter((name): name is string => Boolean(name)) : [];
     const programs = Array.isArray(profession?.programs) ? profession.programs.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object") : [];
     return {
@@ -901,6 +966,7 @@ async function finishOwnedGeneration(source: {
       matchStrength: details?.matchStrength ?? null,
       industryName: typeof profession?.industry_name === "string" ? profession.industry_name : null,
       catalogProfessionId: details?.catalogProfessionId ?? null,
+      ...(details?.catalogProfessionId && { externalId: details.catalogProfessionId }),
       trialIds: linkedTrials.map((trial) => String(trial.id)),
       trials: linkedTrials,
       opportunities: programsVisibleForTier(tier) ? professionOpportunities.get(hypothesis.professionId) ?? [] : [],
@@ -1060,6 +1126,17 @@ export async function runFrozenGeneration(args: {
   snapshot: GenerationInputSnapshot;
   job: GenerationJob;
 }): Promise<GenerateOutcome> {
+  let bvbProfile: PreparedBvbProfile | undefined;
+  if (args.snapshot.bvbImport !== undefined || args.snapshot.diagnosticAnswers.some(({ questionnaire }) => questionnaire === "bvb_import")) {
+    const external = prepareStoredBvbProfile(args.snapshot.bvbImport, args.snapshot.clarificationAnswers, args.snapshot.municipality);
+    if (!external || !("profile" in external) || external.profile?.dossier.student.grade !== args.snapshot.schoolGrade) {
+      return {
+        ok: false, status: 502, error: "AI service request failed",
+        details: { requestId: args.requestId, jobStatus: "failed", errorCode: "input_unavailable" },
+      };
+    }
+    bvbProfile = external.profile;
+  }
   let prepared: PreparedSofiInput;
   try {
     prepared = prepareSofiInput({
@@ -1105,6 +1182,7 @@ export async function runFrozenGeneration(args: {
     idempotencyKey: args.requestId,
     ownedJob: args.job,
     prepared,
+    bvbProfile,
     professions: databaseMatches
       ? loaded.rows.map((row) => ({
           id: String(row.id),
