@@ -1,6 +1,6 @@
 # Интерфейс «Вектора»
 
-Публичные маршруты Next.js: `/` для школьного пути, `/how-it-works` для справки и `/account` для входа и кабинета. Внутренние состояния `/` переключаются в `app/page.tsx`. Обновление результата через `?resume=1` использует сессию из браузера и доступные ответы API.
+Публичные маршруты Next.js включают `/` для школьного пути, `/how-it-works` для справки и `/account` для входа и кабинета. Внутренние состояния `/` переключаются в `app/page.tsx`. Обновление результата через `?resume=1` использует сессию из браузера и доступные ответы API. Ссылка из кабинета `/?view=route` открывает сохранённый маршрут привязанной сессии. Предварительный профиль PDF восстанавливается после обновления и позволяет запустить повторный анализ.
 
 ## Возраст и вход в диагностику
 
@@ -35,7 +35,7 @@
 |---|---|
 | Типы и production build | `npm run typecheck`, `npm run build`, Frontend checks |
 | Компонентные контракты и изображения | `tests/frontend-features.test.mjs`, `tests/profession-images.test.mjs` |
-| Изолированные браузерные сценарии | E2E (account + journey), `e2e/journey.spec.ts`, `e2e/bvb.spec.ts`, `e2e/demos.spec.ts`, `e2e/opportunity-flow.spec.ts` |
+| Изолированные браузерные сценарии | E2E (account + journey), `e2e/journey.spec.ts`, `e2e/bvb.spec.ts`, `e2e/bvb-import.spec.ts`, `e2e/demos.spec.ts`, `e2e/opportunity-flow.spec.ts` |
 | Переходы с синтетическими API | `e2e/navigation.spec.ts`, Published frontend navigation |
 | Адаптивность и axe | Responsive visual and interaction smoke tests, Chromium, Firefox, WebKit |
 | Публичный домен, скриншоты и лабораторные метрики | Public design baseline и журнал релиза с актуальным SHA и deployment ID |
