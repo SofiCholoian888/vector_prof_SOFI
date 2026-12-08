@@ -2,8 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 
-test.describe.configure({ mode: "serial" });
-
 function guardLocal(page: Page) {
   page.on("request", (request) => {
     const hostname = new URL(request.url()).hostname;
@@ -205,8 +203,12 @@ test("grades 9–11 keep an education route and show a 409 conflict", async ({ p
 });
 
 test("SA-04 restores choices from two hypotheses after regeneration, reload and sign-in", async ({ page }) => {
+  page.setDefaultTimeout(15_000);
   const generationPath = "**/api/recommendations/generate";
-  const program = { id: "prog_024", title: "Технология машиностроения", org_type: "колледж" };
+  const program = {
+    id: "prog_024", title: "Технология машиностроения",
+    organization: { name: "УПК-МЦК (Уральский политехнический колледж)", org_type: "колледж" },
+  };
   const trial = { id: "trial_024", title: "Конкурс «Юный инженер»" };
   await page.route(generationPath, async (route) => {
     const response = await route.fetch();
@@ -218,7 +220,7 @@ test("SA-04 restores choices from two hypotheses after regeneration, reload and 
     await route.fulfill({ response, json: body });
   });
   const generated = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === "/api/recommendations/generate" && response.request().method() === "POST");
+    new URL(response.url()).pathname === "/api/recommendations/generate" && response.request().method() === "POST", { timeout: 90_000 });
   await answerOwnJourney(page, 10);
   const sessionId = (await (await generated).request().allHeaders())["x-session-id"];
   const headers = { "X-Session-ID": sessionId! };
@@ -226,7 +228,10 @@ test("SA-04 restores choices from two hypotheses after regeneration, reload and 
   await page.getByRole("button", { name: "Посмотреть профессиональные гипотезы" }).click();
   await page.getByRole("button", { name: "Изучить профессию" }).first().click();
   await page.getByRole("button", { name: /Вузы и колледжи/ }).click();
-  await page.getByRole("article").filter({ hasText: program.title }).getByRole("button", { name: /Добавить в план/ }).click();
+  await page.getByRole("article").filter({ hasText: program.organization.name })
+    .getByRole("button", { name: /Программы организации/ }).click();
+  await page.getByRole("article").filter({ hasText: program.title })
+    .getByRole("button", { name: "Сохранить в план" }).click();
   await page.getByRole("button", { name: "Мой профессиональный маршрут" }).click();
   await page.locator(".vector-alternatives-list button").nth(1).click();
   await page.getByRole("button", { name: /К возможностям/ }).click();
@@ -234,20 +239,20 @@ test("SA-04 restores choices from two hypotheses after regeneration, reload and 
   await page.getByRole("button", { name: /Профессиональные пробы/ }).click();
   await page.getByRole("article").filter({ hasText: trial.title }).getByRole("button", { name: /Сохранить в план/ }).click();
   await page.getByRole("button", { name: "Мой профессиональный маршрут" }).evaluate((button) => (button as HTMLButtonElement).click());
-  const saved = page.locator(".vector-journey-saved-programs");
+  const saved = page.getByRole("region", { name: "Единый список сохранённых возможностей" });
   await expect(saved.getByRole("heading", { name: program.title })).toBeVisible();
   await expect(saved.getByRole("heading", { name: trial.title })).toBeVisible();
   const readSaved = async () => {
-    const response = await page.request.get("/api/education-route?professionKey=none", { headers });
-    return response.ok() ? (await response.json()).saved.slice().sort() : [];
+    const response = await page.request.get("/api/education-route/unified", { headers });
+    return response.ok() ? (await response.json()).items.map((item: {key: string}) => item.key).sort() : [];
   };
-  await expect.poll(readSaved).toEqual(["program:prog_024", "trial_024"]);
+  await expect.poll(readSaved).toEqual(["program:prog_024", "trial:trial_024"]);
   await page.unroute(generationPath);
   const regenerated = await page.request.post("/api/recommendations/generate", {
     headers: { ...headers, "Idempotency-Key": randomUUID() }, data: {},
   });
   expect(regenerated.status()).toBe(201);
-  expect(await readSaved()).toEqual(["program:prog_024", "trial_024"]);
+  expect(await readSaved()).toEqual(["program:prog_024", "trial:trial_024"]);
   await page.goto("/?view=route");
   await expect(saved.getByRole("heading", { name: program.title })).toBeVisible();
   await expect(saved.getByRole("heading", { name: trial.title })).toBeVisible();

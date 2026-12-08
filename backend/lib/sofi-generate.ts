@@ -295,7 +295,7 @@ export async function executeGenerate(input: {
     };
   }
 
-  const bvbImportId = input.bvbImportId ?? parsedBody.data.importId;
+  const bvbImportId = input.bvbImportId ?? parsedBody.data.importId ?? parsedBody.data.bvbImportId;
   const diagnostic = bvbImportId ? { rowCount: 0, rows: [] } : await input.deps.query(
     `SELECT
        d.id,

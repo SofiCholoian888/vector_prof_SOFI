@@ -93,8 +93,11 @@ export const clarificationSubmitSchema = z.object({
 export const generateRecommendationsSchema = z.object({
   diagnosticId: z.string().uuid().optional(),
   importId: z.string().uuid().optional(),
+  bvbImportId: z.string().uuid().optional(),
   clarificationAnswers: clarificationSubmitSchema.shape.answers.optional(),
-}).refine(value => !value.importId || (!value.diagnosticId && !value.clarificationAnswers), {
+}).refine(value => !value.importId || !value.bvbImportId || value.importId.toLowerCase() === value.bvbImportId.toLowerCase(), {
+  message: "Import ID aliases must refer to the same document",
+}).refine(value => !(value.importId || value.bvbImportId) || (!value.diagnosticId && !value.clarificationAnswers), {
   message: "Select either diagnosticId or importId; save import clarifications separately",
 });
 

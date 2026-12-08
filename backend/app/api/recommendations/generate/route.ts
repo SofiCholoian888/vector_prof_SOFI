@@ -9,6 +9,8 @@ import { executeGenerate } from "@/lib/sofi-generate";
 import { limitedPipeline } from "@/lib/limited-pipeline";
 import { consumeLimit } from "@/lib/request-limits";
 import { requireExistingSession } from "@/lib/session";
+import { readJsonBody } from "@/lib/read-json-body";
+import { generateRecommendationsSchema } from "@/lib/schemas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,23 +26,8 @@ export async function POST(request: NextRequest) {
     if ("error" in session) {
       return session.error;
     }
-    let rawBody: unknown = {};
-    try {
-      const rawText = await request.text();
-      rawBody = rawText.trim() ? JSON.parse(rawText) : {};
-    } catch (error) {
-      if (error instanceof SyntaxError) {
-        return jsonError("Request body must be valid JSON");
-      }
-      throw error;
-    }
-
-    const bvbImportId = rawBody && typeof rawBody === "object"
-      ? ("bvbImportId" in rawBody ? rawBody.bvbImportId : "importId" in rawBody ? rawBody.importId : undefined)
-      : undefined;
-    if (bvbImportId !== undefined && (typeof bvbImportId !== "string" || !parseIdempotencyKey(bvbImportId).ok || !bvbImportId.trim())) {
-      return jsonError("BvB import ID must be a UUID", 400);
-    }
+    const body = generateRecommendationsSchema.parse(await readJsonBody(request, 32 * 1024, true));
+    const bvbImportId = body.importId ?? body.bvbImportId;
     let requestId = idempotency.key;
     if (bvbImportId && requestId) {
       const [{ reserveBvbAnalysis }, { inImportTransaction }] = await Promise.all([
@@ -65,7 +52,7 @@ export async function POST(request: NextRequest) {
     const started = Date.now();
     const outcome = await executeGenerate({
       sessionId: session.sessionId,
-      body: rawBody,
+      body,
       idempotencyKey: requestId,
       bvbImportId,
       queueEnabled: process.env.GENERATION_WORKER_ENABLED === "true",
