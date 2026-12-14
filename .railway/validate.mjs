@@ -22,7 +22,10 @@ for (const phase of ["prepare", "api", "release"]) {
     const node = services[name];
     const starts = phase === "release" || (phase === "api" && ["backend", "ood"].includes(name));
     assert.equal(node.source.type, starts ? "github" : "empty");
-    if (starts) assert.equal(node.source.commitSha, sha);
+    if (starts) {
+      assert.equal(node.source.commitSha, sha);
+      assert.equal(node.source.repo, "SofiCholoian888/vector_prof_SOFI");
+    }
     assert.equal(node.build.dockerfilePath, dockerfile);
     assert.equal(node.deploy.sleepApplication, false);
     assert.equal(node.deploy.preDeployCommand, undefined);

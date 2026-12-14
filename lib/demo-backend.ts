@@ -181,7 +181,8 @@ async function pollGenerationJob(
       (payload as { status?: unknown }).status === "generated"
     ) {
       const completed = presentGeneration(201, payload, true);
-      if (!completed.ok || completed.pending) throw new Error("Не удалось собрать рекомендации. Попробуй ещё раз.");
+      if (!completed.ok) throw new GenerationRequestError(completed.message, true);
+      if (completed.pending) throw new Error("Не удалось собрать рекомендации. Попробуй ещё раз.");
       return { result: completed.body, notice: completed.notice };
     }
     const presented = presentGeneration(response.status, parsedJson ? payload : null, parsedJson);
@@ -249,10 +250,13 @@ export async function resumeStoredGeneration(
       (job.payload as { status?: unknown }).status === "generated"
     ) {
       const presented = presentGeneration(201, job.payload, true);
-      if (presented.ok && !presented.pending) return { result: presented.body, notice: presented.notice };
+      if (!presented.ok) return { ok: false, message: presented.message };
+      if (!presented.pending) return { result: presented.body, notice: presented.notice };
     }
   }
   if (body.recommendation && typeof body.recommendation === "object") {
+    const saved = presentGeneration(201, body.recommendation, true);
+    if (!saved.ok) return { ok: false, message: saved.message };
     return { result: body.recommendation, notice: null };
   }
   return null;
@@ -281,9 +285,14 @@ export async function generateDemoWithBackend(input: {
       cache: "no-store", headers: { "X-Session-ID": session }, signal: input.signal,
     });
     if (existing.status === 200 || existing.status === 202) {
-      const finished = await pollGenerationJob(session, previousRequest.requestId, input.signal, fetchImpl, input.onProgress);
-      settleGenerationRequest(scope, storage);
-      return finished;
+      try {
+        const finished = await pollGenerationJob(session, previousRequest.requestId, input.signal, fetchImpl, input.onProgress);
+        settleGenerationRequest(scope, storage);
+        return finished;
+      } catch (error) {
+        if (error instanceof GenerationRequestError && error.terminalJob) settleGenerationRequest(scope, storage);
+        throw error;
+      }
     }
     if (existing.status === 502) {
       const failure = readPayload(await existing.text());

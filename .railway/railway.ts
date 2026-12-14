@@ -1,6 +1,6 @@
 import { database, defineRailway, empty, github, project, service } from "railway/iac";
 
-const repository = "SamDerden/vector_prof";
+const repository = "SofiCholoian888/vector_prof_SOFI";
 
 export default defineRailway((context) => {
   const {

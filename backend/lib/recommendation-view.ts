@@ -126,6 +126,8 @@ export function sofiPublicFields(row: Record<string, unknown>): Record<string, u
   });
   const generation = readGeneration(payload, row);
   const fields: Record<string, unknown> = {
+    ...(["ok", "low_signal", "no_match", "fallback"].includes(String(payload.status))
+      ? { recommendationStatus: payload.status } : {}),
     interestTags: readInterestTags(payload),
     activityIds: Array.isArray(payload.activityIds) ? payload.activityIds : Array.isArray(payload.activity_ids) ? payload.activity_ids : [],
     warnings: Array.isArray(payload.warnings) ? payload.warnings : [],

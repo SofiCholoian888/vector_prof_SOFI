@@ -85,7 +85,7 @@ const JUNIOR_PATHWAYS: PathwayOption[] = (
 ).map((type) => ({
   type,
   available: false,
-  note: "Для 1–4 классов показываем направления интересов, без профессий, колледжей и курсов.",
+  note: "Для 1–5 классов показываем направления интересов, без профессий, колледжей и курсов.",
 }));
 
 const MIDDLE_PATHWAYS: PathwayOption[] = (
@@ -93,7 +93,7 @@ const MIDDLE_PATHWAYS: PathwayOption[] = (
 ).map((type) => ({
   type,
   available: false,
-  note: "Для 5–8 классов показываем профессии без колледжей, вузов и образовательных программ.",
+  note: "Для 6–8 классов показываем профессии без колледжей, вузов и образовательных программ.",
 }));
 
 function stampForSnapshot(value: unknown): string {
@@ -743,7 +743,7 @@ async function finishOwnedGeneration(source: {
   }
   const adapted = adaptSofiResult(sofiResult, mappingRows);
   console.log("[Sofi mapping] result:",JSON.stringify({rawHypotheses:sofiResult.hypotheses?.length??0,mapped:adapted.hypotheses.length,unmapped:adapted.unmapped.length,unmappedIds:adapted.unmapped.slice(0,5).map(item=>item.catalogProfessionId),generationMode:sofiResult.generation?.mode??null}));
-  console.log(JSON.stringify({ event: "sofi_mapping", rawHypotheses: sofiResult.hypotheses?.length ?? 0, mapped: adapted.hypotheses.length, unmapped: adapted.unmapped.length, generationMode: sofiResult.generation?.mode ?? null }));
+  console.log(JSON.stringify({ event: "sofi_mapping", requestId: ownedJob?.clientRequestId, tier, resultStatus: sofiResult.status, rawHypotheses: sofiResult.hypotheses?.length ?? 0, mapped: adapted.hypotheses.length, unmapped: adapted.unmapped.length, generationMode: sofiResult.generation?.mode ?? null }));
   const junior = tier === "1-4";
   // Keep catalog-backed recommendations visible even when the legacy SQL
   // professions table has no graph_profession_id mapping. Do not invent UUIDs.
@@ -938,6 +938,28 @@ async function finishOwnedGeneration(source: {
       whatToTry: details?.whatToTry ?? null,
     };
   });
+
+  // Check renderable results after catalog mapping, before either INSERT.
+  // The worker settles its own lease. The synchronous path owns its failure.
+  const hasResult = junior ? payload.interestTags.length || catalogActivities.length : publicHypotheses.length;
+  if (!hasResult) {
+    const errorCode = payload.warnings.includes("retrieval_unavailable") ? "retrieval_unavailable"
+      : payload.status === "low_signal" ? "low_signal"
+      : payload.status === "no_match" ? "no_match" : "incomplete_result";
+    console.warn(JSON.stringify({ event: "empty_recommendations", requestId: ownedJob?.clientRequestId,
+      tier, errorCode, mode: payload.generation?.mode, reason: payload.generation?.diagnostics?.fallbackReason }));
+    if (ownedJob && ownFailure && ownedJob.lockedBy) {
+      const failed = await failGenerationJob(input.deps.query, {
+        jobId: ownedJob.id, sessionId: input.sessionId, owner: ownedJob.lockedBy,
+        errorCode, stageTimings: { pipeline: { durationMs: pipelineDurationMs } },
+      });
+      if (!(failed.rowCount ?? failed.rows.length)) {
+        return outcomeForCurrentJob(input.deps, input.sessionId, input.idempotencyKey);
+      }
+    }
+    return { ok: false, status: 502, error: "No supported recommendations",
+      details: { requestId: input.idempotencyKey, jobStatus: "failed", errorCode } };
+  }
 
   const generation = payload.generation;
   const mode = generation?.mode ?? null;

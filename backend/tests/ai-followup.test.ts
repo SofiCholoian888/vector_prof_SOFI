@@ -146,3 +146,66 @@ test("a short valid response gets one correction without losing the best valid a
     assert.equal(generated.validation.data.hypotheses.length, failCorrection ? 2 : 5);
   }
 });
+
+for (const status of ["low_signal", "no_match"]) {
+  const abstention = JSON.stringify({ ...payload, status, industries: [], hypotheses: [], path_note: "" });
+  test(`${status}: retry only with candidate evidence and enough time`, async () => {
+    for (const [hasEvidence, remaining, expected] of [[true, 10000, 2], [false, 10000, 1], [true, 2000, 1]] as const) {
+      let calls = 0;
+      const deadline = Date.now() + remaining;
+      const response = await generateValidatedResponse({
+        async chat(messages, options) {
+          calls++;
+          assert.equal(options.deadlineAt, deadline);
+          if (calls === 2) assert.match(messages.at(-1)!.content, /evidence_by_profession/);
+          return { text: calls === 1 ? abstention : JSON.stringify(payload), latencyMs: 1 };
+        },
+      }, [], hasEvidence ? context : { ...context, candidateEvidenceRefs: {} }, deadline);
+      assert.equal(calls, expected);
+      assert.equal(response.validation.data.status, expected === 2 ? "ok" : status);
+    }
+  });
+
+  test(`${status}: two empty replies trigger catalog fallback with linked evidence`, async () => {
+    const prepared = prepareSofiInput({
+      profile: { schoolGrade: 9, municipality: "Екатеринбург" },
+      diagnosticAnswers: [
+        { questionId: "future_direction", answer: "Хочу проектировать механизмы" },
+        { questionId: "tasks", answer: "Хочу попробовать отремонтировать оборудование" },
+      ],
+    });
+    const result = await runSofiPipeline({ prepared, professions: [] }, {
+      client: { async chat() { return { text: abstention, latencyMs: 1 }; } },
+    });
+    assert.equal(result.generation?.mode, "retrieval_only");
+    assert.equal(result.generation?.attempts, 2);
+    assert.equal(result.generation?.diagnostics?.fallbackReason, "empty_hypotheses");
+    assert.ok(result.hypotheses?.length);
+    assert.ok(result.hypotheses.every(h => h.evidence_refs?.length));
+  });
+}
+
+test("a short grounded response is supplemented without duplicates or replacing the first choice", async () => {
+  const prepared = prepareSofiInput({
+    profile: { schoolGrade: 9, municipality: "Екатеринбург" },
+    diagnosticAnswers: [
+      { questionId: "future_direction", answer: "Хочу проектировать механизмы" },
+      { questionId: "tasks", answer: "Хочу попробовать отремонтировать оборудование" },
+    ],
+  });
+  let first = "";
+  const result = await runSofiPipeline({ prepared, professions: [] }, {
+    client: { async chat(messages) {
+      const candidate = JSON.parse(messages[1].content).candidates.find((c: { evidence_refs: string[] }) => c.evidence_refs.length);
+      first = candidate.profession_id;
+      const single = { ...payload.hypotheses[0], profession_id: first, industry_id: candidate.industry_id,
+        evidence_refs: candidate.evidence_refs.slice(0, 1), activity_links: [], trial_ids: [], program_ids: [] };
+      return { text: JSON.stringify({ ...payload, industries: [], path_note: "", hypotheses: [single] }), latencyMs: 1 };
+    } },
+  });
+  assert.equal(result.generation?.mode, "llm");
+  assert.equal(result.hypotheses?.[0].profession_id, first);
+  assert.ok(result.warnings?.includes("catalog_supplement"));
+  assert.equal(new Set(result.hypotheses?.map(h => h.profession_id)).size, result.hypotheses?.length);
+  assert.ok(result.hypotheses?.every(h => h.evidence_refs?.length));
+});

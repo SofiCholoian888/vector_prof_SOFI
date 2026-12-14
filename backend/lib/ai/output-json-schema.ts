@@ -22,6 +22,7 @@ function objectSchema(
 }
 
 const evidenceRefsSchema: JsonSchema = {
+  minItems: 1,
   type: "array",
   items: stringSchema,
 };
@@ -70,7 +71,8 @@ function recommendationSchema(
     schema_version: { type: "string", enum: [schemaVersion] },
     status: {
       type: "string",
-      enum: ["ok", "low_signal", "no_match"],
+      // This request is built only after the server checks min_signal_answers.
+      enum: tier === "1-4" ? ["ok", "low_signal", "no_match"] : ["ok", "no_match"],
     },
     summary: stringSchema,
     next_step: stringSchema,

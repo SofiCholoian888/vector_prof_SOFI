@@ -408,6 +408,27 @@ export async function runSofiPipeline(
     }
   }
 
+  // Use exactly the same evidence, eligibility checks and ranking as outage
+  // fallback. An unsupported profession must never be added just to reach five.
+  if (tier !== "1-4" && mode === "llm" && (result.hypotheses?.length ?? 0) < 5) {
+    const backup = await buildFallbackResponse({ dossier, retrieval, ctx: postprocessContext, catalogVersion });
+    const original = result.hypotheses ?? [];
+    if (!original.length) {
+      mode = "retrieval_only";
+      fallbackReason = "empty_hypotheses";
+      result = backup;
+    } else {
+      const known = new Set(original.map(h => h.profession_id));
+      const extra = backup.hypotheses.filter(h => !known.has(h.profession_id)).slice(0, 5 - original.length);
+      if (extra.length) {
+        result.hypotheses = [...original, ...extra].map((h, i) => ({ ...h, rank: i + 1 }));
+        result.warnings = [...(result.warnings ?? []).filter(w =>
+          w !== "insufficient_profession_hypotheses" || original.length + extra.length < 5
+        ), "catalog_supplement"];
+      }
+    }
+  }
+
   // Preserve the ZIP elementary.ts evidence threshold and explicit trial mappings.
   // The LLM writes age-friendly explanations, not the final catalog ID selection.
   if (elementary && signalAnswers.length >= agePolicy.min_signal_answers) {
@@ -428,7 +449,7 @@ export async function runSofiPipeline(
     retrievalMode: retrieval.mode,
     mode,
     tier,
-    promptVersion: mode === "llm" ? promptVersion : result.generation?.promptVersion ?? null,
+    promptVersion: mode === "llm" || fallbackReason === "empty_hypotheses" ? promptVersion : result.generation?.promptVersion ?? null,
     catalogVersion,
     configVersion,
     attempts,
@@ -442,7 +463,8 @@ export async function runSofiPipeline(
   };
   // Do not cache degraded retrieval-only responses: a transient gateway outage
   // must not keep masking a recovered LLM or semantic retrieval service.
-  if (!audit && mode === "llm" && retrieval.mode === "semantic") {
+  const hasOutput = tier === "1-4" ? result.interest_tags?.length : result.hypotheses?.length;
+  if (!audit && hasOutput && mode === "llm" && retrieval.mode === "semantic") {
     setCache(cacheKey, result);
   }
   return result;

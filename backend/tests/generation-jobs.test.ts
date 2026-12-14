@@ -251,7 +251,7 @@ function createWorld() {
         summary: "Рекомендация собрана",
         next_step: "Посмотри направление",
         warnings: pipelineMode?.mode === "retrieval_only" ? ["llm_fallback_used"] : [],
-        hypotheses: [],
+        hypotheses: [{ profession_id: "prof_004", why: "Интерес к технике", match_strength: "weak" }],
         generation: pipelineMode,
       };
     },
@@ -837,4 +837,20 @@ test("a pipeline error after a lost lease does not fail the new owner", async ()
   assert.equal(world.jobs()[0].status, "running");
   assert.equal(world.jobs()[0].locked_by, "worker-b");
   assert.equal(world.jobs()[0].error_code ?? null, null);
+});
+
+test("no renderable profession cannot create a saved recommendation or complete a job", async () => {
+  for (const status of ["low_signal", "no_match", "ok"]) {
+    const world = createWorld();
+    const outcome = await executeGenerate({
+      sessionId: SESSION_A, body: {}, idempotencyKey: REQUEST_ID,
+      deps: { ...world.deps, pipeline: async () => ({ status,
+        hypotheses: status === "ok" ? [{ profession_id: "missing_catalog_key" }] : [] }) },
+    });
+    assert.equal(outcome.ok, false);
+    assert.equal(world.recommendations().length, 0);
+    assert.equal(world.jobs()[0].status, "failed");
+    assert.equal(world.jobs()[0].error_code, status === "ok" ? "incomplete_result" : status);
+    assert.equal(world.jobs()[0].recommendation_id, null);
+  }
 });

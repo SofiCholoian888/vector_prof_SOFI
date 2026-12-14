@@ -4,7 +4,7 @@ import { imageSize } from "@/lib/image-sizes";
 const waiting = "/assets/mascots/snegurochka/snegurochka_wait.webp";
 const recovery = "/assets/mascots/snegurochka/snegurochka_recover.webp";
 
-export default function GenerationStatus({ busy, error, onRetry }: { busy: boolean; error: string | null; onRetry: () => void }) {
+export default function GenerationStatus({ busy, error, onRetry, onEdit }: { busy: boolean; error: string | null; onRetry: () => void; onEdit: () => void }) {
   const art = busy ? waiting : recovery;
   return (
     <section className="vector-analysis-screen" aria-labelledby="generation-title">
@@ -19,6 +19,7 @@ export default function GenerationStatus({ busy, error, onRetry }: { busy: boole
           <>
             <p role="alert">{error ?? "Попробуй ещё раз."}</p>
             <button type="button" className="pill primary" onClick={onRetry}>Повторить анализ</button>
+            <button type="button" className="pill outline" onClick={onEdit}>Уточнить ответы</button>
           </>
         )}
       </div>

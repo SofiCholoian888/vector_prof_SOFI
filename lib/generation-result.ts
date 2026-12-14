@@ -43,6 +43,16 @@ export function presentGeneration(
     return { ok: false, message: PROXY_FAILURE };
   }
   const body = payload as Record<string, unknown>;
+  const code = (body.details as { errorCode?: unknown } | null)?.errorCode;
+  const tier = (body.generation as { tier?: unknown } | null)?.tier;
+  const emptyReplay = status === 201 && (tier === "5-8" || tier === "9-11")
+    && Array.isArray(body.hypotheses) && !body.hypotheses.length;
+  if (status === 502 || emptyReplay) {
+    const reason = emptyReplay ? body.recommendationStatus : code;
+    if (reason === "low_signal") return { ok: false, message: "Пока мало ответов для подбора направлений. Вернись к анкете и расскажи подробнее о своих интересах." };
+    if (reason === "no_match" || emptyReplay) return { ok: false, message: "В каталоге пока нет близких совпадений. Попробуй уточнить, какие занятия тебе интересны." };
+    if (reason === "retrieval_unavailable") return { ok: false, message: PROXY_FAILURE };
+  }
   if (status === 201) {
     const fallback = generationMode(body) === "retrieval_only";
     return { ok: true, fallback, body, notice: fallback ? CATALOG_NOTICE : null };

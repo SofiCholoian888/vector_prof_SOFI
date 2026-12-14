@@ -400,3 +400,16 @@ test("retrying an open generation restores it without submitting another diagnos
     assert.equal(readGenerationRequest({mode:'own'},store)?.state,'settled');
   } finally { restore(); }
 });
+
+test("empty career results offer guidance even on replay, while junior interests stay visible", () => {
+  for (const [code, message] of [["low_signal", /мало ответов/], ["no_match", /близких совпадений/]] as const) {
+    for (const response of [
+      presentGeneration(502, { details: { jobStatus: "failed", errorCode: code } }, true),
+      presentGeneration(201, { generation: { tier: "9-11" }, recommendationStatus: code, hypotheses: [] }, true),
+    ]) {
+      assert.equal(response.ok, false);
+      if (!response.ok) assert.match(response.message, message);
+    }
+  }
+  assert.ok(presentGeneration(201, { generation: { tier: "1-4" }, hypotheses: [], interestTags: ["Техника"] }, true).ok);
+});

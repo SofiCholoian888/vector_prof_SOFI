@@ -823,3 +823,13 @@ test("explicit diagnostic attempt is selected only inside its owning session", a
   assert.equal(harness.pipelineCalls(),1);
   assert.ok(harness.calls.some(call=>call.sql.includes("FROM clarifications") && call.params[0]===SESSION_A && call.params[1]===first));
 });
+
+test("an empty primary-school result needs interests or age-eligible activities before saving", async () => {
+  const harness = createHarness({
+    [SESSION_A]: { grade: 5, diagnostic: [{ questionId: "q1", answer: false, questionnaire: null }] },
+  });
+  harness.deps.pipeline = async () => ({ status: "low_signal", interest_tags: [], activity_ids: [] });
+  const result = await executeGenerate({ sessionId: SESSION_A, body: {}, deps: harness.deps });
+  assert.equal(result.ok, false);
+  assert.equal(harness.inserts.length, 0);
+});

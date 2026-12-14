@@ -102,8 +102,9 @@ export async function generateValidatedResponse(
   ).length;
   function accept(value: Valid, wasSanitized: boolean, attempt: number) {
     if (!best || count(value) > count(best.validation)) best = { validation: value, sanitized: wasSanitized };
-    const short = context.tier !== "1-4" && value.data.status === "ok" &&
-      count(value) < Math.min(5, supported);
+    // The pipeline already checked the minimum number of career answers.
+    // Reconsider even a schema-valid abstention when there is linked evidence.
+    const short = context.tier !== "1-4" && count(value) < Math.min(5, supported);
     return !short || attempt === 2 || deadlineAt - Date.now() < 4000;
   }
   function finish(attempt: number) {
@@ -160,7 +161,8 @@ export async function generateValidatedResponse(
     let errorsForCorrection: string[];
     if (validation.success) {
       if (accept(validation, sanitized, attempt)) return finish(attempt);
-      errorsForCorrection = [shortMessage];
+      errorsForCorrection = [validation.data.status === "ok" ? shortMessage :
+        "Проверь отказ от подбора. Сопоставь ответы с evidence_by_profession. Если есть подтверждённые варианты, верни status ok. Без подтверждения сохрани отказ. " + shortMessage];
     } else errorsForCorrection = validation.errors;
     // A schema error in an optional section can hide later text-validation
     // errors. Check once more after those structural errors are removed.
@@ -207,7 +209,7 @@ export async function generateValidatedResponse(
           evidence_by_profession: Object.fromEntries(Object.entries(context.candidateEvidenceRefs ?? {}).map(([id, refs]) => [id, [...refs]])),
         },
         instruction:
-          "Исправь ответ. Верни ТОЛЬКО валидный JSON-объект, без markdown, без текста до или после JSON; если исправить невозможно — {}. Ошибки: " +
+          "При непустом hypotheses укажи status ok. Скопируй для каждой профессии хотя бы одну ссылку из evidence_by_profession. Если совпадений нет, верни no_match с пустым hypotheses. Верни ТОЛЬКО валидный JSON-объект, без markdown, без текста до или после JSON; если исправить невозможно — {}. Ошибки: " +
           lastErrors.slice(0, 8).join("; ") +
           ". Удали цифры и любые числовые значения из всех текстовых полей, сократи каждое предложение до возрастного лимита, добавь warning related_trial_warning при смежном пути. Используй только allowed_ids; industry_id должен соответствовать профессии. Сохрани обязательные поля.",
       };

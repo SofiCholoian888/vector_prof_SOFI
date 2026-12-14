@@ -1,7 +1,7 @@
 // Only allowlisted codes and numeric counters cross the persisted/API boundary.
 // Do not persist provider error text, model output, selected answers, prompt or credentials.
 export type FallbackReason =
-  | "low_signal" | "requested" | "validation" | "correction_failed"
+  | "low_signal" | "empty_hypotheses" | "requested" | "validation" | "correction_failed"
   | "deadline" | "gateway_timeout" | "gateway_rate_limit" | "gateway_http"
   | "gateway_network" | "gateway_response" | "gateway_config" | "circuit_open" | "age_schema" | "internal";
 export function classifyFallback(error: unknown): FallbackReason {
