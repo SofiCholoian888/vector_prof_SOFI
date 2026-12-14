@@ -1,0 +1,8 @@
+{
+  "name": "vector-railway-infrastructure",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "railway": "3.22.0"
+  }
+}

@@ -180,7 +180,7 @@ test("registration_not_configured 503 becomes a readable Russian state", async (
       assert.ok(error instanceof AccountApiError);
       assert.equal(error.code, "registration_not_configured");
       assert.equal(error.status, 503);
-      assert.match(accountErrorMessage(error), /Регистрация пока недоступна/);
+      assert.equal(accountErrorMessage(error), "Не удалось создать аккаунт. Попробуй ещё раз позже.");
       return true;
     }
   );

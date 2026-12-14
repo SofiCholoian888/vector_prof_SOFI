@@ -1,501 +1,268 @@
 "use client";
+
 import Image from "next/image";
-
 import { useEffect, useRef, useState } from "react";
-
-import {
-  IMPORT_LIMITS,
-  canRetry,
-  checkPdfFile,
-  extractionLabel,
-  formatBytes,
-  importErrorText,
-  importPath,
-  parseImportBody,
-  readinessActions,
-  readinessLabel,
-  readImportResponse,
-  statusLabel,
-  type DiagnosticsImport,
-} from "@/lib/diagnostics-import";
+import { imageSize } from "@/lib/image-sizes";
+import { checkPdfFile, IMPORT_LIMITS, importPath, readImportResponse, type DiagnosticsImport } from "@/lib/diagnostics-import";
 import "./import.css";
 
 type Props = {
   sessionId: string;
-  initialImportId?: string | null;
-  onForgetImport: () => void;
-  grade: number;
-  onGradeChange: (grade: number) => void;
-  onContinueImport: (importId: string) => void;
-  /** Возврат к обычной диагностике — единственный доступный путь, пока импорт не включён. */
+  initialImportId: string | null;
+  onImportChange: (importId: string | null) => void;
+  onContinueImport: (importId: string, grade: number) => void;
   onStartQuestionnaire: () => void;
-  /** Демо-режим: тоже обычный путь, но без анкеты. */
-  onOpenDemo: () => void;
+  onNewSession: () => void;
 };
 
-type Phase = "idle" | "restoring" | "uploading" | "tracking" | "done" | "failed" | "unavailable";
+const guide = "/assets/mascots/leshii/leshii_checklist.png";
 
-const POLL_DELAY = 2500;
-const POLL_LIMIT = 60;
-
-function shortId(id: string): string {
-  return id.length > 12 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
-}
-
-export default function DiagnosticsImport({ sessionId, initialImportId, onForgetImport, grade, onGradeChange, onContinueImport, onStartQuestionnaire, onOpenDemo }: Props) {
-  const [file, setFile] = useState<File | null>(null);
-  const [phase, setPhase] = useState<Phase>(initialImportId ? "restoring" : "idle");
-  const [fileError, setFileError] = useState("");
-  const [message, setMessage] = useState("");
-  const [attempts, setAttempts] = useState(0);
+export default function ImportScreen({ sessionId, initialImportId, onImportChange, onContinueImport, onStartQuestionnaire, onNewSession }: Props) {
   const [current, setCurrent] = useState<DiagnosticsImport | null>(null);
-  const [notice, setNotice] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [working, setWorking] = useState(Boolean(initialImportId));
+  const [grade, setGrade] = useState(0);
+  const [message, setMessage] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [replacement, setReplacement] = useState(false);
+  const operation = useRef<AbortController | null>(null);
+  const polls = useRef(0);
 
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const pollsRef = useRef(0);
+  function accept(result: DiagnosticsImport) {
+    setCurrent(result);
+    setGrade(result.profileGrade ?? 0);
+    setWorking(result.status === "queued" || result.status === "processing");
+    if (result.status === "failed") setMessage("Не удалось прочитать отчёт. Загрузи файл ещё раз.");
+  }
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  async function load(id: string, signal: AbortSignal) {
+    const response = await fetch(importPath(id), {
+      credentials: "same-origin", cache: "no-store", headers: { "X-Session-ID": sessionId }, signal,
+    });
+    const outcome = readImportResponse(response.status, await response.json().catch(() => null));
+    if (signal.aborted) return;
+    if (outcome.kind !== "imported" || outcome.import.importId !== id) {
+      setWorking(false);
+      setMessage(outcome.kind === "imported" ? "Не удалось открыть результаты." : outcome.message);
+      return;
+    }
+    accept(outcome.import);
+  }
 
-  // On returning from clarification, reload only the owned parsed result.
-  // The original PDF is intentionally not kept by the server.
   useEffect(() => {
-    if (!initialImportId || !sessionId) return;
+    if (!initialImportId || !sessionId || current?.importId === initialImportId) return;
     const controller = new AbortController();
-    abortRef.current = controller;
-    setPhase("restoring");
-    void (async () => {
-      try {
-        const response = await fetch(importPath(initialImportId), {
-          credentials: "same-origin", cache: "no-store",
-          headers: { "X-Session-ID": sessionId }, signal: controller.signal,
-        });
-        const body = await response.json().catch(() => null);
-        if (controller.signal.aborted) return;
-        const outcome = readImportResponse(response.status, body);
-        if (outcome.kind !== "imported" || outcome.import.importId !== initialImportId) {
-          setPhase("failed");
-          setMessage("Не удалось восстановить документ. Можно вернуться позже или выбрать новый PDF.");
-          return;
-        }
-        setCurrent(outcome.import);
-        setPhase(outcome.import.status === "completed" ? "done" : outcome.import.status === "failed" ? "failed" : "tracking");
-      } catch {
-        if (!controller.signal.aborted) { setPhase("failed"); setMessage("Не удалось восстановить документ. Проверь связь и попробуй снова."); }
+    setWorking(true);
+    void load(initialImportId, controller.signal).catch(() => {
+      if (!controller.signal.aborted) {
+        setWorking(false);
+        setMessage("Не удалось открыть результаты. Проверь интернет и попробуй снова.");
       }
-    })();
+    });
     return () => controller.abort();
+    // On return from clarification or F5, look up only the owned parsed results.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialImportId, sessionId]);
 
-  // Опрос статуса: только пока документ в работе и пользователь не отменил импорт.
+  useEffect(() => () => operation.current?.abort(), []);
   useEffect(() => {
-    if (phase !== "tracking" || !current || !["queued", "processing"].includes(current.status)) return;
-    if (pollsRef.current >= POLL_LIMIT) {
-      setPhase("failed");
-      setMessage("Документ обрабатывается дольше обычного. Можно повторить позже — импорт сохранится на сервере.");
+    if (!working || !current || !["queued", "processing"].includes(current.status)) return;
+    if (polls.current >= 60) {
+      setWorking(false);
+      setMessage("Это заняло больше времени, чем обычно. Попробуй открыть результаты позже.");
       return;
     }
     const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      pollsRef.current += 1;
-      try {
-        const response = await fetch(importPath(current.importId), {
-          credentials: "same-origin",
-          cache: "no-store",
-          headers: sessionId ? { "X-Session-ID": sessionId } : {},
-          signal: controller.signal,
-        });
-        const body = await response.json().catch(() => null);
-        if (!response.ok) {
-          if (response.status === 502 || response.status === 503 || response.status === 504) {
-            setPhase("unavailable");
-            setMessage("Сервис импорта временно недоступен. Можно повторить позже или пройти анкету.");
-            return;
-          }
-          setPhase("failed");
-          setMessage(response.status === 404 ? "Документ не найден. Начни импорт заново." : importErrorText(response.status, typeof body?.code === "string" ? body.code : undefined));
-          return;
+    const timer = window.setTimeout(() => {
+      polls.current += 1;
+      void load(current.importId, controller.signal).catch(() => {
+        if (!controller.signal.aborted) {
+          setWorking(false);
+          setMessage("Не удалось открыть результаты. Проверь интернет и попробуй снова.");
         }
-        const parsed = parseImportBody(body);
-        if (!parsed) {
-          setPhase("failed");
-          setMessage("Сервер вернул неожиданный ответ. Повторите проверку статуса позже.");
-          return;
-        }
-        setCurrent(parsed);
-        if (parsed.status === "completed") setPhase("done");
-        else if (parsed.status === "failed") setPhase("failed");
-      } catch (error) {
-        if ((error as { name?: string })?.name !== "AbortError") {
-          setPhase("failed");
-          setMessage("Не удалось узнать статус импорта. Проверьте связь и повторите.");
-        }
-      }
-    }, POLL_DELAY);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [phase, current, sessionId]);
+      });
+    }, 2500);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, working, sessionId]);
 
-  function pick(next: File | null) {
-    onForgetImport();
-    setCurrent(null);
-    setAttempts(0);
-    setFileError("");
-    setNotice("");
-    setMessage("");
-    if (!next) {
-      setFile(null);
-      setCurrent(null);
-      setPhase("idle");
-      setAttempts(0);
-      return;
-    }
+  async function send(next: File) {
     const check = checkPdfFile(next);
-    if (!check.ok) {
-      setFile(null);
-      setFileError(check.message);
-      setPhase("idle");
-      return;
-    }
-    setFile(next);
-    setCurrent(null);
-    setAttempts(0);
-    setPhase("idle");
-  }
-
-  async function send() {
-    if (phase === "restoring" || phase === "uploading" || phase === "tracking" || phase === "done") return;
-    if (!file) {
-      setFileError("Сначала выберите PDF-файл.");
-      return;
-    }
-    if (!(grade >= 6 && grade <= 11)) {
-      setFileError("Укажите класс: без него импорт не продолжится.");
-      return;
-    }
-    setFileError("");
-    setNotice("");
-    setMessage("");
-    setPhase("uploading");
-    pollsRef.current = 0;
+    if (!check.ok) { setMessage(check.message); return; }
+    if (!sessionId || working) return;
     const controller = new AbortController();
-    abortRef.current = controller;
+    operation.current?.abort();
+    operation.current = controller;
+    setFile(next);
+    setMessage("");
+    setWorking(true);
+    polls.current = 0;
     const form = new FormData();
-    form.append(IMPORT_LIMITS.field, file, file.name);
-    form.append("grade", String(grade));
-    form.append("gradeProvenance", "confirmed_by_user");
+    form.append(IMPORT_LIMITS.field, next, next.name);
+    const headers = { "X-Session-ID": sessionId };
     try {
-      if (!sessionId) throw new Error("Сессия ещё не создана");
-      const setup = await fetch("/api/track/select", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Session-ID": sessionId }, body: JSON.stringify({ trackType: "explore", schoolGrade: grade }), signal: controller.signal });
-      if (!setup.ok) { setPhase("failed"); setMessage("Не удалось создать сессию для импорта. Попробуй начать заново."); return; }
+      const setup = await fetch("/api/track/select", {
+        method: "POST", credentials: "same-origin", headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ trackType: "explore" }), signal: controller.signal,
+      });
+      if (!setup.ok) throw new Error("Could not start import");
       const response = await fetch(importPath(), {
-        method: "POST",
-        body: form,
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: sessionId ? { "X-Session-ID": sessionId } : {},
-        signal: controller.signal,
+        method: "POST", body: form, credentials: "same-origin", headers, signal: controller.signal,
       });
-      const body = await response.json().catch(() => null);
-      const outcome = readImportResponse(response.status, body);
-      if (outcome.kind === "unavailable") {
-        setPhase("unavailable");
+      const outcome = readImportResponse(response.status, await response.json().catch(() => null));
+      if (controller.signal.aborted) return;
+      if (outcome.kind !== "imported") {
         setMessage(outcome.message);
+        setWorking(false);
         return;
       }
-      if (outcome.kind === "rejected") {
-        setPhase("failed");
-        setAttempts((value) => value + 1);
-        setMessage(outcome.message);
-        return;
-      }
-      setCurrent(outcome.import);
-      setPhase(outcome.import.status === "completed" ? "done" : outcome.import.status === "failed" ? "failed" : "tracking");
-      if (outcome.import.status === "failed") {
-        setMessage(outcome.import.error || "Документ не удалось разобрать. Можно загрузить другой файл или пройти анкету.");
-      }
-    } catch (error) {
-      if ((error as { name?: string })?.name === "AbortError") {
-        setPhase("idle");
-        setNotice("Загрузка отменена. Файл можно выбрать заново.");
-        return;
-      }
-      setPhase("failed");
-      setAttempts((value) => value + 1);
-      setMessage("Нет связи с сервером. Проверь интернет и повтори. Статус отправки не подтверждён.");
-    }
-  }
-
-  async function retryImport() {
-    if (!current) {
-      await send();
-      return;
-    }
-    if (attempts >= IMPORT_LIMITS.maxRetries) return;
-    setMessage("");
-    setPhase("uploading");
-    setAttempts((value) => value + 1);
-    pollsRef.current = 0;
-    try {
-      const response = await fetch(importPath(current.importId, "retry"), {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: sessionId ? { "X-Session-ID": sessionId } : {},
-      });
-      const body = await response.json().catch(() => null);
-      const outcome = readImportResponse(response.status, body);
-      if (outcome.kind === "imported") {
-        setCurrent(outcome.import);
-        setPhase(outcome.import.status === "queued" || outcome.import.status === "processing" ? "tracking" : outcome.import.status === "completed" ? "done" : "failed");
-        if (outcome.import.status === "failed") setMessage(outcome.import.error || "Повторная обработка не помогла.");
-        return;
-      }
-      setPhase(outcome.kind === "unavailable" ? "unavailable" : "failed");
-      setMessage(outcome.kind === "unavailable" ? outcome.message : outcome.message);
+      setReplacement(false);
+      accept(outcome.import);
+      onImportChange(outcome.import.importId);
     } catch {
-      setPhase("failed");
-      setMessage("Нет связи с сервером. Повторите позже.");
-    }
-  }
-
-  async function cancelImport() {
-    abortRef.current?.abort();
-    const target = current;
-    onForgetImport();
-    setCurrent(null);
-    setPhase("idle");
-    setMessage("");
-    setAttempts(0);
-    setNotice(
-      target
-        ? "Импорт отменён. Сессия и выбранный класс сохранены — можно пройти обычную анкету."
-        : "Действие отменено. Сессия сохранена."
-    );
-    if (target) {
-      try {
-        const response = await fetch(importPath(target.importId), {
-          method: "DELETE",
-          credentials: "same-origin",
-          cache: "no-store",
-          headers: sessionId ? { "X-Session-ID": sessionId } : {},
-        });
-        if (!response.ok) setNotice("Импорт закрыт на экране, но удаление на сервере не подтверждено. Можно продолжить с анкетой.");
-      } catch {
-        setNotice("Импорт закрыт на экране, но удаление на сервере не подтверждено. Можно продолжить с анкетой.");
+      if (!controller.signal.aborted) {
+        setMessage("Не удалось загрузить результаты. Проверь интернет и попробуй снова.");
+        setWorking(false);
       }
     }
   }
 
-  const working = phase === "restoring" || phase === "uploading" || phase === "tracking";
-  const readyToContinue = phase === "done" && (current?.profileReadiness === "needs_clarification" || current?.profileReadiness === "ready" || current?.profileReadiness === "ready_limited");
+  async function confirmGrade() {
+    if (!current || grade < 6 || grade > 11 || working) return;
+    const controller = new AbortController();
+    operation.current = controller;
+    setWorking(true);
+    setMessage("");
+    try {
+      const response = await fetch(importPath(current.importId), {
+        method: "PATCH", credentials: "same-origin", signal: controller.signal,
+        headers: { "X-Session-ID": sessionId, "Content-Type": "application/json" },
+        body: JSON.stringify({ grade }),
+      });
+      const outcome = readImportResponse(response.status, await response.json().catch(() => null));
+      if (controller.signal.aborted) return;
+      if (outcome.kind === "imported") accept(outcome.import);
+      else setMessage(outcome.message);
+    } catch {
+      if (!controller.signal.aborted) setMessage("Не удалось сохранить класс. Попробуй ещё раз.");
+    } finally {
+      if (!controller.signal.aborted) setWorking(false);
+    }
+  }
+
+  async function remove() {
+    if (!current || working || !window.confirm("Удалить загруженные результаты диагностики?")) return;
+    const controller = new AbortController();
+    operation.current = controller;
+    setWorking(true);
+    setMessage("");
+    try {
+      const response = await fetch(importPath(current.importId), {
+        method: "DELETE", credentials: "same-origin", signal: controller.signal, headers: { "X-Session-ID": sessionId },
+      });
+      if (!response.ok) throw new Error("Could not remove import");
+      if (controller.signal.aborted) return;
+      setCurrent(null);
+      setFile(null);
+      onImportChange(null);
+    } catch {
+      if (!controller.signal.aborted) setMessage("Не удалось удалить результаты. Попробуй ещё раз.");
+    } finally {
+      if (!controller.signal.aborted) setWorking(false);
+    }
+  }
+
+  const complete = current?.status === "completed" && !replacement && !working;
+  const needsGrade = complete && current.profileReadiness === "needs_grade";
+  const gradeConflict = needsGrade && current.documentGrade !== null && current.profileGrade !== null && current.profileGrade !== current.documentGrade;
+  const insufficient = complete && current.profileReadiness === "insufficient_data";
+  const ready = complete && !needsGrade && !insufficient && current.grade !== null;
 
   return (
     <section className="import-card" aria-labelledby="import-title">
       <header className="import-head">
         <div>
-          <span className="import-eyebrow">ВХОД · ИМПОРТ ДОКУМЕНТА</span>
-          <h1 id="import-title">Загрузи результаты «Билета в будущее»</h1>
-          <p>
-            Используй готовые результаты диагностики, чтобы не проходить анкету заново.
-          </p>
+          <h1 id="import-title">Загрузи результаты диагностики</h1>
+          {(!current || replacement) && !working && <p>Если ты уже прошёл «Билет в будущее», используй готовые результаты.</p>}
         </div>
-        <Image src="/assets/mascots/leshii/leshii_checklist.png" alt="" width={1312} height={1199} sizes="(max-width: 700px) 40vw, 260px" />
+        <Image src={guide} alt="" {...imageSize(guide)} sizes="(max-width: 700px) 90px, 140px" />
       </header>
-
-      <details className="import-limits">
-        <summary>Какой PDF подойдёт?</summary>
-        <ul>
-          <li>файл PDF до {formatBytes(IMPORT_LIMITS.maxBytes)};</li>
-          <li>не больше {IMPORT_LIMITS.maxPages} страниц;</li>
-          <li>только документ с текстовым слоем — сканы и фото не подойдут;</li>
-          <li>документ с результатами «Билет в будущее», а не справка или скриншот.</li>
-        </ul>
-        <small>Тип и размер проверяются до отправки, текстовый слой и число страниц — на сервере.</small>
-      </details>
-
-      <div className="import-grade">
-        <label htmlFor="import-grade">В каком ты классе?</label>
-        <select id="import-grade" value={grade} onChange={(event) => onGradeChange(Number(event.target.value))} disabled={working || Boolean(current)}>
-          {Array.from({ length: 6 }, (_, index) => (
-            <option key={index} value={index + 6}>
-              {index + 6} класс
-            </option>
-          ))}
-        </select>
-        <small>Класс обязателен: без него нельзя подобрать вопросы и рекомендации.</small>
-      </div>
-
-      <div
-        className={`import-drop${dragging ? " dragging" : ""}${file ? " has-file" : ""}`}
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!working) setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          if (!working) pick(event.dataTransfer.files?.[0] ?? null);
-        }}
-      >
-        <input
-          ref={inputRef}
-          id="import-file"
-          className="import-file-input"
-          type="file"
-          accept={IMPORT_LIMITS.accept}
-          disabled={working}
-          onChange={(event) => pick(event.target.files?.[0] ?? null)}
-        />
-        <label htmlFor="import-file" className="import-file-label">
-          <span className="import-file-icon" aria-hidden="true">
-            ⤒
-          </span>
-          <span>
-            <b>{file ? "Файл выбран" : "Выбрать PDF"}</b>
-            <small>{file ? "Можно заменить другим файлом" : "или перетащить файл сюда"}</small>
-          </span>
-        </label>
-
-        {file && (
-          <div className="import-file-card">
-            <div>
-              <b title={file.name}>{file.name}</b>
-              <span>
-                {formatBytes(file.size)} · PDF
-              </span>
-            </div>
-            <div className="import-file-actions">
-              <button type="button" className="import-link" onClick={() => inputRef.current?.click()} disabled={working}>
-                Заменить
-              </button>
-              <button
-                type="button"
-                className="import-link import-link-quiet"
-                onClick={() => {
-                  pick(null);
-                  if (inputRef.current) inputRef.current.value = "";
-                }}
-                disabled={working}
-              >
-                Убрать
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {fileError && (
-        <p className="import-error" role="alert">
-          {fileError}
-        </p>
-      )}
-      {notice && (
-        <p className="import-notice" role="status">
-          {notice}
-        </p>
-      )}
 
       {working && (
         <div className="import-progress" role="status">
-          <div className="import-progress-bar">
-            <span />
-          </div>
-          <p>{phase === "restoring" ? "Восстанавливаем сохранённый документ…" : phase === "uploading" ? "Отправляем документ и читаем его…" : statusLabel(current?.status ?? "processing")}</p>
-          <button type="button" className="import-link import-link-quiet" onClick={() => void cancelImport()}>
-            Отменить импорт
-          </button>
+          <div className="import-progress-bar" aria-hidden="true"><span /></div>
+          <p>Изучаем результаты твоей диагностики…</p>
         </div>
       )}
 
-      {current && (
-        <div className="import-status" aria-live="polite">
-          <div className="import-status-head">
-            <b>Документ {shortId(current.importId)}</b>
-            <span className={`import-badge import-badge-${current.status}`}>{statusLabel(current.status)}</span>
+      {!working && !complete && (
+        <>
+          <div className={`import-drop${dragging ? " dragging" : ""}`}
+            onDragOver={event => { event.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={event => {
+              event.preventDefault();
+              setDragging(false);
+              const selected = event.dataTransfer.files[0];
+              if (selected) void send(selected);
+            }}>
+            <input id="import-file" aria-describedby="import-file-help" className="import-file-input" type="file" accept={IMPORT_LIMITS.accept}
+              onChange={event => {
+                const selected = event.target.files?.[0];
+                event.target.value = "";
+                if (selected) void send(selected);
+              }} />
+            <label htmlFor="import-file" className="import-file-label">
+              <span className="import-file-icon" aria-hidden="true">↑</span>
+              <strong>Выбрать PDF</strong>
+              <span>или перетащи файл сюда</span>
+            </label>
           </div>
-          <dl>
-            <div>
-              <dt>Распознавание</dt>
-              <dd>{extractionLabel(current.extractionStatus)}</dd>
-            </div>
-            <div>
-              <dt>Профиль</dt>
-              <dd>{readinessLabel(current.profileReadiness)}</dd>
-            </div>
-          </dl>
-          {current.profileReadiness !== "ready" && (
-            <div className="import-next">
-              <b>Что дальше</b>
-              <ul>
-                {readinessActions(current.profileReadiness).map((action) => (
-                  <li key={action}>{action}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {phase === "done" && (
-            <div className="import-continue">
-              {readyToContinue ? (
-                <button type="button" className="pill primary small" onClick={() => current && onContinueImport(current.importId)}>
-                  Продолжить к уточняющим вопросам →
-                </button>
-              ) : (
-                <button type="button" className="pill primary small" onClick={onStartQuestionnaire}>
-                  Продолжить с анкетой →
-                </button>
-              )}
-              <span className="import-muted">{readyToContinue ? "Данные импорта сохранены на сервере. Продолжи к шести уточнениям." : "Для рекомендаций пока недостаточно данных. Пройди анкету."}</span>
-            </div>
-          )}
-          <div className="import-status-actions">
-            {canRetry(current, attempts) && (
-              <button type="button" className="import-link" onClick={() => void retryImport()} disabled={working}>
-                Повторить обработку ({IMPORT_LIMITS.maxRetries - attempts} из {IMPORT_LIMITS.maxRetries})
-              </button>
-            )}
-            <button type="button" className="import-link" onClick={() => inputRef.current?.click()} disabled={working}>
-              Загрузить другой файл
-            </button>
-            <button type="button" className="import-link import-link-quiet" onClick={() => void cancelImport()} disabled={working}>
-              Отменить импорт
-            </button>
+          <p id="import-file-help" className="import-hint">Подойдёт оригинал отчёта «Билет в будущее» до {IMPORT_LIMITS.maxBytes / (1024 * 1024)} МБ и {IMPORT_LIMITS.maxPages} страниц. Сам PDF после обработки не хранится.</p>
+          <div className="import-actions">
+            {message && file && <button className="pill outline" type="button" onClick={() => void send(file)}>Повторить загрузку</button>}
+            {replacement && current && <button className="pill outline" type="button" onClick={() => { setReplacement(false); setFile(null); setMessage(""); }}>К загруженным результатам</button>}
+            <button type="button" className="import-link" onClick={onStartQuestionnaire}>Пройти диагностику в «Векторе»</button>
           </div>
-        </div>
+        </>
       )}
 
-      {message && (
-        <div className={`import-message${phase === "unavailable" ? " import-message-info" : ""}`} role={phase === "unavailable" ? "status" : "alert"}>
-          <p>{message}</p>
-          {phase === "unavailable" && (
-            <small>
-              Импорт — дополнительный способ входа. Он не заменяет анкету: результаты, полученные здесь, можно пройти и вручную, без
-              документа.
-            </small>
+      {complete && (
+        <div className="import-outcome" aria-live="polite">
+          <h2>{insufficient ? "Не удалось прочитать результаты" : "Результаты загружены"}</h2>
+          {current.extractionStatus === "partial" && !insufficient && <p>Часть данных прочитать не удалось. На рекомендации повлияют только распознанные результаты и твои ответы.</p>}
+          {needsGrade && (
+            <form className="import-grade" onSubmit={event => { event.preventDefault(); void confirmGrade(); }}>
+              <p>{gradeConflict
+                ? `В отчёте указан ${current.documentGrade} класс, а для этой диагностики выбран ${current.profileGrade}. Уточни, какой класс использовать.`
+                : "Уточни свой класс, чтобы получить подходящие рекомендации."}</p>
+              <label htmlFor="import-grade">Твой класс</label>
+              <select id="import-grade" value={grade} onChange={event => setGrade(Number(event.target.value))}>
+                <option value={0} disabled>Выбери класс</option>
+                {Array.from({ length: 6 }, (_, index) => index + 6)
+                  .filter(value => current.profileGrade === null || value === current.profileGrade)
+                  .map(value => <option key={value} value={value}>{value} класс</option>)}
+              </select>
+              <div className="import-actions">
+                <button type="submit" className="pill primary" disabled={grade < 6 || grade > 11}>Подтвердить класс</button>
+                {current.profileGrade !== null && <button type="button" className="import-link" onClick={onNewSession}>Начать для другого класса</button>}
+              </div>
+            </form>
           )}
+          {ready && <p>Ответь на несколько вопросов, чтобы мы смогли точнее подобрать твой маршрут.</p>}
+          {insufficient && <p>В отчёте недостаточно данных для рекомендаций. Можно пройти диагностику в «Векторе».</p>}
+          <div className="import-actions">
+            {ready && <button type="button" className="pill primary" onClick={() => current.grade && onContinueImport(current.importId, current.grade)}>Продолжить</button>}
+            {insufficient && <button type="button" className="pill primary" onClick={onStartQuestionnaire}>Пройти диагностику</button>}
+            <button type="button" className="import-link" onClick={() => { setReplacement(true); setFile(null); setMessage(""); }}>Заменить файл</button>
+          </div>
+          <details className="import-privacy">
+            <summary>Управление результатами</summary>
+            <button type="button" className="import-link" onClick={() => void remove()}>Удалить загруженные результаты</button>
+          </details>
         </div>
       )}
-
-      <div className="import-actions">
-        <button type="button" className="pill primary" onClick={() => void send()} disabled={working || !file || phase === "done"}>
-          {phase === "uploading" ? "Загружаем…" : "Прочитать документ →"}
-        </button>
-        <button type="button" className="pill outline" onClick={onStartQuestionnaire}>
-          Пройти анкету вместо импорта
-        </button>
-        <button type="button" className="import-link import-link-quiet" onClick={onOpenDemo}>
-          Или посмотреть демо
-        </button>
-      </div>
-
-      <p className="import-footnote">
-        Документ обрабатывается на сервере «Вектора» и не публикуется. Для хранения истории в кабинете войди в аккаунт и привяжи диагностику; заменить или отменить
-        загрузку можно в любой момент — пройденные ответы при этом не теряются.
-      </p>
+      {message && <p className="import-error" role="alert">{message}</p>}
     </section>
   );
 }

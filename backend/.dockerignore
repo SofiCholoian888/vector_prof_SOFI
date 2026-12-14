@@ -4,3 +4,11 @@ node_modules
 .env
 .env.local
 *.log
+.env.*
+**/.env*
+**/.auth-dev-outbox
+**/*.pem
+**/*.key
+**/*.pgpass
+**/*.dump
+**/*.dump.age

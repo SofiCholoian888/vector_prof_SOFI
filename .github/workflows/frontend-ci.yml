@@ -14,7 +14,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Demo session isolation tests
-        run: node --experimental-strip-types --import ./tests/register-relative-ts.mjs --test tests/demo-session-isolation.test.mjs tests/demo-backend.test.mjs
+        run: node --experimental-strip-types --import ./tests/register-relative-ts.mjs --test tests/demo-session-isolation.test.mjs tests/demo-backend.test.mjs tests/generation-resume.test.ts
       - name: Personal cabinet contract tests
         run: node --experimental-strip-types --import ./tests/register-relative-ts.mjs --test tests/account-cabinet.test.mjs
       - name: Typecheck

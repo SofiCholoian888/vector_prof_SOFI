@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { abuseGuard } from "@/lib/abuse-guard";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
-import { isPdfReadError, parseBvbPdf } from "@/lib/bvb/parse";
+import { isPdfReadError, parseBvbPdfWithGrade } from "@/lib/bvb/parse";
 import { IMPORT_LIMITS } from "@/lib/bvb/contract";
 import { readGradeField, readProvenance, parseAndStoreImport } from "@/lib/bvb/store";
 import { isMissingSchemaError, pool } from "@/lib/db";
@@ -28,12 +28,8 @@ export async function POST(request: NextRequest) {
 
     const form = await request.formData();
     const grade = readGradeField(form.get("grade"));
-    if (!grade.ok) {
-      return fail(
-        grade.code === "grade_required" ? "Confirmed school grade is required" : "School grade must be an integer from 6 to 11",
-        422,
-        grade.code,
-      );
+    if (!grade.ok && grade.code === "grade_invalid") {
+      return fail("School grade must be an integer from 6 to 11", 422, grade.code);
     }
     const provenance = readProvenance(form.get("gradeProvenance"));
     if (!provenance || provenance === "unknown") return fail("Grade provenance is not recognized", 422, "grade_invalid");
@@ -42,7 +38,10 @@ export async function POST(request: NextRequest) {
     if (file.size > IMPORT_LIMITS.maxBytes) return fail("PDF exceeds the file size limit", 413, "file_too_large");
     const bytes = new Uint8Array(await file.arrayBuffer());
     // Parsing is independent of database writes; do not hold a pool client or transaction while decoding a PDF.
-    const document = await parseBvbPdf({ bytes, declaredType: file.type || null, uploadId: randomUUID(), fileName: null, grade: grade.grade, gradeProvenance: provenance });
+    const selectedGrade = grade.ok ? grade.grade : null;
+    const { document, documentGrade } = await parseBvbPdfWithGrade({
+      bytes, declaredType: file.type || null, uploadId: randomUUID(), grade: selectedGrade, gradeProvenance: provenance,
+    });
     const connected = await pool.connect();
     client = connected;
     await connected.query("BEGIN");
@@ -52,7 +51,8 @@ export async function POST(request: NextRequest) {
       sessionId: session.sessionId,
       bytes,
       declaredType: file.type || null,
-      grade: grade.grade,
+      grade: selectedGrade,
+      documentGrade,
       provenance,
       parsedDocument: document,
     });
@@ -68,6 +68,8 @@ export async function POST(request: NextRequest) {
       status: "completed",
       extractionStatus: stored.document.extraction_status,
       profileReadiness: stored.profileReadiness,
+      documentGrade: stored.documentGrade,
+      profileGrade: stored.profileGrade,
       profile: stored.document,
     }, { status: 201 });
   } catch (error) {

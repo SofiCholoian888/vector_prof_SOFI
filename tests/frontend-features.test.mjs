@@ -4,12 +4,10 @@ import test from "node:test";
 
 import {
   IMPORT_LIMITS,
-  canRetry,
   checkPdfFile,
   importErrorText,
   importPath,
   parseImportBody,
-  readinessActions,
   readImportResponse,
 } from "../lib/diagnostics-import.ts";
 import {
@@ -50,11 +48,8 @@ test("FE-01: главная ведёт в выбор из трёх входов 
 test("FE-02: лимиты PDF показаны до выбора файла и проверяются локально", () => {
   assert.equal(IMPORT_LIMITS.maxBytes, 10 * 1024 * 1024);
   assert.equal(IMPORT_LIMITS.maxPages, 20);
-  assert.equal(IMPORT_LIMITS.maxRetries, 2);
-  const dropIndex = importer.indexOf("import-drop");
-  const limitsIndex = importer.indexOf("import-limits");
-  assert.ok(limitsIndex > 0 && limitsIndex < dropIndex, "лимиты должны идти до выбора файла");
-  assert.match(importer, /formatBytes\(IMPORT_LIMITS\.maxBytes\)/);
+  assert.match(importer, /Подойдёт оригинал отчёта/);
+  assert.match(importer, /IMPORT_LIMITS\.maxBytes/);
   assert.match(importer, /IMPORT_LIMITS\.maxPages/);
 
   assert.equal(checkPdfFile({ name: "result.pdf", size: 1024 }).ok, true);
@@ -65,28 +60,23 @@ test("FE-02: лимиты PDF показаны до выбора файла и �
   assert.equal(checkPdfFile({ name: "empty.pdf", size: 0 }).ok, false);
 });
 
-test("FE-02: интерфейс показывает имя файла, статус, замену и отмену", () => {
-  assert.match(importer, /file\.name/);
-  assert.match(importer, /Заменить/);
-  assert.match(importer, /Отменить импорт/);
-  assert.match(importer, /Повторить обработку/);
-  assert.match(importer, /readinessLabel\(current\.profileReadiness\)/);
-  assert.match(importer, /extractionLabel\(current\.extractionStatus\)/);
-  assert.match(importer, /statusLabel\(current\.status\)/);
+test("FE-02: выбор класса после загрузки, замена и удаление доступны без служебных статусов", () => {
+  assert.match(importer, /Заменить файл/);
+  assert.match(importer, /Удалить загруженные результаты/);
+  assert.match(importer, /profileReadiness === "needs_grade"/);
+  assert.match(importer, /method: "PATCH"/);
+  assert.doesNotMatch(importer, /shortId|readinessLabel|extractionLabel|statusLabel/);
 });
 
 test("FE-02: коды SA-02 дают понятные тексты, а недостаток данных ведёт к анкете", () => {
-  assert.match(importErrorText(415, "unsupported_media_type"), /только PDF/);
+  assert.match(importErrorText(415, "unsupported_media_type"), /формате PDF/);
   assert.match(importErrorText(422, "corrupted_pdf"), /повреждён/);
   assert.match(importErrorText(422, "not_bvb_document"), /«Билет в будущее»/);
-  assert.match(importErrorText(422, "scan_not_supported"), /сканирование|скани|сканов|скан/i);
+  assert.match(importErrorText(422, "scan_not_supported"), /скан/i);
   assert.match(importErrorText(413, "file_too_large"), /20 страниц/);
-  assert.match(importErrorText(429, "rate_limited"), /Подождите/);
-  for (const readiness of ["ready", "ready_limited", "needs_grade", "needs_clarification", "insufficient_data"]) {
-    assert.ok(readinessActions(readiness).length > 0, `нет действий для ${readiness}`);
-  }
-  assert.match(importer, /Пройти анкету вместо импорта/);
-  assert.match(importer, /onStartQuestionnaire/);
+  assert.match(importErrorText(429, "rate_limited"), /Попробуй чуть позже/);
+  assert.match(importErrorText(422, "insufficient_data"), /недостаточно данных/);
+  assert.match(importer, /Пройти диагностику в «Векторе»/);
 });
 
 test("FE-02: отсутствие эндпоинта импорта не выдаётся за успех", () => {
@@ -113,16 +103,19 @@ test("FE-02: отсутствие эндпоинта импорта не выд�
   assert.equal(parseImportBody({ importId: "x" }), null);
   assert.equal(importPath("imp 1"), "/api/diagnostics/import/imp%201");
   assert.equal(importPath("imp-1", "retry"), "/api/diagnostics/import/imp-1/retry");
-  assert.equal(canRetry({ importId: "i", status: "failed", extractionStatus: "failed", profileReadiness: "insufficient_data" }, 0), true);
-  assert.equal(canRetry({ importId: "i", status: "failed", extractionStatus: "failed", profileReadiness: "insufficient_data" }, 2), false);
+  const error = readImportResponse(422, {error:"Диагностика PostgreSQL", details:{code:"grade_conflict"}});
+  assert.equal(error.kind, "rejected");
+  assert.doesNotMatch(error.message, /PostgreSQL/);
+  const ready = parseImportBody({ importId: "i", status: "completed", profile: { student_context: { grade: 9 } } });
+  assert.equal(ready?.grade, 9);
 });
 
 // ---- FE-05 / FE-06 ------------------------------------------------------
 
 test("FE-05: пять рекомендованных вопросов и свой ввод без выдуманных фактов", () => {
-  const questions = suggestedQuestions("Инженер-конструктор");
+  const questions = suggestedQuestions();
   assert.equal(questions.length, 5);
-  assert.ok(questions.every((item) => item.includes("Инженер-конструктор")));
+  assert.ok(questions.every((item) => item.endsWith("?")));
 
   const facts = { professionId: "prof_007", professionName: "Инженер", whatDoes: "Проектирует детали.", skills: ["черчение", "физика"] };
   assert.equal(mockAnswer(facts, "Какие навыки нужны?", 0).status, "success");
@@ -166,7 +159,7 @@ test("FE-06: контракт мастерской — валидация воп
   assert.equal(workshopError(502).retry, true);
   assert.match(workshopError(503).message, /временно недоступна/);
   assert.equal(workshopError(503).retry, true);
-  assert.match(workshopError(409, "request_id_conflict").message, /Повторить/);
+  assert.match(workshopError(409, "request_id_conflict").message, /Попробуй снова/);
 
   const parsed = parseMessageResponse({
     conversation_id: "33333333-3333-4333-8333-333333333333",
@@ -182,10 +175,10 @@ test("FE-06: контракт мастерской — валидация воп
 test("FE-05/FE-06: история не смешивается между профессиями и не уходит в браузер", () => {
   assert.match(workshop, /useEffect\(\(\) => \{\s*\n\s*setConversationId\(null\)/);
   assert.doesNotMatch(workshop, /outcome\.status\s*===\s*503/);
-  assert.match(workshop, /process\.env\.NODE_ENV !== "production" && !allowLive/);
-  assert.match(workshop, /\[professionId, allowLive, prototypeAllowed, sessionId, authenticated\]/);
+  assert.doesNotMatch(workshop, /mockAnswer|prototypeAllowed/);
+  assert.match(workshop, /\[professionId, sessionId, authenticated\]/);
   assert.match(workshop, /fetchWorkshopQuota/);
-  assert.match(workshop, /busy \|\| exhausted/);
+  assert.match(workshop, /sending\.current \|\| exhausted/);
   assert.match(workshop, /lastRequest\.current/);
   assert.match(workshop, /requestId/);
   assert.doesNotMatch(workshop, /localStorage/);
@@ -195,9 +188,8 @@ test("FE-05/FE-06: история не смешивается между про�
   assert.match(workshop, /Формируем ответ/);
   assert.match(workshop, /workshop-suggestions/);
   assert.match(workshop, /message\.sources/);
-  assert.match(workshop, /Прототип на mock-данных/);
   assert.match(page, /<WorkshopChat/);
-  assert.match(page, /allowLive=\{true\}/);
+  assert.ok(page.indexOf("<WorkshopChat") > page.indexOf('className="vector-profession-category-grid"'));
 });
 
 // ---- FE-03 / FE-04 ------------------------------------------------------
@@ -271,10 +263,10 @@ test("FE-05/06: анонимный доступ и лимиты примероч
   // В клиенте нет сообщения «только для авторизованных».
   assert.doesNotMatch(workshop, /только для авторизованн/i);
   assert.doesNotMatch(workshop, /Мастерская работает для подтверждённого аккаунта/);
-  assert.match(workshop, /Вход не обязателен/);
+  assert.match(workshop, /questionAllowance\(false\)\.label/);
   // Примерочная сохраняет контекст профессии при обновлении интерфейса.
-  assert.match(workshop, /ПРОФЕССИОНАЛЬНАЯ ПРИМЕРОЧНАЯ/);
-  assert.match(workshop, /Спросить о профессии «\{professionName/);
+  assert.match(workshop, /Мастерская профессий/);
+  assert.match(workshop, /Спроси о профессии «\{professionName/);
   assert.doesNotMatch(workshop, /Sofi/);
   assert.match(page, /authenticated=\{signedIn\}/);
 });
@@ -294,7 +286,7 @@ test("FE-06: внешние источники помечаются как не�
   assert.equal(workshopSource({ id: "x", title: "x", url: "https://user:pass@example.edu", accessed_at: "2026-11-29", verified: false }).url, undefined);
   // Каталожный источник остаётся без ссылки и без пометки «не проверено».
   assert.equal(workshopSource({ id: "prof_007", title: "Каталог Вектора: Инженер" }).url, undefined);
-  assert.match(workshop, /Внешний источник, не проверено/);
+  assert.match(workshop, /Внешний источник · непроверен/);
 });
 
 // ---- FE-12: самостоятельные пробы ---------------------------------------

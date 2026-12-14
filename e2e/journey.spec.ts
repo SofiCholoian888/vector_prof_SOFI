@@ -275,7 +275,7 @@ test("opening the plain homepage never automatically resumes a saved result or p
 });
 
 
-test("compact clarification screen shows the question and controls without unexpected scroll", async ({page},testInfo) => {
+test("clarifications stay readable and navigation remains reachable at 1366×768", async ({page},testInfo) => {
   guardLocal(page);
   await page.setViewportSize({width:1366,height:768});
   await page.goto("/");
@@ -285,18 +285,23 @@ test("compact clarification screen shows the question and controls without unexp
   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(4);
   await page.getByRole("button",{name:/Пройти 6 вопросов/}).click();
   for(let n=0;n<6;n++){
-    const heading=page.locator(".demo-quiz-heading h2");
+    const heading=page.locator(".demo-quiz-heading h1");
     const options=page.locator(".illustrated-option");
     const next=page.locator(".demo-quiz-actions .primary");
     await expect(options.first()).toBeVisible();
     await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(4);
     await expect(heading).toBeInViewport();
-    await expect(next).toBeInViewport();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
     const last=await options.last().boundingBox();
     expect(last).not.toBeNull();
-    expect(last!.y+last!.height).toBeLessThanOrEqual(768);
+    expect(last!.x+last!.width).toBeLessThanOrEqual(1366);
+    const caption=options.first().locator("strong");
+    expect(await caption.evaluate(element=>parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
     await page.screenshot({path:testInfo.outputPath("question-"+(n+1)+"-1366.png"),fullPage:true});
     await options.first().click();
+    await next.scrollIntoViewIfNeeded();
+    await expect(next).toBeInViewport();
+    await expect(next).toBeEnabled();
     if(n<5)await next.click();
   }
 });

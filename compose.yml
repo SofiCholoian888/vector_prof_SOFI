@@ -1,0 +1,141 @@
+name: vector-prof
+
+x-backend-image: &backend-image
+  image: vector-backend:${VECTOR_BUILD_REVISION:-local}
+  build:
+    context: ./backend
+    args:
+      VECTOR_BUILD_REVISION: ${VECTOR_BUILD_REVISION:-}
+  init: true
+
+x-database-url: &database-url
+  DATABASE_URL: postgresql://vector:${POSTGRES_PASSWORD:?Set a URI-safe POSTGRES_PASSWORD}@postgres:5432/${VECTOR_POSTGRES_DB:-vector_prof}
+
+x-queue-and-ai: &queue-and-ai
+  <<: *database-url
+  GENERATION_EMBEDDED_WORKER_ENABLED: "false"
+  GENERATION_WORKER_ENABLED: "true"
+  GENERATION_CONCURRENCY: ${GENERATION_CONCURRENCY:-20}
+  GENERATION_QUEUE_LIMIT: ${GENERATION_QUEUE_LIMIT:-180}
+  GENERATION_GLOBAL_PER_MINUTE: ${GENERATION_GLOBAL_PER_MINUTE:-120}
+  GENERATION_SESSION_PER_MINUTE: ${GENERATION_SESSION_PER_MINUTE:-5}
+  GENERATION_DAILY_BUDGET: ${GENERATION_DAILY_BUDGET:-500}
+  GENERATION_ESTIMATE_SECONDS: ${GENERATION_ESTIMATE_SECONDS:-25}
+  GENERATION_GATEWAY_CAPACITY_VERIFIED: ${GENERATION_GATEWAY_CAPACITY_VERIFIED:-false}
+  GENERATION_GATEWAY_BUDGET_VERIFIED: ${GENERATION_GATEWAY_BUDGET_VERIFIED:-false}
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-30}
+  DATABASE_CONNECT_TIMEOUT_MS: ${DATABASE_CONNECT_TIMEOUT_MS:-5000}
+  REQUIRE_FREEZE_CATALOG: "true"
+  AI_API_BASE_URL: ${AI_API_BASE_URL:-}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_MODEL: ${AI_MODEL:-GigaChat-3-Lightning}
+  AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-45000}
+  LLM_EMBEDDINGS_MODEL: ${LLM_EMBEDDINGS_MODEL:-EmbeddingsGigaR}
+  EMBEDDING_QUERY_MODE: ${EMBEDDING_QUERY_MODE:-plain}
+  VECTOR_REQUIRE_LIVE_AI: ${VECTOR_REQUIRE_LIVE_AI:-true}
+
+services:
+  postgres:
+    image: postgres:18.7-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${VECTOR_POSTGRES_DB:-vector_prof}
+      POSTGRES_USER: vector
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a URI-safe POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U vector -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *backend-image
+    command: ["node", "scripts/migrate.mjs"]
+    environment: *database-url
+    networks: [private]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  ood:
+    build:
+      context: .
+      dockerfile: ml/ood/Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      ASSISTANT_OOD_TOKEN: ${ASSISTANT_OOD_TOKEN:?Set ASSISTANT_OOD_TOKEN}
+      PORT: "8090"
+    networks: [private]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    <<: *backend-image
+    restart: unless-stopped
+    command: ["sh", "scripts/start-portable.sh", "backend"]
+    env_file:
+      - path: ${VECTOR_BACKEND_ENV_FILE:-./backend/.env.local}
+        required: false
+    environment:
+      <<: *queue-and-ai
+      PORT: "3000"
+      SESSION_PROOF_SECRET: ${SESSION_PROOF_SECRET:?Set SESSION_PROOF_SECRET}
+      ASSISTANT_OOD_URL: http://ood:8090
+      ASSISTANT_OOD_TOKEN: ${ASSISTANT_OOD_TOKEN:?Set ASSISTANT_OOD_TOKEN}
+    networks: [private, egress]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      ood: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(async (r) => { if (!r.ok || (await r.json()).database !== 'connected') process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  worker:
+    <<: *backend-image
+    restart: unless-stopped
+    command: ["sh", "scripts/start-portable.sh", "worker"]
+    environment: *queue-and-ai
+    networks: [private, egress]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    stop_grace_period: 120s
+    healthcheck:
+      test: ["CMD", "node", "--experimental-strip-types", "scripts/worker-health.ts"]
+      interval: 20s
+      timeout: 8s
+      retries: 5
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infrastructure/frontend.Dockerfile
+      args:
+        BACKEND_INTERNAL_URL: http://backend:3000
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${VECTOR_FRONTEND_PORT:-3001}:3001"
+    networks: [private, egress]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then((r) => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+networks:
+  private:
+    internal: true
+  egress:
+
+volumes:
+  pgdata:

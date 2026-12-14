@@ -51,10 +51,15 @@ jobs:
       # Non-load, read-only smoke check against the explicitly approved target.
       # Never send cookies, session IDs, secrets, or AI generation requests.
       - name: Target production public read-only smoke
+        if: vars.VECTOR_PRODUCTION_URL != ''
+        env:
+          VECTOR_PRODUCTION_URL: ${{ vars.VECTOR_PRODUCTION_URL }}
         continue-on-error: true
         run: |
           node --input-type=module <<'JS'
-          const base = 'https://vectorprof-production.up.railway.app';
+          const origin = new URL(process.env.VECTOR_PRODUCTION_URL);
+          if (origin.protocol !== 'https:' || origin.username || origin.password || origin.search || origin.hash || origin.pathname !== '/') throw new Error('Production origin must be an HTTPS origin');
+          const base = origin.origin;
           let failed = false;
           for (const [path,check] of [
             ['/', async r => r.ok && (r.headers.get('content-type') || '').includes('text/html')],

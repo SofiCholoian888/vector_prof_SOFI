@@ -148,7 +148,7 @@
   margin-bottom: 16px;
 }
 
-.account-field > span:first-child {
+.account-field > :is(span, label):first-child {
   display: block;
   font-weight: 750;
   font-size: 13px;
@@ -665,3 +665,8 @@
 }
 
 .account-auth{align-items:stretch}.account-auth-art{min-height:0;align-items:center;justify-content:center;flex-direction:column;padding:clamp(20px,4vw,44px);gap:20px;text-align:center}.account-art-copy{color:#172855}.account-art-copy strong{font-size:clamp(22px,2.4vw,34px);line-height:1.15}.account-art-copy p{font-size:16px;line-height:1.5;margin:10px 0 0}.account-art-pair{display:flex;width:100%;align-items:center;justify-content:center;gap:8px}.account-art-pair img{max-width:48%;max-height:230px;object-fit:contain;object-position:center}.account-auth-body{min-width:0}.account-auth-body input{min-width:0;max-width:100%}@media(max-width:940px){.account-auth-art{display:none}.account-auth{grid-template-columns:minmax(0,1fr)}}
+
+.account-auth-body h1 { font-size: var(--vx-type-title); line-height: var(--vx-line-heading); font-weight: var(--vx-weight-title); }
+.account-auth-body .account-field, .account-auth-body .account-legal { font-size: var(--vx-type-label); line-height: var(--vx-line-body); }
+.account-auth-body .account-field small { font-size: var(--vx-type-caption); }
+.account-auth-body :is(input, .account-field-row button, .account-tabs button) { min-height: var(--vx-control); }

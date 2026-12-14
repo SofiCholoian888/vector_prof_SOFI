@@ -13,7 +13,7 @@ test("demo students are served from canonical backend dossiers",()=>{
 });
 test("Sofi receives canonical clarification answers",()=>{
  assert.match(page,/fetchClarificationQuestions/);
- assert.match(page,/questionId:q\.question_id/);
+ assert.match(page,/questionId:question\.question_id/);
  assert.match(backend,/\/api\/diagnostic\/submit/);
  assert.match(backend,/clarificationAnswers:\s*input\.clarificationAnswers/);
  assert.match(backend,/diagnosticId:\s*diagnostic\.diagnosticId/);

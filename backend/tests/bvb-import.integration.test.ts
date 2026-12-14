@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { STAND_HOST, STAND_PASSWORD, STAND_PORT, STAND_USER } from "../scripts/generation-stand-lib.mjs";
 import { checkBvbClarifications } from "../lib/bvb/clarifications.ts";
-import { deleteOwnedImport, parseAndStoreImport, readOwnedImport, saveOwnedClarifications, type Sql } from "../lib/bvb/store.ts";
+import { confirmOwnedImportGrade, deleteOwnedImport, parseAndStoreImport, readOwnedImport, saveOwnedClarifications, type Sql } from "../lib/bvb/store.ts";
 
 const require = createRequire(new URL("../package.json", import.meta.url));
 const pg = require("pg");
@@ -151,6 +151,28 @@ test("bvb import is private to the session and does not replace a diagnostic", {
     assert.equal(gradeConflict.ok, false);
     if (!gradeConflict.ok) assert.equal(gradeConflict.code, "grade_conflict");
 
+    const fixture = await fs.readFile(path.join(migrationDir, "../../public/assets/pdf_bvb/BVB_grade_8_sample_redacted.pdf"));
+    const automatic = await parseAndStoreImport(sql, {
+      sessionId: stranger, bytes: fixture, declaredType: "application/pdf", grade: null, provenance: "unknown", documentGrade: 9,
+    });
+    assert.ok(automatic.ok);
+    assert.equal(automatic.document.student_context.grade, 9);
+    assert.equal(automatic.document.student_context.grade_provenance, "school_system");
+    assert.equal(automatic.profileReadiness, "needs_clarification");
+    const provisional = await parseAndStoreImport(sql, {
+      sessionId: owner, bytes: fixture, declaredType: "application/pdf", grade: null, provenance: "unknown", documentGrade: 9,
+    });
+    assert.ok(provisional.ok);
+    assert.equal(provisional.profileReadiness, "needs_grade");
+    assert.equal(provisional.profileGrade, 8);
+    assert.equal(provisional.documentGrade, 9);
+    assert.equal(await saveOwnedClarifications(sql, owner, provisional.importId, six.answers), false);
+    assert.equal(await confirmOwnedImportGrade(sql, stranger, provisional.importId, 8), "not_found");
+    assert.equal(await confirmOwnedImportGrade(sql, owner, provisional.importId, 9), "conflict");
+    assert.equal(await confirmOwnedImportGrade(sql, owner, provisional.importId, 8), "confirmed");
+    assert.equal(await confirmOwnedImportGrade(sql, owner, provisional.importId, 8), "confirmed");
+    assert.equal((await readOwnedImport(sql, owner, provisional.importId))?.profileReadiness, "needs_clarification");
+
     const account = "33333333-3333-4333-8333-333333333333";
     await sql(
       "INSERT INTO accounts (id, email, status) VALUES ($1, 'bvb-delete@example.test', 'active')",
@@ -177,10 +199,11 @@ test("bvb import is private to the session and does not replace a diagnostic", {
     );
     assert.match(importFk.rows.map((row) => String(row.def)).join("\n"), /REFERENCES sessions\(id\) ON DELETE CASCADE/);
     await sql("DELETE FROM accounts WHERE id = $1", [account]);
-    const importsLeft = await sql("SELECT count(*)::int AS total FROM bvb_imports");
+    const importsLeft = await sql("SELECT count(*)::int AS total FROM bvb_imports WHERE session_id = $1", [owner]);
     const answersLeft = await sql("SELECT count(*)::int AS total FROM bvb_import_clarification_answers");
     const sessionsLeft = await sql("SELECT count(*)::int AS total FROM sessions WHERE id = $1", [owner]);
     assert.equal(importsLeft.rows[0]?.total, 0);
+    assert.ok(await readOwnedImport(sql, stranger, automatic.importId));
     assert.equal(answersLeft.rows[0]?.total, 0);
     assert.equal(sessionsLeft.rows[0]?.total, 0);
   } finally {

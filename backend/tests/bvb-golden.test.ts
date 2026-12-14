@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import type { BvbImportDocument } from "../lib/bvb/contract.ts";
-import { parseBvbPdf } from "../lib/bvb/parse.ts";
+import { parseBvbPdf, parseBvbPdfWithGrade } from "../lib/bvb/parse.ts";
+import { readExplicitSchoolGrade } from "../lib/bvb/parse-text.ts";
+import { PDFDocument } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
 
 // Версионированный черновик эталона; прохождение теста не означает методологическое утверждение.
 const goldenPath = new URL("./fixtures/bvb/golden-draft.json", import.meta.url);
@@ -117,4 +120,23 @@ test("the confirmed grade is stored separately from the PDF contents", async () 
   assert.equal(parsed.student_context.grade_provenance, "school_system");
   assert.deepEqual(parsed.environments, grade6?.expected_import.environments);
   assert.equal(parsed.source.file_name, "BVB_grade_11_sample_redacted.pdf");
+});
+
+
+test("a school grade comes from an explicit PDF field, never from recommendations or the file name", async () => {
+  assert.equal(readExplicitSchoolGrade(["Класс: 9", "Класс обучения: 9 «Б»"]), 9);
+  assert.equal(readExplicitSchoolGrade(["Класс: 9", "Класс: 10"]), null);
+  assert.equal(readExplicitSchoolGrade(["Класс: 8–11", "рекомендован универсальный класс", "обучение в 9 классе"]), null);
+  const input = { declaredType: "application/pdf", uploadId: "explicit-grade", grade: null, gradeProvenance: "unknown" as const };
+  const bytes = readFileSync(fixturePdf(8));
+  const original = await parseBvbPdfWithGrade({ ...input, bytes, fileName: "BVB_grade_8_sample_redacted.pdf" });
+  assert.equal(original.documentGrade, null);
+  const pdf = await PDFDocument.load(bytes);
+  pdf.registerFontkit(fontkit);
+  const font = await pdf.embedFont(readFileSync(new URL("../data/fonts/DejaVuSans.ttf", import.meta.url)));
+  const first = pdf.getPage(0);
+  first.drawText("Класс обучения: 8", { font, x: 16, y: first.getHeight() - 12, size: 9 });
+  const explicit = await parseBvbPdfWithGrade({ ...input, bytes: await pdf.save(), fileName: "grade-11.pdf" });
+  assert.equal(explicit.documentGrade, 8);
+  assert.deepEqual(explicit.document.interests, original.document.interests);
 });

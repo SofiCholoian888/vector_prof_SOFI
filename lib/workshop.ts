@@ -100,14 +100,14 @@ export function workshopError(
     };
   }
   if (status === 403 && text === "assistant_age_restricted") {
-    return { message: "Примерочная открывается с 6 класса: для 1–5 классов мы показываем интересы и занятия.", retry: false, needsAccount: false };
+    return { message: "Мастерская доступна с 6 класса. Посмотри занятия для своего возраста.", retry: false, needsAccount: false };
   }
   if (status === 403 && text === "session_mismatch") {
-    return { message: "Диалог открыт другой сессией. Обнови страницу — вопросы продолжат свою историю.", retry: false, needsAccount: false };
+    return { message: "Не удалось открыть этот диалог. Вернись к своей диагностике.", retry: false, needsAccount: false };
   }
   if (status === 403) {
     return {
-      message: "Открой сервис по своей ссылке: сессия не совпадает с той, в которой начат диалог.",
+      message: "Не удалось открыть этот диалог. Вернись к своей диагностике.",
       retry: false,
       needsAccount: false,
     };
@@ -116,9 +116,9 @@ export function workshopError(
     return { message: "Диалог по этой профессии не найден. Начни новый — вопросы о других профессиях ведутся отдельно.", retry: true, needsAccount: false };
   }
   if (status === 409 || text === "request_id_conflict") {
-    return { message: "Вопрос изменился во время отправки. Нажми «Повторить» — новый ответ придёт с новым запросом.", retry: true, needsAccount: false };
+    return { message: "Не удалось отправить вопрос. Попробуй снова.", retry: true, needsAccount: false };
   }
-  if (status === 422) return { message: "Сервер не принял вопрос. Проверь текст и длину (до 500 символов).", retry: false, needsAccount: false };
+  if (status === 422) return { message: "Проверь вопрос. Можно написать до 500 символов.", retry: false, needsAccount: false };
   if (status === 429) {
     if(text==="assistant_profession_limit" || text==="assistant_daily_limit") return {message:text==="assistant_daily_limit"?"Дневной лимит вопросов исчерпан. Возвращайся завтра.":authenticated?"Лимит вопросов по профессии исчерпан.":"Лимит вопросов по профессии исчерпан. Войди в аккаунт, чтобы продолжить.",retry:false,needsAccount:!authenticated};
     if (!options.retryAfterMs || options.retryAfterMs <= 60_000) {
@@ -136,7 +136,7 @@ export function workshopError(
     return { message: WORKSHOP_CLOSED_MESSAGE, retry: false, needsAccount: false };
   }
   if (status === 503) {
-    return { message: "Мастерская временно недоступна. Попробуй позже. Ответ не был сформирован.", retry: true, needsAccount: false };
+    return { message: "Мастерская временно недоступна. Попробуй позже.", retry: true, needsAccount: false };
   }
   return { message: "Не удалось получить ответ. Проверь связь и повтори.", retry: true, needsAccount: false };
 }
@@ -276,31 +276,15 @@ export function isConversationId(value: string | null): boolean {
   return Boolean(value && UUID.test(value));
 }
 
-/** Пять рекомендованных вопросов — по названию профессии, без выдуманных фактов. */
-export function suggestedQuestions(professionName: string): string[] {
-  const name = professionName || "эта профессия";
+/** Стартовые вопросы, подходящие любой профессии. */
+export function suggestedQuestions(): string[] {
   return [
-    `Чем занимается ${name}?`,
-    `Какие навыки нужны в профессии «${name}»?`,
-    `Какие школьные предметы помогут освоить «${name}»?`,
-    `Как попробовать профессию «${name}» на практике?`,
-    `Как понять, что «${name}» мне подходит?`,
+    "Чем занимается специалист?",
+    "Какие навыки мне пригодятся?",
+    "Что можно попробовать уже сейчас?",
+    "Как понять, подходит ли мне эта профессия?",
+    "Где можно этому научиться?",
   ];
-}
-
-export function statusNote(status: AssistantStatus): string {
-  switch (status) {
-    case "safety_support":
-      return "Это сообщение помощи, не консультация по профессии. Оно не сохраняется в истории на сервере.";
-    case "out_of_domain":
-      return "Вопрос вне темы профессии — примерочная отвечает только про карьеру и обучение.";
-    case "needs_clarification":
-      return "Ответ будет точнее, если уточнить вопрос.";
-    case "insufficient_data":
-      return "В проверенном каталоге пока нет данных по этому вопросу. Спроси иначе или посмотри, что уже есть в карточке профессии.";
-    case "success":
-      return "";
-  }
 }
 
 /**

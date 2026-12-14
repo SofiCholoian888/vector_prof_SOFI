@@ -10,3 +10,11 @@ node_modules/
 # Локальные артефакты для скачивания (собираются из исходников)
 /downloads/
 /personal-cabinet-vector.zip
+
+# Deployment secrets, libpq profiles and recovery artifacts.
+.env
+.env.*.local
+.pgpass
+pg_service.conf
+*.dump
+*.dump.age

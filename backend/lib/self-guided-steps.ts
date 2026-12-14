@@ -84,8 +84,8 @@ function optionalUrl(value: unknown, label: string): string | null {
   fail(`${label} is not an http(s) url or null`);
 }
 
-function loadCatalog(): Catalog {
-  const parsed = JSON.parse(readFileSync(FREEZE_PATH, "utf8")) as RawRecord;
+export function parseSelfGuidedCatalog(input: unknown): Catalog {
+  const parsed = record(input, "freeze");
   const steps = Array.isArray(parsed.self_guided_steps) ? parsed.self_guided_steps : fail("self_guided_steps is missing");
   const links = Array.isArray(parsed.profession_first_steps) ? parsed.profession_first_steps : fail("profession_first_steps is missing");
   const professions = Array.isArray(parsed.professions) ? parsed.professions : fail("professions is missing");
@@ -93,7 +93,6 @@ function loadCatalog(): Catalog {
   const professionIds = new Set(professions.map((item) => text(record(item, "profession").profession_id, "profession.profession_id")));
   const trialIds = new Set(trials.map((item) => text(record(item, "trial").trial_id, "trial.trial_id")));
   const byStep = new Map<string, SelfGuidedStep>();
-  const linkedProfessions = new Set<string>();
 
   const stepById = new Map<string, RawRecord>();
   for (const item of steps) {
@@ -116,8 +115,6 @@ function loadCatalog(): Catalog {
     if (!PROFESSION_ID.test(professionId) || !professionIds.has(professionId)) fail(`link profession ${professionId} is unknown`);
     if (trialId != null && (!TRIAL_ID.test(trialId) || !trialIds.has(trialId))) fail(`link trial ${trialId} is unknown`);
     if (byStep.has(stepId)) fail(`step ${stepId} is linked more than once`);
-    if (linkedProfessions.has(professionId)) fail(`profession ${professionId} has more than one self-guided step`);
-    linkedProfessions.add(professionId);
     byStep.set(stepId, {
       step_id: stepId,
       title: text(source.title, `${stepId}.title`),
@@ -145,7 +142,7 @@ function loadCatalog(): Catalog {
 let cached: Catalog | null = null;
 
 export function selfGuidedCatalog(): Catalog {
-  if (!cached) cached = loadCatalog();
+  if (!cached) cached = parseSelfGuidedCatalog(JSON.parse(readFileSync(FREEZE_PATH, "utf8")));
   return cached;
 }
 

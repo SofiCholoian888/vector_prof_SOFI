@@ -1,7 +1,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { pool } from "../lib/db.ts";
+import { getPool, pool } from "../lib/db.ts";
 import { startGenerationWorker } from "../lib/generation-worker.ts";
 import { limitedPipeline } from "../lib/limited-pipeline.ts";
 
@@ -12,8 +12,14 @@ async function main() {
     pipeline: limitedPipeline,
     modelName: process.env.LLM_MODEL ?? process.env.AI_MODEL ?? "sofi",
   });
+  let stopping = false;
   const shutdown = () => {
-    void stop().finally(() => process.exit(0));
+    if (stopping) return;
+    stopping = true;
+    void stop().then(() => getPool().end()).catch(() => {
+      console.error("generation worker did not drain cleanly");
+      process.exitCode = 1;
+    });
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);

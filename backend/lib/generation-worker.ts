@@ -296,8 +296,9 @@ export function startGenerationWorker(deps: WorkerDeps): () => Promise<void> {
   const concurrency = Math.max(1, Math.min(generationCapacity().concurrency, Math.floor(deps.concurrency ?? generationCapacity().concurrency)));
   const idleMs = deps.idleMs ?? 1000;
   const queueReady = createWorkerQueueProbe(deps.query, idleMs);
+  const id = deps.workerId ?? `generation-${randomUUID()}`;
   const loops = Array.from({ length: concurrency }, (_, index) => (async () => {
-    const workerDeps = { ...deps, workerId: `${deps.workerId ?? "generation"}-${index}` };
+    const workerDeps = { ...deps, workerId: `${id}-${index}` };
     while (!abort.signal.aborted) {
       try {
         if (!(await queueReady())) {

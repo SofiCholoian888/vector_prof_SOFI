@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { generateDemoWithBackend, generationScreenFromResume, resumeStoredGeneration } from "../lib/demo-backend.ts";
+import { generateDemoWithBackend, generationErrorMessage, generationScreenFromResume, resumeStoredGeneration } from "../lib/demo-backend.ts";
 import { presentGeneration } from "../lib/generation-result.ts";
 import { openGenerationRequest, readGenerationRequest, requestStorageKey } from "../lib/session-store.ts";
 
 const OWN = "11111111-1111-4111-8111-111111111111";
 const DEMO = "22222222-2222-4222-8222-222222222222";
+const DIAGNOSTIC = "66666666-6666-4666-8666-666666666666";
+
+function savedDiagnostic() {
+  return Response.json({ diagnosticId: DIAGNOSTIC }, { status: 201 });
+}
 
 function storage(initial: Array<[string, string]> = []) {
   const values = new Map(initial);
@@ -27,6 +32,16 @@ function install(store: ReturnType<typeof storage>) {
 }
 
 const six = ["1", "2", "3", "4", "5", "6"].map((value, index) => ({ questionId: `c${index}`, answer: [value] }));
+
+test("generation failures expose actionable copy without transport diagnostics", () => {
+  const internal = new Error("PostgreSQL connection failed");
+  assert.equal(generationErrorMessage(internal), "Не удалось собрать рекомендации. Попробуй ещё раз.");
+  assert.equal(generationErrorMessage(Object.assign(internal, { status: 410 })), "Срок действия сессии истёк. Начни диагностику заново.");
+  assert.equal(generationErrorMessage(Object.assign(internal, { status: 429 })), "Сейчас слишком много запросов. Подожди минуту и повтори.");
+  assert.deepEqual(presentGeneration(500, { error: internal.message }, true), {
+    ok: false, message: "Не удалось собрать рекомендации. Попробуй ещё раз.",
+  });
+});
 
 test("request ids stay separate for each demo student and the own session", () => {
   const store = storage();
@@ -53,9 +68,7 @@ test("the idempotency key is stored before the first POST and 202 does not look 
       assert.equal(store.values.has("vector-generation-request-own"), true);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
-    if (path.endsWith("/api/diagnostic/submit")) {
-      return new Response(JSON.stringify({ diagnosticId: "55555555-5555-4555-8555-555555555555" }), { status: 201 });
-    }
+    if (path.endsWith("/api/diagnostic/submit")) return savedDiagnostic();
     if (path.endsWith("/api/recommendations/generate")) {
       const stored = JSON.parse(String(store.values.get("vector-generation-request-own")));
       return new Response(JSON.stringify({ requestId: stored.requestId, jobStatus: "running", status: "in_progress", retryAfterMs: 1 }), { status: 202 });
@@ -215,9 +228,7 @@ test("polling timeout and an HTML 502 keep the same request id", async () => {
   const restore = install(store);
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    if (String(url).endsWith("/api/diagnostic/submit")) {
-      return new Response(JSON.stringify({ diagnosticId: "55555555-5555-4555-8555-555555555555" }), { status: 201 });
-    }
+    if (String(url).endsWith("/api/diagnostic/submit")) return savedDiagnostic();
     if (String(url).endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({ requestId: "ignored", jobStatus: "running", status: "in_progress", retryAfterMs: 1 }), { status: 202 });
     }
@@ -269,9 +280,7 @@ test("a missing diagnostic does not settle the request or start another generati
   globalThis.fetch = async (url) => {
     const path = String(url);
     calls.push(path);
-    if (path.endsWith("/api/diagnostic/submit")) {
-      return new Response(JSON.stringify({ diagnosticId: "55555555-5555-4555-8555-555555555555" }), { status: 201 });
-    }
+    if (path.endsWith("/api/diagnostic/submit")) return savedDiagnostic();
     if (path.endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({
         error: "Complete the diagnostic before generating recommendations",
@@ -302,9 +311,7 @@ test("a confirmed failed job can be retried with a new request id", async () => 
   const restore = install(store);
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    if (String(url).endsWith("/api/diagnostic/submit")) {
-      return new Response(JSON.stringify({ diagnosticId: "55555555-5555-4555-8555-555555555555" }), { status: 201 });
-    }
+    if (String(url).endsWith("/api/diagnostic/submit")) return savedDiagnostic();
     if (String(url).endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({ error: "AI service request failed", details: { jobStatus: "failed", errorCode: "pipeline_failed" } }), { status: 502 });
     }

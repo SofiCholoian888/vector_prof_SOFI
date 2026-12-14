@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { GET as listSteps } from "../app/api/self-guided-steps/route.ts";
 import { GET as readStep } from "../app/api/self-guided-steps/[stepId]/route.ts";
 import { GET as getTrials } from "../app/api/trials/route.ts";
-import { selfGuidedCatalog, prepareSavedSteps } from "../lib/self-guided-steps.ts";
+import { selfGuidedCatalog, prepareSavedSteps, parseSelfGuidedCatalog } from "../lib/self-guided-steps.ts";
 import { an05SelfGuidedCatalog } from "../lib/an05-self-guided.ts";
 
 const TASK_5_8 = "Собери в симуляторе батарейку, лампу и выключатель.";
@@ -173,4 +173,19 @@ test("additional review preserves source and corrects both phonetic instructions
   const step=an05SelfGuidedCatalog().get("step_029");assert.ok(step);assert.equal(step.publication_allowed,false);
   for(const text of [step.grade_5_8_task,step.grade_9_11_task]){assert.match(text,/«крот»/);assert.match(text,/«мост»/);assert.doesNotMatch(text,/«кит»|«мяч»/);}
   const tampered=JSON.parse(patch);tampered.publication_allowed=true;assert.throws(()=>applyAn05ReviewPatch(raw,JSON.stringify(tampered)));
+});
+
+test("approved catalog can contain several distinct steps for one profession without accepting duplicate step IDs",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const source=JSON.parse(readFileSync(new URL("../data/export/navigator.json",import.meta.url),"utf8"));
+  const link=source.profession_first_steps.find((entry:{step_id:string})=>entry.step_id==="step_001");
+  const step=source.self_guided_steps.find((entry:{step_id:string})=>entry.step_id==="step_001");
+  assert.ok(link&&step);
+  const fixture={...source,self_guided_steps:[...source.self_guided_steps,{...step,step_id:"step_998",title:"Синтетическое второе задание"}],profession_first_steps:[...source.profession_first_steps,{...link,step_id:"step_998"}]};
+  const parsed=parseSelfGuidedCatalog(fixture);
+  assert.deepEqual(parsed.steps.filter(item=>item.profession_id===link.profession_id).map(item=>item.step_id),["step_001","step_998"]);
+  assert.throws(()=>parseSelfGuidedCatalog({...fixture,profession_first_steps:[...fixture.profession_first_steps,{...link}]}),/linked more than once/);
+  assert.throws(()=>parseSelfGuidedCatalog({...fixture,self_guided_steps:[...fixture.self_guided_steps,{...step}]}),/duplicate step/);
+  // No synthetic or candidate record becomes visible in the actual catalog.
+  assert.equal(selfGuidedCatalog().byId.has("step_998"),false);
 });

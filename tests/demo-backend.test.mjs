@@ -107,7 +107,7 @@ test("UI keeps honest offline fallback when AI unavailable",async()=>{
     ?{status:502,body:"<html>bad gateway</html>",type:"text/html"}
     :responseFor(path)),/временно недоступен/);
   assert.equal(page.includes("Предварительные рекомендации (без AI)"),false);
-  assert.match(page,/demoAiError/);
+  assert.match(page,/<GenerationStatus busy=\{demoAiBusy\} error=\{generationError\} onRetry=\{requestDemoAi\}/);
   assert.match(page,/demoAiNotice/);
 });
 

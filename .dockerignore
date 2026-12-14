@@ -1,0 +1,14 @@
+.git
+**/node_modules
+**/.next
+**/.env*
+**/*.pem
+**/*.key
+**/*.pgpass
+**/*.dump
+**/*.dump.age
+**/.auth-dev-outbox
+**/__pycache__
+test-results
+playwright-report
+e2e/logs

@@ -26,6 +26,13 @@ export type ParseBvbInput = {
 };
 
 export async function parseBvbPdf(input: ParseBvbInput): Promise<BvbImportDocument> {
+  return (await parseBvbPdfWithGrade(input)).document;
+}
+
+export async function parseBvbPdfWithGrade(input: ParseBvbInput): Promise<{
+  document: BvbImportDocument;
+  documentGrade: number | null;
+}> {
   const pdf = await readPdf(input.bytes, input.declaredType);
   const text = extractTextFields(pdf.items);
   const radar = readLearningProfiles(pdf.images);
@@ -54,13 +61,13 @@ export async function parseBvbPdf(input: ParseBvbInput): Promise<BvbImportDocume
   const extractionStatus = statusFor(completeEnvironments, completeInterests, completeProfiles, text.ugsn.length);
   const notes = [
     "Контракт импорта: V3.1, urn:vector:bvb:import:v3.1:2026-11-27.",
-    "Класс берётся только из подтверждения пользователя или системы, не из имени файла.",
+    "Класс берётся из явного поля документа или подтверждения пользователя. Имя файла не используется.",
     "RIASEC, навыки ученика и успеваемость в PDF не измеряются и сохраняются как null.",
   ];
   if (!completeProfiles) {
     notes.push("Непрочитанный балл профиля обучения остаётся null и не подменяется.");
   }
-  return attachV31Fields({
+  const document = attachV31Fields({
     schema_version: "0.3.1",
     schema_id: "urn:vector:bvb:import:v3.1:2026-11-27",
     source: {
@@ -95,6 +102,7 @@ export async function parseBvbPdf(input: ParseBvbInput): Promise<BvbImportDocume
     review_notes: notes,
     extraction_notes: notes,
   });
+  return { document, documentGrade: text.schoolGrade };
 }
 
 export function isPdfReadError(error: unknown): error is PdfReadError {

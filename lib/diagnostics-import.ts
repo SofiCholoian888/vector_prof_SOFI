@@ -1,24 +1,9 @@
-/**
- * FE-02 · Импорт диагностики «Билет в будущее» (SA-02).
- *
- * Здесь живёт только контракт: лимиты, разбор ответа сервера и тексты ошибок.
- * Никаких «успешных» локальных исходов нет: если сервер не подтвердил импорт,
- * интерфейс обязан показать это и предложить обычную диагностику.
- *
- * Контракт (backend/lib/assistant-api.ts — соседняя фича, импорт пока не поднят):
- *   POST   /api/diagnostics/import            multipart, поле `file`, X-Session-ID
- *   GET    /api/diagnostics/import/{importId}
- *   POST   /api/diagnostics/import/{importId}/retry
- *   DELETE /api/diagnostics/import/{importId}
- * Ответ: { importId, status, extractionStatus, profileReadiness, error?, code?, details? }
- */
-
+/** Browser-side validation and response mapping for «Билет в будущее». */
 export const IMPORT_LIMITS = {
   maxBytes: 10 * 1024 * 1024,
   maxPages: 20,
   field: "file",
   accept: "application/pdf,.pdf",
-  maxRetries: 2,
 } as const;
 
 export type ImportStatus = "queued" | "processing" | "completed" | "failed";
@@ -35,9 +20,9 @@ export type DiagnosticsImport = {
   status: ImportStatus;
   extractionStatus: ExtractionStatus;
   profileReadiness: ProfileReadiness;
-  error?: string;
-  code?: string;
-  details?: Record<string, unknown>;
+  grade: number | null;
+  documentGrade: number | null;
+  profileGrade: number | null;
 };
 
 export type ImportOutcome =
@@ -59,15 +44,15 @@ export function checkPdfFile(file: { name: string; size: number; type?: string }
   const name = typeof file.name === "string" ? file.name : "";
   const looksPdf = /\.pdf$/i.test(name) || file.type === "application/pdf";
   if (!looksPdf) {
-    return { ok: false, message: "Это не PDF. Примите документ «Билет в будущее» в формате PDF." };
+    return { ok: false, message: "Выбери отчёт «Билет в будущее» в формате PDF." };
   }
   if (file.size <= 0) {
-    return { ok: false, message: "Файл пустой. Проверьте, что документ сохранился полностью." };
+    return { ok: false, message: "Файл пустой. Скачай отчёт заново." };
   }
   if (file.size > IMPORT_LIMITS.maxBytes) {
     return {
       ok: false,
-      message: `Файл больше ${formatBytes(IMPORT_LIMITS.maxBytes)}. Сожмите PDF или загрузите только нужные страницы.`,
+      message: `Файл больше ${formatBytes(IMPORT_LIMITS.maxBytes)}. Выбери отчёт меньшего размера.`,
     };
   }
   return { ok: true };
@@ -94,6 +79,7 @@ export function parseImportBody(value: unknown): DiagnosticsImport | null {
   if (!importId) return null;
   const status = STATUSES.includes(body.status as ImportStatus) ? (body.status as ImportStatus) : null;
   if (!status) return null;
+  const context = asRecord(asRecord(body.profile)?.student_context);
   return {
     importId,
     status,
@@ -103,47 +89,55 @@ export function parseImportBody(value: unknown): DiagnosticsImport | null {
     profileReadiness: READINESS.includes(body.profileReadiness as ProfileReadiness)
       ? (body.profileReadiness as ProfileReadiness)
       : "insufficient_data",
-    ...(typeof body.error === "string" ? { error: body.error } : {}),
-    ...(typeof body.code === "string" ? { code: body.code } : {}),
-    ...(asRecord(body.details) ? { details: asRecord(body.details) as Record<string, unknown> } : {}),
+    grade: gradeNumber(context?.grade),
+    documentGrade: gradeNumber(body.documentGrade),
+    profileGrade: gradeNumber(body.profileGrade),
   };
 }
 
-/** Тексты по кодам SA-02. Незнакомый код не прячем — показываем нейтрально. */
+function gradeNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 11 ? value : null;
+}
+
+/** Stable user-facing messages. */
 export function importErrorText(status: number, code?: string): string {
   switch (code) {
     case "unsupported_media_type":
-      return "Сервер принимает только PDF. Проверьте формат файла и выберите документ заново.";
+      return "Выбери файл в формате PDF.";
     case "password_protected":
       return "PDF защищён паролем. Сохрани документ без защиты и загрузи заново.";
     case "empty_pdf":
       return "PDF пустой. Выбери исходный отчёт.";
     case "corrupted_pdf":
-      return "Файл повреждён и не читается. Откройте его на устройстве или скачайте документ заново.";
+      return "Файл повреждён и не читается. Скачай отчёт заново.";
     case "not_bvb_document":
-      return "Это не документ «Билет в будущее». Загрузите результат диагностики БвБ или пройдите анкету здесь.";
+      return "Это не документ «Билет в будущее». Выбери отчёт с результатами или пройди анкету в «Векторе».";
     case "scan_not_supported":
-      return "В PDF нет текстового слоя — похоже, это скан. Импорт возможен только для текстовых документов.";
+      return "Похоже, это скан. Скачай оригинал отчёта и загрузи его.";
     case "file_too_large":
       return `Файл больше ${formatBytes(IMPORT_LIMITS.maxBytes)} или в нём больше ${IMPORT_LIMITS.maxPages} страниц.`;
     case "source_file_expired":
-      return "Исходный PDF не хранится на сервере. Выбери файл и загрузи его заново.";
+      return "Выбери файл и загрузи его заново.";
+    case "grade_unsupported":
+      return "Этот отчёт для младших классов. Пройди диагностику в «Векторе».";
+    case "insufficient_data":
+      return "В отчёте недостаточно данных для рекомендаций. Пройди диагностику в «Векторе».";
     case "grade_required":
     case "grade_invalid":
     case "grade_conflict":
       return "Проверь класс: импорт поддерживает 6–11 классы. Если класс изменился, начни новый импорт.";
     case "rate_limited":
-      return "Слишком много попыток импорта. Подождите немного и повторите.";
+      return "Слишком много попыток. Попробуй чуть позже.";
     default:
       break;
   }
   if (status === 401) return "Не удалось подтвердить сессию. Войди в аккаунт или начни диагностику заново.";
   if (status === 403 || status === 410) return "Сессия недоступна или истекла. Начни диагностику заново.";
   if (status === 413) return `Файл слишком большой: до ${formatBytes(IMPORT_LIMITS.maxBytes)} и до ${IMPORT_LIMITS.maxPages} страниц.`;
-  if (status === 415) return "Сервер принимает только PDF.";
-  if (status === 422) return "Документ не удалось разобрать. Проверьте файл или пройдите анкету.";
-  if (status === 429) return "Слишком много попыток. Подождите и повторите.";
-  return "Не удалось импортировать документ. Попробуйте ещё раз или пройдите анкету.";
+  if (status === 415) return "Выбери PDF.";
+  if (status === 422) return "Не удалось прочитать отчёт. Выбери другой файл или пройди анкету.";
+  if (status === 429) return "Слишком много попыток. Попробуй чуть позже.";
+  return "Не удалось загрузить результаты. Попробуй ещё раз.";
 }
 
 const UNAVAILABLE_MESSAGE =
@@ -153,18 +147,19 @@ const UNAVAILABLE_MESSAGE =
  * Ответ сервера → исход. 404/405/501/502/503 и не-JSON успешный ответ означают,
  * что функция ещё не развёрнута; выдавать их за ошибку пользователя нельзя.
  */
-export function readImportResponse(status: number, body: unknown, fallbackError?: string): ImportOutcome {
+export function readImportResponse(status: number, body: unknown): ImportOutcome {
   if ([405, 501, 502, 503].includes(status)) {
     return { kind: "unavailable", message: UNAVAILABLE_MESSAGE };
   }
   if (status === 404) return asRecord(body) ? {kind:"rejected",message:"Сессия или документ не найдены. Начни импорт заново."} : {kind:"unavailable",message:UNAVAILABLE_MESSAGE};
   // Тело с понятным SA-02 кодом важнее кода статуса: пользователю нужен совет.
   const maybeError = asRecord(body);
-  if (status >= 400 && maybeError && typeof maybeError.code === "string") {
+  const errorCode = maybeError?.code ?? asRecord(maybeError?.details)?.code;
+  if (status >= 400 && typeof errorCode === "string") {
     return {
       kind: "rejected",
-      message: importErrorText(status, maybeError.code),
-      code: maybeError.code,
+      message: importErrorText(status, errorCode),
+      code: errorCode,
     };
   }
   // 5xx без кода — это сбой или ещё не развёрнутый маршрут, а не ошибка в файле.
@@ -175,81 +170,18 @@ export function readImportResponse(status: number, body: unknown, fallbackError?
     if (status >= 200 && status < 300) return { kind: "unavailable", message: UNAVAILABLE_MESSAGE };
     return {
       kind: "rejected",
-      message: status === 0 ? "Нет связи с сервером. Проверьте интернет и повторите." : importErrorText(status, code),
+      message: status === 0 ? "Нет связи с сервером. Проверь интернет и попробуй снова." : importErrorText(status, code),
       ...(code ? { code } : {}),
     };
   }
   const parsed = parseImportBody(record);
   if (status >= 200 && status < 300 && parsed) return { kind: "imported", import: parsed };
   if (status >= 200 && status < 300 && !parsed) return { kind: "unavailable", message: UNAVAILABLE_MESSAGE };
-  const serverMessage = typeof record.error === "string" && record.error.trim() ? record.error.trim() : "";
   return {
     kind: "rejected",
-    message: serverMessage || fallbackError || importErrorText(status, code),
+    message: importErrorText(status, code),
     ...(code ? { code } : {}),
   };
-}
-
-export function statusLabel(status: ImportStatus): string {
-  switch (status) {
-    case "queued":
-      return "В очереди на обработку";
-    case "processing":
-      return "Читаем документ";
-    case "completed":
-      return "Документ обработан";
-    case "failed":
-      return "Обработать не удалось";
-  }
-}
-
-export function extractionLabel(status: ExtractionStatus): string {
-  switch (status) {
-    case "parsed":
-      return "Текст распознан полностью";
-    case "partial":
-      return "Часть данных распознана";
-    case "manual_review_required":
-      return "Нужна ручная проверка";
-    case "failed":
-      return "Данные не извлечены";
-  }
-}
-
-export function readinessLabel(readiness: ProfileReadiness): string {
-  switch (readiness) {
-    case "ready":
-      return "Профиль готов к рекомендациям";
-    case "ready_limited":
-      return "Профиль готов частично";
-    case "needs_grade":
-      return "Нужно указать класс";
-    case "needs_clarification":
-      return "Нужно ответить на уточнения";
-    case "insufficient_data":
-      return "Данных недостаточно";
-  }
-}
-
-/** Что делать дальше — показываем только действия, которые действительно существуют. */
-export function readinessActions(readiness: ProfileReadiness): string[] {
-  switch (readiness) {
-    case "ready":
-      return ["Продолжить к уточняющим вопросам", "Проверить распознанные ответы"];
-    case "ready_limited":
-      return ["Ответить на уточняющие вопросы", "Проверить распознанные ответы"];
-    case "needs_grade":
-      return ["Указать класс вручную", "Продолжить с анкетой"];
-    case "needs_clarification":
-      return ["Ответить на 6 уточняющих вопросов", "Продолжить с анкетой"];
-    case "insufficient_data":
-      return ["Пройти анкету заново", "Проверить документ"];
-  }
-}
-
-export function canRetry(current: DiagnosticsImport | null, attempts: number): boolean {
-  if (attempts >= IMPORT_LIMITS.maxRetries) return false;
-  return current?.status === "failed" || current?.extractionStatus === "failed";
 }
 
 export function importPath(importId?: string, action?: "retry"): string {

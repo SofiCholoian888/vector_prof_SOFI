@@ -4,7 +4,9 @@ export type GenerationPresentation =
   | { ok: false; message: string };
 
 const CATALOG_NOTICE = "Рекомендации собраны по каталогу: ответ модели сейчас не использован. Результат сохранён.";
-const JSON_FAILURE = "Не удалось собрать рекомендации. Попробуй ещё раз.";
+export const DEFAULT_GENERATION_ERROR = "Не удалось собрать рекомендации. Попробуй ещё раз.";
+export const GENERATION_RATE_LIMITED = "Сейчас слишком много запросов. Подожди минуту и повтори.";
+export const GENERATION_SESSION_EXPIRED = "Срок действия сессии истёк. Начни диагностику заново.";
 const PROXY_FAILURE = "Сервис рекомендаций временно недоступен. Попробуй ещё раз.";
 const IDEMPOTENCY_CONFLICT = "Этот запрос уже использован с другими ответами. Запусти генерацию ещё раз.";
 const DIAGNOSTIC_REQUIRED = "Сначала заполни диагностику. Повторная генерация не запускалась.";
@@ -56,7 +58,6 @@ export function presentGeneration(
     if (kind === "grade") return { ok: false, message: GRADE_REQUIRED };
     return { ok: false, message: OTHER_CONFLICT };
   }
-  if (status === 429) return { ok: false, message: (body.details && typeof body.details === "object" && (body.details as {code?: unknown}).code === "queue_full") ? "Сейчас «Вектор» помогает сразу многим ребятам. Твои ответы сохранены! Подожди немного — проходить тест заново не нужно." : "Сейчас слишком много запросов. Подожди минуту и повтори." };
-  if (status === 502) return { ok: false, message: JSON_FAILURE };
-  return { ok: false, message: status ? `Не удалось получить рекомендации (${status}).` : JSON_FAILURE };
+  if (status === 429) return { ok: false, message: (body.details && typeof body.details === "object" && (body.details as {code?: unknown}).code === "queue_full") ? "Сейчас «Вектор» помогает сразу многим ребятам. Твои ответы сохранены! Подожди немного — проходить тест заново не нужно." : GENERATION_RATE_LIMITED };
+  return { ok: false, message: DEFAULT_GENERATION_ERROR };
 }

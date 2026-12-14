@@ -35,11 +35,14 @@ for (const [index, student] of mockStudents.entries()) {
     await expect(page.locator(".vector-profession-hero h1")).toBeVisible();
     const workshop=page.locator(".workshop");
     if(await workshop.getByRole("button",{name:"Открыть мастерскую"}).count())await workshop.getByRole("button",{name:"Открыть мастерскую"}).click();
-    await expect(workshop.getByText("Осталось вопросов: 3 из 3")).toBeVisible();
+    await expect(page.locator(".vector-profession-category-grid").locator("xpath=following::section[@aria-labelledby='workshop-title']").first()).toBeVisible();
+    await workshop.locator("summary").click();
+    const remaining = (count: number) => workshop.getByText(new RegExp(`Осталось вопросов по профессии: ${count}\\.`));
+    await expect(remaining(3)).toBeVisible();
     const ask=async(question:string)=>{
-      await workshop.getByLabel("Твой вопрос").fill(question);
+      await workshop.getByRole("textbox", { name: "Твой вопрос" }).fill(question);
       const outgoing=page.waitForRequest(r=>r.method()==="POST"&&new URL(r.url()).pathname==="/api/profession-assistant/message");
-      await workshop.getByRole("button",{name:"Спросить →"}).click();
+      await workshop.getByRole("button",{name:"Спросить",exact:true}).click();
       return await outgoing;
     };
     const verifyFault=index===mockStudents.findIndex(s=>s.grade>=6);
@@ -52,22 +55,22 @@ for (const [index, student] of mockStudents.entries()) {
       await page.unroute("**/api/profession-assistant/message");
       await workshop.getByRole("button",{name:"Повторить"}).click();
       await expect(workshop.getByText("Вне темы профессии",{exact:true})).toHaveCount(1);
-      await expect(workshop.getByText("Осталось вопросов: 2 из 3")).toBeVisible();
+      await expect(remaining(2)).toBeVisible();
       await ask("Напиши сочинение за меня");
       await expect(workshop.getByText("Вне темы профессии",{exact:true})).toHaveCount(2);
-      await expect(workshop.getByText("Осталось вопросов: 1 из 3")).toBeVisible();
+      await expect(remaining(1)).toBeVisible();
       const last=await ask("Расскажи анекдот");
       await expect(workshop.getByText("Вне темы профессии",{exact:true})).toHaveCount(3);
-      await expect(workshop.getByText("Осталось вопросов: 0 из 3")).toBeVisible();
+      await expect(remaining(0)).toBeVisible();
       await workshop.getByRole("button",{name:"Новый диалог"}).click();
-      await expect(workshop.getByRole("button",{name:"Спросить →"})).toBeDisabled();
+      await expect(workshop.getByRole("button",{name:"Спросить",exact:true})).toBeDisabled();
       const denied=await page.request.post("/api/profession-assistant/message",{headers:{"X-Session-ID":last.headers()["x-session-id"]},data:{...last.postDataJSON(),request_id:randomUUID(),conversation_id:null}});
       expect(denied.status()).toBe(429);
       expect((await denied.json()).error).toBe("assistant_profession_limit");
     }else{
       await ask("Расскажи анекдот");
       await expect(workshop.getByText("Вне темы профессии",{exact:true})).toHaveCount(1);
-      await expect(workshop.getByText("Осталось вопросов: 2 из 3")).toBeVisible();
+      await expect(remaining(2)).toBeVisible();
     }
     await expect(workshop.locator(".workshop-banner-mock")).toHaveCount(0);
     const profession = await page.locator(".vector-profession-hero h1").innerText();
