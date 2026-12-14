@@ -239,3 +239,11 @@
   .vector-opportunities-hero { grid-template-columns: minmax(0, 1fr) clamp(56px, 17vw, 75px); gap: 8px; padding: 14px; }
   .vector-opportunities-hero h1 { font-size: clamp(1.2rem, 5.4vw, 1.55rem); }
 }
+
+.vector-profession-hero h1 { font-size: var(--vx-type-title); line-height: var(--vx-line-heading); font-weight: var(--vx-weight-title); }
+.vector-profession-story-card { padding: clamp(16px, 2.2vw, 28px); border-color: var(--vx-line); border-radius: var(--vx-radius); background: var(--vx-surface); }
+.vector-profession-story-card h2, .vector-profession-story .self-guided-card h2 { margin: 0 0 var(--vx-space-3); color: var(--vx-ink); font-size: var(--vx-type-section); line-height: var(--vx-line-heading); font-weight: var(--vx-weight-title); }
+.vector-profession-story-card p, .vector-profession-story .self-guided-card p { color: var(--vx-muted); font-size: var(--vx-type-body); line-height: var(--vx-line-body); font-weight: 400; }
+.vector-profession-story-card p:last-child { margin-bottom: 0; }
+.vector-profession-category strong, .vector-opportunities-grid article h3 { font-size: var(--vx-type-card); line-height: var(--vx-line-heading); font-weight: var(--vx-weight-label); }
+.vector-profession-skill-grid span, .vector-profession-category small, .vector-profession-story-card .vector-profession-note { font-size: var(--vx-type-label); line-height: var(--vx-line-body); }

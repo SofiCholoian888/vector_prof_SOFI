@@ -101,7 +101,6 @@ export function AuthPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [blocked, setBlocked] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [forgotStep, setForgotStep] = useState<"request" | "reset">("request");
   const [resetCode, setResetCode] = useState("");
@@ -122,8 +121,8 @@ export function AuthPanel({
     setMode(next);
     setError("");
     setNotice("");
-    setBlocked(false);
     setPassword("");
+    setShowPassword(false);
     setResetCode("");
     setLoginCode("");
     setLoginByCode(false);
@@ -153,11 +152,7 @@ export function AuthPanel({
       const result = await login({ email, password });
       onAuthenticated(result.user);
     } catch (caught) {
-      const apiError = isAccountApiError(caught) ? caught : null;
-      if (apiError?.code === "registration_not_configured" || apiError?.code === "feature_disabled") {
-        setBlocked(true);
-      }
-      setError(accountErrorMessage(caught));
+      setError(accountErrorMessage(caught, "Не удалось войти. Попробуй ещё раз позже."));
     } finally {
       setBusy(false);
     }
@@ -175,7 +170,7 @@ export function AuthPanel({
     try {
       await requestLoginCode({ email });
       setLoginByCode(true);
-      setNotice("Если для этого адреса включён вход, код уже отправлен. Проверь входящие и папку «Спам».");
+      setNotice("Если код отправлен, он придёт на почту. Проверь также папку «Спам».");
     } catch (caught) {
       setError(accountErrorMessage(caught));
     } finally {
@@ -220,14 +215,9 @@ export function AuthPanel({
       onRegistered?.(email);
       // The backend answers registration with an account-existence-neutral
       // message, so nothing here may claim that a new account was created.
-      setNotice(
-        "Запрос принят. Если регистрация сейчас включена на сервере, на этот адрес придёт код подтверждения — проверь входящие и папку «Спам»."
-      );
+      setNotice("Проверь почту. Для подтверждения понадобится код из письма.");
     } catch (caught) {
-      if (isAccountApiError(caught) && (caught.code === "registration_not_configured" || caught.code === "feature_disabled")) {
-        setBlocked(true);
-      }
-      setError(accountErrorMessage(caught));
+      setError(accountErrorMessage(caught, "Не удалось создать аккаунт. Попробуй ещё раз позже."));
     } finally {
       setBusy(false);
     }
@@ -276,7 +266,7 @@ export function AuthPanel({
     setBusy(true);
     try {
       await resetPassword({ email, code: resetCode, password });
-      setNotice("Пароль изменён, прежние сессии на других устройствах завершены. Теперь войди с новым паролем.");
+      setNotice("Пароль изменён. Войди с новым паролем.");
       setPassword("");
       setResetCode("");
       setForgotStep("request");
@@ -291,7 +281,6 @@ export function AuthPanel({
   return (
     <section className="account-auth" aria-labelledby="account-auth-title">
       <div className="account-auth-art">
-        <div className="account-art-copy"><strong>Твой маршрут всегда с тобой</strong><p>Сохраняй открытия и возвращайся к ним.</p></div>
         <div className="account-art-pair" aria-hidden="true"><Image src="/assets/mascots/snegurochka/snegurochka_lie_laptop.png" alt="" {...imageSize("/assets/mascots/snegurochka/snegurochka_lie_laptop.png")} sizes="215px" />
         <Image src="/assets/mascots/leshii/leshii_wave_left.png" alt="" {...imageSize("/assets/mascots/leshii/leshii_wave_left.png")} sizes="215px" /></div>
       </div>
@@ -301,18 +290,9 @@ export function AuthPanel({
             ✕
           </button>
         )}
-        <span className="eyebrow">ЛИЧНЫЙ КАБИНЕТ · ВЕКТОР</span>
         <h1 id="account-auth-title">
           {mode === "login" ? "Вход в аккаунт" : mode === "register" ? "Создать аккаунт" : "Восстановление доступа"}
         </h1>
-        <p className="account-auth-lead">
-          {mode === "login"
-            ? "Войди, чтобы вернуться к своим диагностикам, рекомендациям и маршруту с любого устройства."
-            : mode === "register"
-              ? "Аккаунт сохраняет результаты диагностики. Без входа анонимная сессия живёт 7 дней."
-              : "Пришлём одноразовый код на почту. Он действует ограниченное время."}
-        </p>
-
         {reason && mode === "login" && <div className="account-hint">{reason}</div>}
 
         <div className="account-tabs" role="tablist" aria-label="Способ входа" onKeyDown={event => {
@@ -357,8 +337,8 @@ export function AuthPanel({
               inputMode="email"
               disabled={busy}
             />
-            <label className="account-field" htmlFor="account-login-password">
-              <span>Пароль</span>
+            <div className="account-field">
+              <label htmlFor="account-login-password">Пароль</label>
               <span className="account-field-row">
                 <input
                   id="account-login-password"
@@ -379,7 +359,7 @@ export function AuthPanel({
                   {showPassword ? "Скрыть" : "Показать"}
                 </button>
               </span>
-            </label>
+            </div>
             <div className="account-auth-actions">
               <button type="submit" className="pill primary" disabled={busy}>
                 {busy ? "Проверяем…" : "Войти"}
@@ -424,10 +404,9 @@ export function AuthPanel({
               placeholder="student@example.ru"
               inputMode="email"
               disabled={busy}
-              hint="На этот адрес придёт код подтверждения."
             />
-            <label className="account-field" htmlFor="account-register-password">
-              <span>Пароль</span>
+            <div className="account-field">
+              <label htmlFor="account-register-password">Пароль</label>
               <span className="account-field-row">
                 <input
                   id="account-register-password"
@@ -435,6 +414,7 @@ export function AuthPanel({
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="new-password"
+                  aria-describedby="account-register-password-help"
                   disabled={busy}
                   required
                 />
@@ -447,13 +427,12 @@ export function AuthPanel({
                   {showPassword ? "Скрыть" : "Показать"}
                 </button>
               </span>
-              <small className={password && passwordProblem ? "account-field-warning" : undefined}>
-                {password && passwordProblem ? passwordProblem : `От ${PASSWORD_MIN} до 128 символов. Не используй пароль от других сервисов.`}
-              </small>
-            </label>
+              <small id="account-register-password-help">От 10 символов. Не используй пароль от других сервисов</small>
+            </div>
             <p className="account-legal">
               Регистрируясь, ты соглашаешься с правилами обработки данных. Если тебе меньше 14 лет, попроси взрослого помочь.
             </p>
+            {error && <p className="account-error" role="alert">{error}</p>}
             <div className="account-auth-actions">
               <button type="submit" className="pill primary" disabled={busy}>
                 {busy ? "Создаём…" : "Зарегистрироваться"}
@@ -474,7 +453,6 @@ export function AuthPanel({
               placeholder="student@example.ru"
               inputMode="email"
               disabled={busy}
-              hint="Ответ не раскрывает, есть ли такой аккаунт."
             />
             {forgotStep === "request" ? (
               <div className="account-auth-actions">
@@ -534,14 +512,9 @@ export function AuthPanel({
             </button>
           </div>
         )}
-        {error && (
+        {error && mode !== "register" && (
           <p className="account-error" role="alert">
             {error}
-          </p>
-        )}
-        {blocked && (
-          <p className="account-hint">
-            Регистрация сейчас недоступна. Если у тебя уже есть аккаунт, открой вкладку «Вход».
           </p>
         )}
         </div>
@@ -603,7 +576,7 @@ export function CodePanel({
         onDone({ email });
       } else {
         await resetPassword({ email, code, password });
-        setNotice("Пароль изменён. Все прежние сессии на других устройствах завершены — войди заново.");
+        setNotice("Пароль изменён. Войди с новым паролем.");
         onDone({ email });
       }
     } catch (caught) {

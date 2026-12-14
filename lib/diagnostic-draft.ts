@@ -36,3 +36,29 @@ export function writeDiagnosticDraft(storage: Storage, draft: DiagnosticDraft | 
     else storage.removeItem(KEY);
   } catch { /* Диагностика работает и при недоступном хранилище браузера. */ }
 }
+
+export type ImportDraft = {
+  sessionId: string;
+  importId: string;
+  clarification?: NonNullable<DiagnosticDraft["clarification"]>;
+};
+
+const IMPORT_KEY = "vector-import-draft";
+
+export function readImportDraft(storage: Storage, sessionId: string): ImportDraft | null {
+  try {
+    const saved = JSON.parse(storage.getItem(IMPORT_KEY) || "null");
+    const draft = saved?.draft;
+    if (!saved || !Number.isInteger(saved.savedAt) || Date.now() - saved.savedAt > EXPIRES_AFTER ||
+      !draft || draft.sessionId !== sessionId || typeof draft.importId !== "string") return null;
+    if (draft.clarification && (typeof draft.clarification.questionId !== "string" || !savedAnswers(draft.clarification.answers))) return null;
+    return draft;
+  } catch { return null; }
+}
+
+export function writeImportDraft(storage: Storage, draft: ImportDraft | null): void {
+  try {
+    if (draft) storage.setItem(IMPORT_KEY, JSON.stringify({ savedAt: Date.now(), draft }));
+    else storage.removeItem(IMPORT_KEY);
+  } catch { /* The parser and ownership checks still run without sessionStorage. */ }
+}

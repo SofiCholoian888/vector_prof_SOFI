@@ -18,3 +18,21 @@
   --vx-gutter: clamp(16px, 3.2vw, 48px);
   --vx-font: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+
+:root {
+  --vx-space-2: 8px;
+  --vx-space-3: 12px;
+  --vx-space-4: 16px;
+  --vx-space-6: 24px;
+  --vx-space-8: 32px;
+  --vx-type-title: clamp(1.75rem, 3.2vw, 2.5rem);
+  --vx-type-section: clamp(1.3rem, 2.3vw, 1.75rem);
+  --vx-type-card: clamp(1.125rem, 1.65vw, 1.25rem);
+  --vx-type-body: clamp(1rem, 1.45vw, 1.125rem);
+  --vx-type-label: .9375rem;
+  --vx-type-caption: .8125rem;
+  --vx-weight-title: 700;
+  --vx-weight-label: 600;
+  --vx-line-heading: 1.2;
+  --vx-line-body: 1.55;
+}

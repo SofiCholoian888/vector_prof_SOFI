@@ -21,3 +21,20 @@ for (const width of [320,375,390,430,768,1024,1280,1440,1920]) {
     await expect(page.getByRole("heading", { name: "Как хочешь начать?" })).toBeVisible();
   });
 }
+
+test("Справка меняет карту пути по классу с клавиатуры", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/how-it-works");
+  const map = page.locator("#route");
+  const younger = map.getByRole("radio", { name: "1–4 классы" });
+  await expect(younger).toBeChecked();
+  await expect(map.getByRole("heading", { name: "Открой подходящие направления" })).toBeVisible();
+  await younger.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(map.getByRole("radio", { name: "9–11 классы" })).toBeChecked();
+  await expect(map.getByRole("heading", { name: "Открой профессиональные гипотезы" })).toBeVisible();
+  await expect(map.getByText("Подбери кружки, курсы и программы в колледжах и вузах.")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.getByRole("link", { name: "Выбрать свой класс →" }).click();
+  await expect(page).toHaveURL(/#ages$/);
+});

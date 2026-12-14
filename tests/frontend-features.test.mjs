@@ -115,14 +115,20 @@ test("FE-02: отсутствие эндпоинта импорта не выд�
   assert.equal(importPath("imp-1", "retry"), "/api/diagnostics/import/imp-1/retry");
   assert.equal(canRetry({ importId: "i", status: "failed", extractionStatus: "failed", profileReadiness: "insufficient_data" }, 0), true);
   assert.equal(canRetry({ importId: "i", status: "failed", extractionStatus: "failed", profileReadiness: "insufficient_data" }, 2), false);
+
+  const error = readImportResponse(422, {error:"Диагностика PostgreSQL", details:{code:"grade_conflict"}});
+  assert.equal(error.kind, "rejected");
+  assert.doesNotMatch(error.message, /PostgreSQL/);
+  const ready = parseImportBody({ importId: "i", status: "completed", confirmedGrade: 9, extractionStatus: "partial", profileReadiness: "ready" });
+  assert.equal(ready?.confirmedGrade, 9);
 });
 
 // ---- FE-05 / FE-06 ------------------------------------------------------
 
 test("FE-05: пять рекомендованных вопросов и свой ввод без выдуманных фактов", () => {
-  const questions = suggestedQuestions("Инженер-конструктор");
+  const questions = suggestedQuestions();
   assert.equal(questions.length, 5);
-  assert.ok(questions.every((item) => item.includes("Инженер-конструктор")));
+  assert.ok(questions.every((item) => item.endsWith("?")));
 
   const facts = { professionId: "prof_007", professionName: "Инженер", whatDoes: "Проектирует детали.", skills: ["черчение", "физика"] };
   assert.equal(mockAnswer(facts, "Какие навыки нужны?", 0).status, "success");
@@ -166,7 +172,7 @@ test("FE-06: контракт мастерской — валидация воп
   assert.equal(workshopError(502).retry, true);
   assert.match(workshopError(503).message, /временно недоступна/);
   assert.equal(workshopError(503).retry, true);
-  assert.match(workshopError(409, "request_id_conflict").message, /Повторить/);
+  assert.match(workshopError(409, "request_id_conflict").message, /Попробуй снова/);
 
   const parsed = parseMessageResponse({
     conversation_id: "33333333-3333-4333-8333-333333333333",
@@ -182,10 +188,10 @@ test("FE-06: контракт мастерской — валидация воп
 test("FE-05/FE-06: история не смешивается между профессиями и не уходит в браузер", () => {
   assert.match(workshop, /useEffect\(\(\) => \{\s*\n\s*setConversationId\(null\)/);
   assert.doesNotMatch(workshop, /outcome\.status\s*===\s*503/);
-  assert.match(workshop, /process\.env\.NODE_ENV !== "production" && !allowLive/);
-  assert.match(workshop, /\[professionId, allowLive, prototypeAllowed, sessionId, authenticated\]/);
+  assert.doesNotMatch(workshop, /mockAnswer|prototypeAllowed/);
+  assert.match(workshop, /\[professionId, sessionId, authenticated\]/);
   assert.match(workshop, /fetchWorkshopQuota/);
-  assert.match(workshop, /busy \|\| exhausted/);
+  assert.match(workshop, /sending\.current \|\| exhausted/);
   assert.match(workshop, /lastRequest\.current/);
   assert.match(workshop, /requestId/);
   assert.doesNotMatch(workshop, /localStorage/);
@@ -195,9 +201,8 @@ test("FE-05/FE-06: история не смешивается между про�
   assert.match(workshop, /Формируем ответ/);
   assert.match(workshop, /workshop-suggestions/);
   assert.match(workshop, /message\.sources/);
-  assert.match(workshop, /Прототип на mock-данных/);
   assert.match(page, /<WorkshopChat/);
-  assert.match(page, /allowLive=\{true\}/);
+  assert.ok(page.indexOf("<WorkshopChat") > page.indexOf('className="vector-profession-category-grid"'));
 });
 
 // ---- FE-03 / FE-04 ------------------------------------------------------
@@ -210,7 +215,7 @@ test("FE-03: авторизация, коды и восстановление п
   }
   assert.match(auth, /forgotPassword|resetPassword/);
   assert.match(e2e, /Регистрация/);
-  assert.match(e2e, /verificationCode\(email\)/);
+  assert.match(e2e, /accountCode\(email, "verify"\)/);
   assert.match(e2e, /Вход в аккаунт/);
   assert.match(page, /href="\/account"/);
 });
@@ -271,10 +276,10 @@ test("FE-05/06: анонимный доступ и лимиты примероч
   // В клиенте нет сообщения «только для авторизованных».
   assert.doesNotMatch(workshop, /только для авторизованн/i);
   assert.doesNotMatch(workshop, /Мастерская работает для подтверждённого аккаунта/);
-  assert.match(workshop, /Вход не обязателен/);
+  assert.match(workshop, /questionAllowance\(false\)\.label/);
   // Примерочная сохраняет контекст профессии при обновлении интерфейса.
-  assert.match(workshop, /ПРОФЕССИОНАЛЬНАЯ ПРИМЕРОЧНАЯ/);
-  assert.match(workshop, /Спросить о профессии «\{professionName/);
+  assert.match(workshop, /Мастерская профессий/);
+  assert.match(workshop, /Спроси о профессии «\{professionName/);
   assert.doesNotMatch(workshop, /Sofi/);
   assert.match(page, /authenticated=\{signedIn\}/);
 });
@@ -294,7 +299,7 @@ test("FE-06: внешние источники помечаются как не�
   assert.equal(workshopSource({ id: "x", title: "x", url: "https://user:pass@example.edu", accessed_at: "2026-11-29", verified: false }).url, undefined);
   // Каталожный источник остаётся без ссылки и без пометки «не проверено».
   assert.equal(workshopSource({ id: "prof_007", title: "Каталог Вектора: Инженер" }).url, undefined);
-  assert.match(workshop, /Внешний источник, не проверено/);
+  assert.match(workshop, /Внешний источник · непроверен/);
 });
 
 // ---- FE-12: самостоятельные пробы ---------------------------------------

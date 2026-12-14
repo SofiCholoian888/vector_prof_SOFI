@@ -128,8 +128,8 @@ const RUSSIAN_FALLBACKS: Record<AccountErrorCode, string> = {
   session_expired: "Сессия истекла. Войди в аккаунт заново.",
   rate_limited: "Слишком много попыток. Попробуй позже.",
   registration_not_configured:
-    "Регистрация пока недоступна: на сервере не включены обязательные настройки. Попробуй позже или обратись к администратору.",
-  feature_disabled: "Действие пока недоступно: функция выключена на сервере.",
+    "Не удалось создать аккаунт. Попробуй ещё раз позже.",
+  feature_disabled: "Действие пока недоступно. Попробуй позже.",
   not_authenticated: "Нужно войти в аккаунт.",
   invalid_credentials: "Неверный email или пароль.",
   invalid_code: "Код неверный или уже использован.",
@@ -137,7 +137,7 @@ const RUSSIAN_FALLBACKS: Record<AccountErrorCode, string> = {
   too_many_attempts: "Слишком много неверных попыток. Запроси новый код.",
   validation: "Проверь заполненные поля.",
   conflict: "Данные изменились. Обнови страницу и повтори.",
-  server: "На сервере произошла ошибка. Попробуй позже.",
+  server: "Не удалось выполнить действие. Попробуй позже.",
   unknown: "Не удалось выполнить действие.",
 };
 
@@ -191,10 +191,10 @@ export function isAccountApiError(value: unknown): value is AccountApiError {
   return value instanceof AccountApiError;
 }
 
-export function accountErrorMessage(error: unknown): string {
-  if (isAccountApiError(error)) return error.message;
-  if (error instanceof Error && error.message) return error.message;
-  return RUSSIAN_FALLBACKS.unknown;
+export function accountErrorMessage(error: unknown, fallback = RUSSIAN_FALLBACKS.unknown): string {
+  if (!isAccountApiError(error)) return fallback;
+  if (["feature_disabled", "server", "unknown"].includes(error.code)) return fallback;
+  return RUSSIAN_FALLBACKS[error.code];
 }
 
 /** Server text never lands in the UI as-is: it is mapped to a stable RU message. */
@@ -257,13 +257,10 @@ async function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
   }
   if (!response.ok) {
     const code = codeFromPayload(response.status, payload);
-    const serverMessage = typeof payload.error === "string" ? payload.error : "";
-    // Short Russian sentences from the backend are safe to show; raw codes are not.
-    const showServer = serverMessage && /[а-яё]/i.test(serverMessage) && serverMessage.length < 300;
     throw new AccountApiError({
       code,
       status: response.status,
-      message: showServer ? serverMessage : RUSSIAN_FALLBACKS[code],
+      message: RUSSIAN_FALLBACKS[code],
       details: payload.details,
       retryAfterMs: retryAfterMs(response, payload),
     });

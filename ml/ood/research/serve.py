@@ -7,9 +7,10 @@ import logging
 import math
 import re
 import os
+import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Thread
 from time import perf_counter
 
 import joblib
@@ -26,6 +27,7 @@ MAX_BODY = 65536
 
 class OodHTTPServer(ThreadingHTTPServer):
     request_queue_size = 32
+    daemon_threads = False
     # Bound connection threads independently of the eight inference slots.
     # No extra worker or provider capacity is provisioned.
     def __init__(self,*args,**kwargs):
@@ -178,4 +180,10 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     classifier = Classifier(args.artifact)
     server = OodHTTPServer((args.host, args.port), make_handler(classifier, secret, BoundedSemaphore(8)))
-    server.serve_forever()
+    def shutdown(_signum, _frame):
+        Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, shutdown)
+    signal.signal(signal.SIGINT, shutdown)
+    with server:
+        server.serve_forever()

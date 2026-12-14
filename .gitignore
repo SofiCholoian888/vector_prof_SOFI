@@ -13,3 +13,11 @@ node_modules/
 
 # Локальные прогоны аудита гипотез (JSONL с ответами мок-учеников)
 /.audit/
+
+# Deployment secrets, libpq profiles and recovery artifacts.
+.env
+.env.*.local
+.pgpass
+pg_service.conf
+*.dump
+*.dump.age

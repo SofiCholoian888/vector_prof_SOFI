@@ -17,7 +17,7 @@ export default function GenerationStatus({ busy, queue, error, onRetry }: {
 
   return (
     <section className="vector-analysis-screen" aria-labelledby="generation-title">
-      <div className="work-card">
+      <div className="vector-analysis-copy">
         <h1 id="generation-title">{busy ? "Подбираем твой маршрут" : "Подбор маршрута приостановлен"}</h1>
         {busy ? (
           <>

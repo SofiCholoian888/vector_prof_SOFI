@@ -1,19 +1,41 @@
-name: Published frontend navigation (synthetic API)
+name: Navigation regression and deployment smoke
 on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'lib/**'
+      - 'e2e/navigation*.ts'
+      - 'playwright.live.config.ts'
+      - '.github/workflows/live-navigation.yml'
   push:
     branches: [main]
     paths:
       - 'app/**'
-      - 'e2e/navigation.spec.ts'
+      - 'lib/**'
+      - 'e2e/navigation*.ts'
       - 'playwright.live.config.ts'
       - '.github/workflows/live-navigation.yml'
   workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'HTTPS origin of the authorized deployment. Empty runs against the checkout.'
+        required: false
+        type: string
+      target_sha:
+        description: 'Exact deployed SHA matching this workflow checkout.'
+        required: false
+        type: string
+
 permissions:
   contents: read
+
 jobs:
   live-navigation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
+    env:
+      VECTOR_NAVIGATION_URL: ${{ inputs.target_url }}
+      VECTOR_TARGET_SHA: ${{ inputs.target_sha }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -22,16 +44,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install chromium
-      - name: Public read-only status
+      - name: Build this checkout
+        if: inputs.target_url == ''
+        run: npm run build
+      - name: Confirm the published revision and public API reads
+        if: inputs.target_url != ''
         run: |
           node --input-type=module <<'JS'
-          const base = 'https://vectorprof-production.up.railway.app';
-          for (const path of ['/', '/api/health', '/api/demo/students']) {
-            const r = await fetch(base + path, { signal: AbortSignal.timeout(15000), redirect: 'error' });
-            console.log(JSON.stringify({ path, status: r.status, ok: r.ok }));
-            if (!r.ok) process.exitCode = 1;
-            await r.body?.cancel();
+          import assert from 'node:assert/strict';
+          const target = new URL(process.env.VECTOR_NAVIGATION_URL);
+          assert.equal(target.protocol, 'https:');
+          assert.ok(!target.username && !target.password && !target.search && !target.hash && target.pathname === '/');
+          assert.match(process.env.VECTOR_TARGET_SHA ?? '', /^[0-9a-f]{40}$/);
+          assert.equal(process.env.VECTOR_TARGET_SHA, process.env.GITHUB_SHA);
+          for (const [path, check] of [
+            ['/', async r => (r.headers.get('content-type') ?? '').includes('text/html')],
+            ['/api/health', async r => { const p = await r.json(); return p.database === 'connected' && p.revision === process.env.VECTOR_TARGET_SHA; }],
+            ['/api/demo/students', async r => { const p = await r.json(); return p.count === 15 && p.data?.length === 15; }],
+          ]) {
+            const response = await fetch(new URL(path, target), {signal: AbortSignal.timeout(15000), redirect: 'error'});
+            assert.ok(response.ok && await check(response), 'Deployment smoke failed for ' + path);
+            await response.body?.cancel().catch(() => {});
+            console.log(path, response.status);
           }
           JS
-      - name: Browser navigation against published assets (no live API calls)
+      - name: Browser navigation with synthetic API
         run: npx playwright test -c playwright.live.config.ts

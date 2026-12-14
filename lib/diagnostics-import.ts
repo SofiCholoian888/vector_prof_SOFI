@@ -211,7 +211,8 @@ export function readImportResponse(status: number, body: unknown, fallbackError?
   // 5xx без кода — это сбой или ещё не развёрнутый маршрут, а не ошибка в файле.
   if (status >= 500) return { kind: "unavailable", message: UNAVAILABLE_MESSAGE };
   const record = asRecord(body);
-  const code = typeof record?.code === "string" ? record.code : undefined;
+  const detailCode = asRecord(record?.details)?.code;
+  const code = typeof detailCode === "string" ? detailCode : undefined;
   if (!record) {
     if (status >= 200 && status < 300) return { kind: "unavailable", message: UNAVAILABLE_MESSAGE };
     return {
@@ -223,10 +224,9 @@ export function readImportResponse(status: number, body: unknown, fallbackError?
   const parsed = parseImportBody(record);
   if (status >= 200 && status < 300 && parsed) return { kind: "imported", import: parsed };
   if (status >= 200 && status < 300 && !parsed) return { kind: "unavailable", message: UNAVAILABLE_MESSAGE };
-  const serverMessage = typeof record.error === "string" && record.error.trim() ? record.error.trim() : "";
   return {
     kind: "rejected",
-    message: serverMessage || fallbackError || importErrorText(status, code),
+    message: importErrorText(status, code),
     ...(code ? { code } : {}),
   };
 }

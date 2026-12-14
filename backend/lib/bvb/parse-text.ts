@@ -13,6 +13,7 @@ import type { PdfTextItem } from "./pdf-document.ts";
 export type TextExtraction = {
   assessmentType: "Мои интересы" | "Мой профиль" | "unknown";
   recognized: boolean;
+  schoolGrade: number | null;
   environments: Partial<Record<EnvironmentKey, number>>;
   interests: Partial<Record<InterestKey, number>>;
   recommendedEnvironments: EnvironmentKey[];
@@ -50,6 +51,7 @@ export function extractTextFields(items: PdfTextItem[]): TextExtraction {
   return {
     assessmentType,
     recognized,
+    schoolGrade: readExplicitSchoolGrade(lines.map(line => line.text)),
     environments,
     interests,
     recommendedEnvironments,
@@ -58,6 +60,18 @@ export function extractTextFields(items: PdfTextItem[]): TextExtraction {
     ugsn: extractUgsn(lines),
     additionalEducation: extractAdditionalEducation(lines),
   };
+}
+
+/** Read a labelled field. Recommendations (e.g. «универсальный класс») and file names are irrelevant. */
+export function readExplicitSchoolGrade(lines: string[]): number | null {
+  const grades = new Set<number>();
+  for (const line of lines) {
+    const match = line.normalize("NFKC").trim().match(
+      /^класс(?:\s+(?:обучения|ученика))?\s*[:：]\s*(1[01]|[1-9])(?:\s*(?:[-‑]?(?:й|ый)|«[а-яё]»|[а-яё]))?\s*$/iu,
+    );
+    if (match) grades.add(Number(match[1]));
+  }
+  return grades.size === 1 ? [...grades][0] : null;
 }
 
 type Line = { text: string; x: number; y: number; page: number };

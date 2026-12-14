@@ -23,12 +23,13 @@ test("register, verify, login, reload and logout stay on the same account", asyn
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Регистрация" })).toBeFocused();
   await expect(page.getByRole("tabpanel", { name: "Регистрация" })).toBeVisible();
+  await expect(page.getByText("От 10 символов. Не используй пароль от других сервисов")).toBeVisible();
   await page.locator("#account-register-email").fill(email);
   await page.locator("#account-register-password").fill(password);
   await page.getByRole("button", { name: "Зарегистрироваться" }).click();
-  await expect(page.getByText("Запрос принят")).toBeVisible();
+  await expect(page.getByText("Проверь почту. Для подтверждения понадобится код из письма.")).toBeVisible();
   await page.getByRole("button", { name: "Ввести код подтверждения →" }).click();
-  await page.locator("#account-code").fill(verificationCode(email));
+  await page.locator("#account-code").fill(accountCode(email, "verify"));
   await page.getByRole("button", { name: "Подтвердить" }).click();
   await expect(page.getByRole("heading", { name: "Вход в аккаунт" })).toBeVisible();
   await page.locator("#account-login-email").fill(email);
@@ -51,13 +52,25 @@ test("register, verify, login, reload and logout stay on the same account", asyn
   expect(logout.status).toBe(403);
   await page.getByRole("button", { name: "Выйти из аккаунта" }).click();
   await expect(page.getByRole("heading", { name: "Вход в аккаунт" })).toBeVisible();
+  await page.getByRole("tab", { name: "Забыл пароль" }).click();
+  await page.locator("#account-forgot-email").fill(email);
+  await page.getByRole("button", { name: "Отправить код", exact: true }).click();
+  await expect(page.locator("#account-reset-code")).toBeVisible();
+  await page.locator("#account-reset-code").fill(accountCode(email, "reset"));
+  await page.locator("#account-forgot-password").fill("new-password-for-vector");
+  await page.getByRole("button", { name: "Изменить пароль" }).click();
+  await expect(page.getByRole("heading", { name: "Вход в аккаунт" })).toBeVisible();
+  await page.locator("#account-login-email").fill(email);
+  await page.locator("#account-login-password").fill("new-password-for-vector");
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page.getByRole("heading", { name: new RegExp(email.split("@")[0]) })).toBeVisible();
 });
 
 test("password recovery signs out the previous device and accepts the new password", async ({ page, browser, baseURL }) => {
   const email = `recovery-${Date.now()}@example.test`;
   const newPassword = "new-correct-horse-battery";
   expect((await page.request.post("/api/auth/register", { data: { email, password } })).status()).toBe(202);
-  expect((await page.request.post("/api/auth/verify", { data: { email, code: verificationCode(email) } })).ok()).toBe(true);
+  expect((await page.request.post("/api/auth/verify", { data: { email, code: accountCode(email, "verify") } })).ok()).toBe(true);
 
   const previousDevice = await browser.newContext({ baseURL });
   try {
@@ -103,7 +116,7 @@ test("accounts do not see each other and the catalog API stays on the freeze", a
     const registered = await context.post("http://127.0.0.1:3100/api/auth/register", { data: { email, password } });
     expect(registered.status()).toBe(202);
     const verified = await context.post("http://127.0.0.1:3100/api/auth/verify", {
-      data: { email, code: verificationCode(email) },
+      data: { email, code: accountCode(email, "verify") },
     });
     expect(verified.status()).toBe(200);
     const login = await context.post("http://127.0.0.1:3100/api/auth/login", { data: { email, password } });
@@ -124,4 +137,18 @@ test("accounts do not see each other and the catalog API stays on the freeze", a
   expect(anonymous.status()).toBe(401);
   await first.dispose();
   await second.dispose();
+});
+
+test("a registration outage keeps server diagnostics out of the form", async ({ page }) => {
+  await page.route("**/api/auth/register", route => route.fulfill({ status: 503, json: {
+    error: "registration_not_configured", details: { reason: "Отсутствуют таблицы PostgreSQL" },
+  } }));
+  await page.goto("/account");
+  await page.getByRole("tab", { name: "Регистрация" }).click();
+  await page.locator("#account-register-email").fill("test@example.test");
+  await page.locator("#account-register-password").fill(password);
+  await page.getByRole("button", { name: "Зарегистрироваться" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Регистрация" }).getByRole("alert"))
+    .toHaveText("Не удалось создать аккаунт. Попробуй ещё раз позже.");
+  await expect(page.getByText(/PostgreSQL|registration_not_configured|Ввести код подтверждения/)).toHaveCount(0);
 });
