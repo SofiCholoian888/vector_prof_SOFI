@@ -1054,3 +1054,66 @@ test("a real database client commits one keyed recommendation and replays it", a
     await pool.end();
   }
 });
+
+test("queued demo profiles survive an empty model reply without external services", async () => {
+  const { getMockStudents } = await import("../lib/catalog-data.ts");
+  const { runSofiPipeline } = await import("../lib/sofi-pipeline.ts");
+  const pool = await openStand();
+  const env = { ...process.env };
+  try {
+    // Force local retrieval even on a developer machine with a configured gateway.
+    delete process.env.AI_API_KEY;
+    delete process.env.LLM_API_KEY;
+    for (const student of getMockStudents()) {
+      const sessionId = id(String(3000 + student.student_id).padStart(12, "0"));
+      const requestId = id(String(4000 + student.student_id).padStart(12, "0"));
+      await session(pool, sessionId);
+      await pool.query("INSERT INTO profiles (session_id, school_grade, municipality) VALUES ($1, $2, $3)",
+        [sessionId, student.grade, student.city]);
+      const row = await pool.query("INSERT INTO diagnostics (session_id) VALUES ($1) RETURNING id", [sessionId]);
+      for (const [questionId, answer] of Object.entries(student.answers)) {
+        await pool.query(
+          "INSERT INTO diagnostic_answers (diagnostic_id, question_id, answer, questionnaire) VALUES ($1, $2, $3::jsonb, $4)",
+          [row.rows[0].id, questionId, JSON.stringify(answer), student.questionnaire_name]
+        );
+      }
+      let calls = 0;
+      const deps = {
+        query: pool.query.bind(pool), connect: () => pool.connect(), modelName: "stub",
+        pipeline: input => runSofiPipeline(input, {
+          retrievalOnly: student.grade <= 5,
+          client: { async chat() {
+            calls++;
+            return { latencyMs: 1, text: JSON.stringify({
+              schema_version: "1.0.0", status: "no_match", summary: "Уточни ответы.",
+              hypotheses: [], industries: [], next_step: "Расскажи о своих интересах.", warnings: [],
+              ...(student.grade >= 9 ? { path_note: "" } : {}),
+            }) };
+          } },
+        }),
+      };
+      const queued = await executeGenerate({ sessionId, body: {}, idempotencyKey: requestId, queueEnabled: true, deps });
+      assert.equal(queued.status, 202);
+      assert.equal(await runGenerationOnce(deps), true);
+      const saved = await pool.query(
+        `SELECT j.status, j.error_code, r.id, r.hypotheses FROM generation_jobs j
+         LEFT JOIN recommendations r ON r.generation_job_id = j.id WHERE j.session_id = $1`, [sessionId]);
+      assert.equal(saved.rows.length, 1);
+      const result = saved.rows[0];
+      if (student.student_id === 11) {
+        assert.equal(calls, 0);
+        assert.equal(result.status, "failed");
+        assert.equal(result.error_code, "low_signal");
+        assert.equal(result.id, null);
+      } else {
+        assert.equal(calls, student.grade <= 5 ? 0 : 2);
+        assert.equal(result.status, "completed");
+        assert.ok(result.id);
+        assert.equal(result.hypotheses.length, student.grade <= 5 ? 0 : 5);
+      }
+    }
+  } finally {
+    for (const key of ["AI_API_KEY", "LLM_API_KEY"]) if (env[key] !== undefined) process.env[key] = env[key];
+    await pool.end();
+  }
+});
