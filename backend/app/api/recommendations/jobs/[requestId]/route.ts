@@ -108,6 +108,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }
     const saved = await loadOwnedRecommendation(query, recommendationId, session.sessionId);
     if (!saved) return jsonError("Generation job not found", 404);
+    if (saved.empty_senior) {
+      return jsonError("Incomplete recommendation", 502, {
+        requestId: job.clientRequestId, jobStatus: "failed", errorCode: "incomplete_result",
+      });
+    }
     if (job.status !== "completed") {
       await recoverInactiveGenerationJob(query, {
         jobId: job.id,

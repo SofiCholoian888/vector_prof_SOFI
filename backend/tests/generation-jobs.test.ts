@@ -251,7 +251,7 @@ function createWorld() {
         summary: "Рекомендация собрана",
         next_step: "Посмотри направление",
         warnings: pipelineMode?.mode === "retrieval_only" ? ["llm_fallback_used"] : [],
-        hypotheses: [],
+        hypotheses: [{ profession_id: "prof_004", name: "Инженер", why: "Интерес к технике", match_strength: "moderate", evidence_refs: ["A1"] }],
         generation: pipelineMode,
       };
     },
@@ -837,4 +837,24 @@ test("a pipeline error after a lost lease does not fail the new owner", async ()
   assert.equal(world.jobs()[0].status, "running");
   assert.equal(world.jobs()[0].locked_by, "worker-b");
   assert.equal(world.jobs()[0].error_code ?? null, null);
+});
+
+test("empty or invisible grade 6–11 output never inserts or completes a job", async () => {
+  for (const [status, code] of [["low_signal", "low_signal"], ["no_match", "no_match"], ["ok", "incomplete_result"], ["fallback", "pipeline_failed"]]) {
+    const world = createWorld();
+    world.deps.pipeline = async input => {
+      assert.equal(input.requestId, REQUEST_ID);
+      return {
+        status, summary: "Пусто",
+        hypotheses: status === "ok" ? [{ profession_id: "prof_404", why: "Нет в каталоге" }] : [],
+        warnings: status === "fallback" ? ["retrieval_unavailable"] : [],
+      };
+    };
+    const outcome = await executeGenerate({ sessionId: SESSION_A, body: {}, idempotencyKey: REQUEST_ID, deps: world.deps });
+    assert.equal(outcome.ok, false);
+    assert.equal(world.jobs()[0].status, "failed");
+    assert.equal(world.jobs()[0].error_code, code);
+    assert.equal(world.recommendations().length, 0);
+    assert.equal(world.sqlLog.some(sql => sql.includes("INSERT INTO recommendations")), false);
+  }
 });

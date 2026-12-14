@@ -16,6 +16,7 @@ import { savedRecommendationBody, sofiPublicFields } from "./recommendation-view
 import {
   CLARIFICATION_VERSION_SQL,
   DIAGNOSTIC_VERSION_SQL,
+  EMPTY_SENIOR_SQL,
   TRACK_SQL,
   claimGenerationJob,
   enqueueGenerationJob,
@@ -221,8 +222,8 @@ export const KEYED_RECOMMENDATION_INSERT_SQL = `INSERT INTO recommendations (
      )
      RETURNING id, created_at`;
 
-export const LINKED_RECOMMENDATION_SQL = `SELECT id
-FROM recommendations
+export const LINKED_RECOMMENDATION_SQL = `SELECT id, ${EMPTY_SENIOR_SQL} AS empty_senior
+FROM recommendations r
 WHERE generation_job_id = $1 AND session_id = $2`;
 
 export const PROFESSIONS_BY_IDS_SQL = `SELECT id, title, graph_profession_id
@@ -583,7 +584,7 @@ export async function executeGenerate(input: {
         claim.job.recommendationId ?? "",
         input.sessionId
       );
-      if (!stored) {
+      if (!stored || stored.empty_senior) {
         return {
           ok: false,
           status: 502,
@@ -654,7 +655,7 @@ async function outcomeForCurrentJob(
   const job = await readGenerationJob(deps.query, sessionId, requestId);
   if (job?.status === "completed" && job.recommendationId) {
     const row = await loadOwnedRecommendation(deps.query, job.recommendationId, sessionId);
-    if (row) return { ok: true, status: 201, body: replayBody(row, job) };
+    if (row && !row.empty_senior) return { ok: true, status: 201, body: replayBody(row, job) };
   }
   if (job && (job.status === "pending" || job.status === "running")) {
     return { ok: true, status: 202, body: inProgressBody(job) };
@@ -714,7 +715,7 @@ async function finishOwnedGeneration(source: {
   let sofiResult: SofiModuleResult;
   const pipelineStarted = Date.now();
   try {
-    sofiResult = await input.deps.pipeline({ prepared, professions, ...(source.bvbProfile && { bvbProfile: source.bvbProfile }) });
+    sofiResult = await input.deps.pipeline({ prepared, professions, requestId: input.idempotencyKey ?? undefined, ...(source.bvbProfile && { bvbProfile: source.bvbProfile }) });
     if (source.bvbProfile?.readiness === "limited") sofiResult = limitBvbHypotheses(sofiResult);
   } catch (error) {
     const pipelineDurationMs = Date.now() - pipelineStarted;
@@ -780,8 +781,6 @@ async function finishOwnedGeneration(source: {
     console.warn("[Sofi mapping] source catalog unavailable for exact-title resolution", error instanceof Error ? error.name : "unknown");
   }
   const adapted = adaptSofiResult(sofiResult, mappingRows);
-  console.log("[Sofi mapping] result:",JSON.stringify({rawHypotheses:sofiResult.hypotheses?.length??0,mapped:adapted.hypotheses.length,unmapped:adapted.unmapped.length,unmappedIds:adapted.unmapped.slice(0,5).map(item=>item.catalogProfessionId),generationMode:sofiResult.generation?.mode??null}));
-  console.log(JSON.stringify({ event: "sofi_mapping", rawHypotheses: sofiResult.hypotheses?.length ?? 0, mapped: adapted.hypotheses.length, unmapped: adapted.unmapped.length, generationMode: sofiResult.generation?.mode ?? null }));
   const junior = tier === "1-5";
   // Keep catalog-backed recommendations visible even when the legacy SQL
   // professions table has no graph_profession_id mapping. Do not invent UUIDs.
@@ -974,6 +973,37 @@ async function finishOwnedGeneration(source: {
     };
   });
 
+  console.info(JSON.stringify({
+    event: "sofi_mapping", request_id: input.idempotencyKey, tier,
+    rawHypotheses: sofiResult.hypotheses?.length ?? 0, mapped: adapted.hypotheses.length,
+    unmapped: adapted.unmapped.length, visible: publicHypotheses.length,
+    generationMode: payload.generation?.mode ?? null,
+    fallbackReason: payload.generation?.diagnostics?.fallbackReason ?? null,
+  }));
+  // Check the actual public list after catalog resolution, including catalog-only IDs.
+  // Never save or complete an empty senior result, even if a custom pipeline returned ok.
+  if (!junior && !publicHypotheses.length) {
+    const errorCode = sofiResult.warnings?.includes("retrieval_unavailable") ? "pipeline_failed"
+      : sofiResult.status === "low_signal" ? "low_signal"
+      : sofiResult.status === "no_match" ? "no_match" : "incomplete_result";
+    if (ownedJob && ownFailure && ownedJob.lockedBy) {
+      const failed = await failGenerationJob(input.deps.query, {
+        jobId: ownedJob.id, sessionId: input.sessionId, owner: ownedJob.lockedBy,
+        errorCode, stageTimings: { pipeline: { durationMs: pipelineDurationMs } },
+      });
+      if ((failed.rowCount ?? failed.rows.length) < 1) {
+        return outcomeForCurrentJob(input.deps, input.sessionId, input.idempotencyKey);
+      }
+    }
+    return {
+      ok: false, status: 502,
+      error: errorCode === "low_signal" ? "Добавь ответы об интересах и занятиях, чтобы подобрать профессии."
+        : errorCode === "no_match" ? "В каталоге пока нет достаточно близких вариантов. Уточни, что тебе нравится делать."
+        : "Не удалось получить рекомендации. Попробуй ещё раз.",
+      details: { requestId: input.idempotencyKey, jobStatus: "failed", errorCode },
+    };
+  }
+
   const generation = payload.generation;
   const mode = generation?.mode ?? null;
   const modelName = mode === "retrieval_only"
@@ -1039,7 +1069,7 @@ async function finishOwnedGeneration(source: {
       await insertClient.query("ROLLBACK").catch(() => undefined);
       if (uniqueViolation(error)) {
         const existing = await input.deps.query(LINKED_RECOMMENDATION_SQL, [ownedJob.id, input.sessionId]);
-        recommendationId = existing.rows[0]?.id == null ? "" : String(existing.rows[0].id);
+        recommendationId = existing.rows[0]?.id == null || existing.rows[0].empty_senior ? "" : String(existing.rows[0].id);
       }
       if (!recommendationId) {
         if (ownFailure && owner) {

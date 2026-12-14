@@ -212,7 +212,8 @@ async function pollGenerationJob(
       (payload as { status?: unknown }).status === "generated"
     ) {
       const completed = presentGeneration(201, payload, true);
-      if (!completed.ok || completed.pending) throw new Error("Не удалось собрать рекомендации. Попробуй ещё раз.");
+      if (!completed.ok) throw new GenerationRequestError(completed.message, true);
+      if (completed.pending) throw new Error("Не удалось собрать рекомендации. Попробуй ещё раз.");
       return { result: completed.body, notice: completed.notice };
     }
     const presented = presentGeneration(response.status, parsedJson ? payload : null, parsedJson);
@@ -291,10 +292,13 @@ export async function resumeStoredGeneration(
       (job.payload as { status?: unknown }).status === "generated"
     ) {
       const presented = presentGeneration(201, job.payload, true);
-      if (presented.ok && !presented.pending) return { result: presented.body, notice: presented.notice };
+      if (!presented.ok) return presented;
+      if (!presented.pending) return { result: presented.body, notice: presented.notice };
     }
   }
   if (body.recommendation && typeof body.recommendation === "object") {
+    const presented = presentGeneration(201, body.recommendation, true);
+    if (!presented.ok) return presented;
     return { result: body.recommendation, notice: recommendationNotice(body.recommendation) };
   }
   return resumeBvbReview();

@@ -13,6 +13,7 @@
     "test:perf:read-only": "node scripts/performance-http-probe.mjs",
     "test:generation-stand": "node --experimental-strip-types --import ./tests/register-app-alias.mjs --test --test-concurrency=1 tests/generation-stand.integration.test.ts",
     "worker:generation": "node --experimental-strip-types --import ./tests/register-app-alias.mjs scripts/generation-worker.ts",
+    "check:demo": "node --experimental-strip-types --import ./tests/register-app-alias.mjs scripts/check-demo-generation.mjs",
     "db:import:mocks": "node --experimental-strip-types scripts/import-mock-students.ts",
     "e2e:storage": "node scripts/e2e-storage.mjs",
     "e2e:mocks": "node scripts/run-mock-students.mjs",

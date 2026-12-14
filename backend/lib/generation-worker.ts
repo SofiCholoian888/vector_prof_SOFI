@@ -3,6 +3,7 @@ import { generationCapacity } from "./generation-capacity.ts";
 
 import {
   JOB_LOCK,
+  EMPTY_SENIOR_SQL,
   MAX_GENERATION_ATTEMPTS,
   RETRYABLE_ERROR_CODES,
   completeGenerationJob,
@@ -30,13 +31,13 @@ WHERE status = 'pending' OR (status = 'running' AND locked_until < now())
 LIMIT 1`;
 
 export const WORKER_ATTACH_SQL = `SELECT ${JOB_COLUMNS.split(",").map(column => "j." + column.trim()).join(", ")},
-  COALESCE(j.recommendation_id, r.id) AS saved_recommendation_id
+  ${EMPTY_SENIOR_SQL} AS empty_senior, r.id AS saved_recommendation_id
 FROM generation_jobs j
-LEFT JOIN recommendations r
-  ON r.generation_job_id = j.id AND r.session_id = j.session_id
+JOIN recommendations r
+  ON r.session_id = j.session_id AND
+    (r.id = j.recommendation_id OR (j.recommendation_id IS NULL AND r.generation_job_id = j.id))
 WHERE j.status IN ('pending', 'running')
   AND (j.status = 'pending' OR j.locked_until < now())
-  AND (j.recommendation_id IS NOT NULL OR r.id IS NOT NULL)
 ORDER BY j.created_at, j.id
 FOR UPDATE OF j SKIP LOCKED
 LIMIT 1`;
@@ -195,6 +196,10 @@ async function executeClaimed(row: Record<string, unknown>, deps: WorkerDeps) {
     return;
   }
   const linked = await deps.query(LINKED_RECOMMENDATION_SQL, [job.id, job.sessionId]);
+  if (linked.rows[0]?.empty_senior) {
+    await settleFailure(deps.query, deps, job, "incomplete_result");
+    return;
+  }
   if (linked.rows[0]?.id) {
     await finishSaved(deps.query, job, String(linked.rows[0].id));
     return;
@@ -241,7 +246,13 @@ export async function runGenerationOnce(deps: WorkerDeps): Promise<boolean> {
     const saved = attached.rows[0];
     if (saved) {
       const job = mapJob(saved);
-      if (job && saved.saved_recommendation_id) {
+      if (job && saved.empty_senior) {
+        // WORKER_ATTACH_SQL locked this inactive row in the same transaction.
+        await client.query(`UPDATE generation_jobs SET status = 'failed', error_code = $3,
+          locked_by = NULL, locked_until = NULL, updated_at = now()
+          WHERE id = $1 AND session_id = $2 AND status IN ('pending', 'running')`,
+          [job.id, job.sessionId, "incomplete_result"]);
+      } else if (job && saved.saved_recommendation_id) {
         await completeGenerationJob((sql, params) => client.query(sql, params), {
           jobId: job.id,
           sessionId: job.sessionId,

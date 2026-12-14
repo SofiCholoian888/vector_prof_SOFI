@@ -14,6 +14,20 @@ function firstEvidence(refs: string[], ctx: PostprocessContext) {
   return refs.map((ref) => ctx.answersMap[ref]).find(Boolean);
 }
 
+// Only independent answers or an explicit interest can justify catalog supplementation.
+// Repeated hits from the same generic query do not constitute a second signal.
+export function groundedRefs(id: string, retrieval: RetrievalResult, ctx: PostprocessContext): string[] {
+  const candidate = ctx.candidatesMap[id];
+  if (!candidate || !ctx.industryIds.has(candidate.industry_id)) return [];
+  const refs = [...new Set(retrieval.evidence[id] ?? [])].filter(ref =>
+    ctx.dossierRefs.has(ref) && ctx.answersMap[ref]?.selected.some(value => value.trim())
+  );
+  const questions = new Set(refs.map(ref => ctx.answersMap[ref].questionId || ref));
+  const directInterest = retrieval.professionEvidence?.[id]?.some(({ answerRef, queryGroup }) =>
+    queryGroup === "direction" && refs.includes(answerRef));
+  return questions.size >= 2 || directInterest ? refs : [];
+}
+
 export async function buildFallbackResponse(opts: FallbackOptions) {
   const { dossier, retrieval, ctx } = opts;
   const warnings = new Set(dossier.warnings);
@@ -83,12 +97,8 @@ export async function buildFallbackResponse(opts: FallbackOptions) {
 
   const rawHypotheses = retrieval.professionIds.flatMap((professionId) => {
     const candidate = ctx.candidatesMap[professionId];
-    const refs = (retrieval.evidence[professionId] ?? []).filter(ref => ctx.dossierRefs.has(ref) && (ctx.answersMap[ref]?.selected?.length ?? 0) > 0);
-    if (!candidate || refs.length === 0) return [];
-    const evidence = retrieval.professionEvidence?.[professionId] ?? [];
-    // A repeated retrieval hit on the same generic answer is not independent support.
-    const directInterest = evidence.some(({ answerRef, queryGroup }) => queryGroup === "direction" && refs.includes(answerRef));
-    if (new Set(refs).size < 2 && !directInterest) return [];
+    const refs = groundedRefs(professionId, retrieval, ctx);
+    if (!refs.length) return [];
 
     return [{
       profession_id: professionId,

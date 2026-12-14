@@ -5,13 +5,14 @@ import validationPatterns from "@/config/validation_patterns.json" with { type: 
 import promptManifest from "@/prompts/manifest.json" with { type: "json" };
 import { estimateAgeFromGrade, isTrialEligibleForGrade } from "@/lib/ai/age";
 import { readChatGateway } from "@/lib/ai/gateway-env";
-import { getFromCache, makeCacheKey, setCache } from "@/lib/ai/cache";
+import { getFromCache, makeCacheKey, setCache, shouldCachePipelineResult } from "@/lib/ai/cache";
 import { type NormalizedCatalog, type NormalizedProfession } from "@/lib/ai/catalog";
 import { buildDossier, careerAnswers, retrievalAnswers, type Dossier } from "@/lib/ai/dossier";
 import { fitsBvbRoute } from "@/lib/ai/bvb-route-policy";
 import { interpretBvbProfile } from "@/lib/ai/bvb-interpretation";
 import type { PreparedBvbProfile } from "@/lib/ai/bvb-profile-adapter";
-import { buildFallbackResponse } from "@/lib/ai/fallback";
+import { recommendationLogger, syntheticProfileId } from "@/lib/ai/recommendation-log";
+import { buildFallbackResponse, groundedRefs } from "@/lib/ai/fallback";
 import { buildElementaryTargets } from "@/lib/ai/elementary";
 import { EmbeddingQueryConfigError, embeddingQueryVersion, readEmbeddingQueryMode } from "@/lib/ai/embedding-query";
 import { AiConfigError, assertNoMockEmbeddingsInProduction } from "@/lib/ai/runtime-guards";
@@ -28,6 +29,7 @@ import type { LLMClient } from "./ai/llm/client";
 import type { AgeTier, PreparedSofiInput, SofiModuleResult } from "./sofi-adapter.ts";
 
 export type SofiPipelineInput = {
+  requestId?: string;
   prepared: PreparedSofiInput;
   bvbProfile?: PreparedBvbProfile;
   professions: Array<{ id: string; graphProfessionId: string | null }>;
@@ -103,12 +105,12 @@ export async function runSofiPipeline(
   if (bvbProfile) {
     const interpretation = await interpretBvbProfile(bvbProfile, { client: audit?.client });
     return runRecommendationPipeline(bvbProfile.dossier, audit,
-      interpretation.status === "interpreted" ? interpretation.interpretation.profileSummary : undefined);
+      interpretation.status === "interpreted" ? interpretation.interpretation.profileSummary : undefined, input.requestId);
   }
-  return runRecommendationPipeline(buildDossier(prepared.rawAnswers, prepared.student), audit);
+  return runRecommendationPipeline(buildDossier(prepared.rawAnswers, prepared.student), audit, undefined, input.requestId, syntheticProfileId(prepared));
 }
 
-export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAudit, profileInterpretation?: string): Promise<SofiModuleResult> {
+export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAudit, profileInterpretation?: string, requestId?: string, syntheticId?: number): Promise<SofiModuleResult> {
   assertNoMockEmbeddingsInProduction();
   const pipelineStartedAt=Date.now();
   const counters=createGenerationCounters();
@@ -118,7 +120,8 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
   const { grade, tier, municipality = "" } = dossier.student;
   const external = dossier.origin === "bvb_pdf";
   const signalAnswers = careerAnswers(dossier);
-  const sufficientSearchSignals = retrievalAnswers(dossier).length >= agePolicy.min_signal_answers;
+  const searchSignals = retrievalAnswers(dossier);
+  const sufficientSearchSignals = searchSignals.length >= agePolicy.min_signal_answers;
   const catalog = loadRuntimeCatalog().catalog;
   if (catalog.schema_version !== "hybrid_v2") {
     throw new Error(`Ожидалась схема каталога hybrid_v2, получена ${catalog.schema_version}`);
@@ -202,6 +205,9 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
     catalogVersion,
   };
 
+  const supportedCandidateIds = new Set(retrieval.professionIds.filter(id =>
+    groundedRefs(id, retrieval, postprocessContext).length > 0));
+  const fallback = () => buildFallbackResponse({ dossier, retrieval, ctx: postprocessContext, catalogVersion });
   let result: SofiModuleResult;
   let mode: "llm" | "retrieval_only" = "llm";
   let attempts = 0;
@@ -211,12 +217,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
     audit?.onGeneration?.({ status: !sufficientSearchSignals ? "low_signal" : "retrieval_only_requested" });
     mode = "retrieval_only";
     fallbackReason=!sufficientSearchSignals ? "low_signal" : "requested";
-    result = await buildFallbackResponse({
-      dossier,
-      retrieval,
-      ctx: postprocessContext,
-      catalogVersion,
-    });
+    result = await fallback();
   } else {
     try {
       const fullCatalog = catalog.professions.length <= ragConfig.full_catalog_threshold;
@@ -270,6 +271,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
         tier,
         catalogProfessionIds: new Set(Object.keys(candidates)),
         candidateProfessionIds: candidateSet,
+        supportedCandidateIds,
         industryIds: new Set(industryCandidateIds),
         ...(elementary ? { industryEvidenceRefs: Object.fromEntries(elementary.targets.map(target => [target.industry_id, new Set(target.evidence_refs)])) } : {}),
         answerRefs: new Set(promptAnswers.map((answer) => answer.ref)),
@@ -346,6 +348,13 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
                 ...(elementary ? { evidence_refs: elementary.targets.find(target => target.industry_id === industryId)?.evidence_refs ?? [] } : {}),
               })),
               candidates: tierCandidates,
+              ...(!elementary && supportedCandidateIds.size > 0 && {
+                evidence_check: {
+                  signal_answers: searchSignals.length,
+                  supported_candidates: candidateIds.filter(id => supportedCandidateIds.has(id)),
+                  instruction: "Достаточно ответов для анализа. Проверь связь интересов с задачами этих профессий. При наличии подтверждений верни status ok и до пяти разных обоснованных гипотез. Не используй слова склонность и способности.",
+                },
+              }),
               activity_link_contract: tier === "1-5" ? "activity_ids must contain only supplied activity_id values; no activity_links field" : "activity_links[].type must be an activity_id from activity_types; use only supplied evidence refs",
               activity_types: activityOptions.map((trial) => ({
                 activity_id: trial.trial_id,
@@ -365,7 +374,8 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
           counters.observe(event);
           audit?.onGeneration?.(event);
         },
-        audit?.maxTokens
+        audit?.maxTokens,
+        recommendationLogger(promptVersion, requestId, syntheticId)
       );
       attempts = generated.attempts;
       const { data, warnings: validationWarnings } = generated.validation;
@@ -445,12 +455,31 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
         "[AI] Генерация не прошла; включён retrieval-only fallback.",
         { code: fallbackReason }
       );
-      result = await buildFallbackResponse({
-        dossier,
-        retrieval,
-        ctx: postprocessContext,
-        catalogVersion,
-      });
+      result = await fallback();
+    }
+  }
+
+  if (!elementary && mode === "llm") {
+    const selected = result.hypotheses ?? [];
+    const target = agePolicy.tiers.find(policy => policy.id === tier)!.max_items;
+    if (!selected.length) {
+      mode = "retrieval_only";
+      fallbackReason = "empty_hypotheses";
+      result = await fallback();
+    } else if (selected.length < target && supportedCandidateIds.size) {
+      // Preserve valid model explanations. Only append eligible, independently
+      // ranked catalog results, never duplicate a profession or fabricate an ID.
+      const reserve = await fallback();
+      const seen = new Set(selected.map(item => item.profession_id));
+      const extra = reserve.hypotheses.filter(item => !seen.has(item.profession_id))
+        .slice(0, target - selected.length);
+      if (extra.length) {
+        const combined = [...selected, ...extra.map((item, index) => ({ ...item, rank: selected.length + index + 1 }))];
+        result.hypotheses = combined;
+        result.warnings = [...(result.warnings ?? []).filter(code =>
+          code !== "insufficient_profession_hypotheses" || combined.length < target
+        ), "catalog_supplemented"];
+      }
     }
   }
 
@@ -469,6 +498,10 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
     result.activity_ids = selectedIds;
     result.warnings = [...new Set([...(result.warnings ?? []),...elementary.warnings])];
     if (!mappedTags.length) result.status = "no_match";
+    else if (result.status === "low_signal" || result.status === "no_match") {
+      result.status = mode === "llm" ? "ok" : "fallback";
+      result.next_step = "Выбери занятие и обсуди его со взрослым.";
+    }
   }
   if (external && dossier.constraints.needs_helper === true && result.hypotheses?.length) {
     result.next_step = [result.next_step, "Попроси взрослого помочь выбрать занятие или записаться."].filter(Boolean).join(" ");
@@ -491,7 +524,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
   };
   // Do not cache degraded retrieval-only responses: a transient gateway outage
   // must not keep masking a recovered LLM or semantic retrieval service.
-  if (!audit && mode === "llm" && retrieval.mode === "semantic") {
+  if (!audit && shouldCachePipelineResult({ generationMode: mode, retrievalMode: retrieval.mode, warnings: result.warnings })) {
     setCache(cacheKey, result);
   }
   return result;

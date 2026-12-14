@@ -889,7 +889,7 @@ test("a real database client commits one keyed recommendation and replays it", a
       return {
         summary: "Синтетическая рекомендация стенда",
         next_step: "Посмотри каталог стенда",
-        hypotheses: [],
+        hypotheses: [{ profession_id: "prof_004", name: "Инженер", why: "Интерес к технике", match_strength: "moderate", evidence_refs: ["A1"] }],
         warnings: [],
         generation: { mode: "retrieval_only", tier: "6-8", promptVersion: null, catalogVersion: "stand", configVersion: "stand", attempts: 0 },
       };

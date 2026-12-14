@@ -303,3 +303,60 @@ test("a short valid response gets one correction without losing the best valid a
     assert.equal(generated.validation.data.hypotheses.length, failCorrection ? 2 : 5);
   }
 });
+
+const emptySenior = { ...payload, path_note: "", industries: [], hypotheses: [], status: "low_signal" };
+
+test("contradictory empty and weak responses get one evidence-based correction within the original deadline", async () => {
+  for (const first of [emptySenior, { ...emptySenior, status: "no_match" },
+    { ...payload, hypotheses: [{ ...payload.hypotheses[0], match_strength: "weak" }] }]) {
+    let calls = 0;
+    const deadline = Date.now() + 10000;
+    const generated = await generateValidatedResponse({
+      async chat(messages, opts) {
+        assert.equal(opts.deadlineAt, deadline);
+        assert.equal(opts.maxAttempts, 1);
+        if (++calls === 2) {
+          assert.match(messages.at(-1)!.content, /status ok/);
+          assert.deepEqual(JSON.parse(messages.at(-1)!.content).allowed_ids.evidence_by_profession.prof_001, ["A1"]);
+        }
+        return { latencyMs: 1, text: JSON.stringify(calls === 1 ? first : payload) };
+      },
+    }, [], context, deadline);
+    assert.equal(calls, 2);
+    assert.equal(generated.validation.data.status, "ok");
+  }
+});
+
+test("no speculative retry without evidence or time", async () => {
+  let calls = 0;
+  const client = { async chat() { calls++; return { latencyMs: 1, text: JSON.stringify(emptySenior) }; } };
+  const noSupport = await generateValidatedResponse(client, [], { ...context, supportedCandidateIds: new Set() }, Date.now() + 10000);
+  assert.equal(noSupport.attempts, 1);
+  await assert.rejects(generateValidatedResponse(client, [], context, Date.now() + 1000), /LLM_EMPTY_HYPOTHESES/);
+  assert.equal(calls, 2);
+});
+
+test("a second empty answer falls back to five distinct grounded catalog hypotheses in both older tiers", async () => {
+  for (const grade of [7, 9]) {
+    const prepared = prepareSofiInput({
+      profile: { schoolGrade: grade },
+      diagnosticAnswers: [
+        { questionId: "future_direction", answer: "Хочу проектировать механизмы, ремонтировать станки и разбираться в оборудовании" },
+        { questionId: "tasks", answer: "Собирать и чинить механизмы" },
+      ],
+    });
+    let calls = 0;
+    const result = await runSofiPipeline({ prepared, professions: [] }, {
+      client: { async chat() {
+        calls++;
+        return { text: JSON.stringify({ ...emptySenior, path_note: grade === 7 ? undefined : "" }), latencyMs: 1 };
+      } },
+    });
+    assert.equal(calls, 2);
+    assert.equal(result.generation?.mode, "retrieval_only");
+    assert.equal(result.generation?.diagnostics?.fallbackReason, "empty_hypotheses");
+    assert.equal(result.generation?.diagnostics?.validationErrors, 2);
+    assert.equal(new Set(result.hypotheses?.map(item => item.profession_id)).size, 5);
+    assert.ok(result.hypotheses?.every(item => item.evidence_refs?.length && (grade === 9 || !item.program_ids?.length)));
+  }
+});

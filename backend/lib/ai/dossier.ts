@@ -247,6 +247,8 @@ export function buildDossier(
       }
     }
     selectedStrings = selectedStrings.filter((value) => isInformativeChoice(value) &&
+      // A general school curriculum is not an interest in teaching or education.
+      (questionId !== "bilet_q2_profile" || !/^универсальный(?: \(общеобразовательный\))?$/iu.test(value.trim())) &&
       (type !== "experience" || !/^(?:none|пока ничего из этого не пробовал)/iu.test(value)));
     if (!selectedStrings.length) {
       emptyQuestionCount++;

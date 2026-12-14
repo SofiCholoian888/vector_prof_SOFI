@@ -134,7 +134,8 @@ export async function generateValidatedResponse(
   context: ValidationContext,
   deadlineAt: number,
   observe?: (event: Record<string, unknown>) => void,
-  auditMaxTokens?: number
+  auditMaxTokens?: number,
+  onResponse?: (response: Awaited<ReturnType<LLMClient["chat"]>>, attempt: number) => void
 ): Promise<{
   validation: Extract<ValidationResult, { success: true }>;
   attempts: number;
@@ -154,23 +155,27 @@ export async function generateValidatedResponse(
     ? value.data.hypotheses.filter(item => item.match_strength !== "weak").length
     : 0;
   const supported = [...context.candidateProfessionIds].filter(id =>
+    (context.supportedCandidateIds?.has(id) ?? true) &&
     context.catalogProfessionIds.has(id) &&
     [...(context.candidateEvidenceRefs?.[id] ?? [])].some(ref => context.answerRefs.has(ref))
   ).length;
   function accept(value: Valid, wasSanitized: boolean, attempt: number) {
     if (!best || count(value) > count(best.validation)) best = { validation: value, sanitized: wasSanitized };
-    const short = context.tier !== "1-5" && value.data.status === "ok" &&
+    const short = context.tier !== "1-5" &&
       count(value) < Math.min(5, supported);
     return !short || attempt === 2 || deadlineAt - Date.now() < 4000;
   }
   function finish(attempt: number) {
     if (!best) throw new Error("No validated response");
+    if (context.tier !== "1-5" && supported > 0 && !count(best.validation)) {
+      throw new Error("LLM_EMPTY_HYPOTHESES");
+    }
     return { ...best, attempts: attempt, calls };
   }
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const remaining = deadlineAt - Date.now();
-    if (remaining <= 0) break;
+    if (remaining <= 0 || (attempt > 1 && remaining < 4000)) break;
 
     let response: Awaited<ReturnType<LLMClient["chat"]>>;
     try {
@@ -186,7 +191,7 @@ export async function generateValidatedResponse(
     } catch (error) {
       observe?.({ status: "request_error", attempt, reason: error instanceof Error ? error.message : "unknown" });
       const cause = error instanceof Error ? error.message : "unknown LLM error";
-      const transient = /LLM_FAILED_ALL_ATTEMPTS: (?:ECONNABORTED|ETIMEDOUT|ECONNRESET|EAI_AGAIN|HTTP 50[0234])$/.test(cause);
+      const transient = /LLM_FAILED_ALL_ATTEMPTS: (?:ECONNABORTED|ETIMEDOUT|ECONNRESET|EAI_AGAIN|HTTP 50[0234]|LLM returned an unexpected response shape)$/.test(cause);
       if (attempt === 1 && transient && deadlineAt - Date.now() >= 4000) continue;
       if (best) return finish(attempt);
       if (lastErrors.length > 0) {
@@ -196,6 +201,7 @@ export async function generateValidatedResponse(
       }
       throw error;
     }
+    onResponse?.(response, attempt);
     calls.push({
       responseText: response.text,
       latencyMs: response.latencyMs,
@@ -208,9 +214,13 @@ export async function generateValidatedResponse(
     const validation = validateResponse(cleaned, context);
     let rawHypothesisCount:number|null=null;
     try {const raw=JSON.parse(extractJson(response.text));if(Array.isArray(raw?.hypotheses))rawHypothesisCount=raw.hypotheses.length;} catch { /* malformed response is counted by validation */ }
+    const rejectedEmpty = supported > 0 && context.tier !== "1-5" &&
+      (rawHypothesisCount === 0 || (validation.success ? count(validation) === 0 :
+        validation.errors.some(error => /^(low_signal|no_match):/.test(error))));
+    const emptyMessage = "Есть значимые ответы и кандидаты с подтверждением. Перепроверь low_signal/no_match. Если связь подтверждается, верни status ok и непустой hypotheses с match_strength moderate или strong. Не копируй ошибочный статус.";
     observe?.({ status: "response", attempt, latencyMs: response.latencyMs, usage: response.usage,
       providerCostUsd:response.providerCostUsd,rawHypothesisCount,
-      finishReason: response.finishReason, errors: validation.success ? [] : validation.errors });
+      finishReason: response.finishReason, errors: validation.success ? (rejectedEmpty ? [emptyMessage] : []) : validation.errors });
 
     let responseTextForCorrection = cleaned;
     const shortMessage = "Сохрани подтверждённые гипотезы. Просмотри оставшиеся профессии в evidence_by_profession и подбери до пяти обоснованных вариантов. Можно использовать одну и ту же ссылку на ответ для разных профессий, если ответ объясняет интерес к каждой. Сначала поставь до трёх основных вариантов, после них до двух альтернативных. Для каждой укажи самостоятельное объяснение связи с опытом или интересом ученика. Не добавляй неподтверждённые варианты.";
@@ -250,7 +260,7 @@ export async function generateValidatedResponse(
       }
     }
 
-    lastErrors = errorsForCorrection;
+    lastErrors = rejectedEmpty ? [emptyMessage, ...errorsForCorrection] : errorsForCorrection;
     if (attempt === 1) {
       const contract = context.tier === "1-5" ? elementaryCorrectionContract(context) : {
         allowed_ids: {
@@ -266,11 +276,11 @@ export async function generateValidatedResponse(
         instruction:
           "Исправь ответ. Верни ТОЛЬКО валидный JSON-объект, без markdown, без текста до или после JSON; если исправить невозможно — {}. Ошибки: " +
           lastErrors.slice(0, 8).join("; ") +
-          ". Удали цифры и любые числовые значения из всех текстовых полей, сократи каждое предложение до возрастного лимита, добавь warning related_trial_warning при смежном пути. Используй только allowed_ids; industry_id должен соответствовать профессии. Сохрани обязательные поля.",
+          ". Удали цифры и любые числовые значения из всех текстовых полей, сократи каждое предложение до возрастного лимита, добавь warning related_trial_warning при смежном пути. Используй только allowed_ids; industry_id должен соответствовать профессии. В каждом evidence_refs укажи хотя бы одну ссылку из evidence_by_profession для этой профессии. Сохрани цифры в идентификаторах и ссылках. Сохрани обязательные поля.",
       };
       correctionMessages = [
         ...messages,
-        { role: "assistant", content: responseTextForCorrection },
+        ...(!rejectedEmpty ? [{ role: "assistant" as const, content: responseTextForCorrection }] : []),
         {
           role: "user",
           content: JSON.stringify({ validation_errors: lastErrors, ...contract }),

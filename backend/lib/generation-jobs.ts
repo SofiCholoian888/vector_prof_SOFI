@@ -14,6 +14,8 @@ type DbQuery = (
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ERROR_CODES = new Set([
   "pipeline_failed",
+  "low_signal",
+  "no_match",
   "persist_failed",
   "incomplete_result",
   "attempts_exhausted",
@@ -127,6 +129,14 @@ WHERE id = $1
     AND locked_until >= now()
   )`;
 
+// Recovery must not turn a pre-fix empty recommendation into a completed job.
+// Use the original tier when known (the current profile may have changed).
+export const EMPTY_SENIOR_SQL = `(
+  COALESCE(r.ai_payload #>> '{generation,tier}' IN ('6-8','9-11'),
+    (SELECT school_grade BETWEEN 6 AND 11 FROM profiles WHERE session_id = r.session_id), false)
+  AND (jsonb_typeof(r.hypotheses) IS DISTINCT FROM 'array' OR r.hypotheses = '[]'::jsonb)
+)`;
+
 export const OWNED_RECOMMENDATION_SQL = `SELECT
   id,
   session_id,
@@ -142,8 +152,9 @@ export const OWNED_RECOMMENDATION_SQL = `SELECT
   prompt_version,
   catalog_version,
   config_version,
-  (SELECT school_grade FROM profiles WHERE profiles.session_id = recommendations.session_id) AS school_grade
-FROM recommendations
+  ${EMPTY_SENIOR_SQL} AS empty_senior,
+  (SELECT school_grade FROM profiles WHERE profiles.session_id = r.session_id) AS school_grade
+FROM recommendations r
 WHERE id = $1 AND session_id = $2`;
 
 export const TRACK_SQL = `SELECT track_type FROM sessions WHERE id = $1`;

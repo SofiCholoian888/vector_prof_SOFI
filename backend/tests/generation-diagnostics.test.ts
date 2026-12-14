@@ -27,3 +27,45 @@ test("unknown provider token and cost values are never represented as zero",()=>
   assert.equal(c.summary().reportedTokens,null);assert.equal(c.summary().reportedCostUsd,null);
   assert.equal(c.summary().usageComplete,false);assert.equal(c.summary().costComplete,false);
 });
+
+test("raw content requires opt-in and an exact synthetic fixture, with only safe provider metadata", async t => {
+  const { syntheticProfileId, recommendationLogger } = await import("../lib/ai/recommendation-log.ts");
+  const { getMockStudents } = await import("../lib/catalog-data.ts");
+  const { prepareSofiInput } = await import("../lib/sofi-adapter.ts");
+  const student = getMockStudents()[8];
+  const prepared = prepareSofiInput({
+    profile: { schoolGrade: student.grade, municipality: student.city },
+    diagnosticAnswers: Object.entries(student.answers).map(([questionId, answer]) => ({
+      questionId, answer: answer as string[], questionnaire: student.questionnaire_name,
+    })),
+  });
+  const old = process.env.SOFI_LOG_SYNTHETIC_RESPONSES;
+  t.after(() => {
+    if (old === undefined) delete process.env.SOFI_LOG_SYNTHETIC_RESPONSES;
+    else process.env.SOFI_LOG_SYNTHETIC_RESPONSES = old;
+  });
+  delete process.env.SOFI_LOG_SYNTHETIC_RESPONSES;
+  assert.equal(syntheticProfileId(prepared), undefined);
+  const logs: string[] = [];
+  t.mock.method(console, "info", (line: string) => logs.push(line));
+  const id = "d3890591-5d61-4291-9230-f97798d7e7e2";
+  const response = { text: '{"hypotheses":[]}', finishReason: "stop", usage: { completion_tokens: 69, other: "private" }, latencyMs: 1 };
+  process.env.SOFI_LOG_SYNTHETIC_RESPONSES = "true";
+  const demo = syntheticProfileId(prepared);
+  assert.equal(demo, 9);
+  const log = recommendationLogger("nav-9-11@1.0.8", id, demo);
+  log(response, 2);
+  const safe = JSON.parse(logs[0]);
+  assert.equal(safe.request_id, id);
+  assert.equal(safe.content, response.text);
+  assert.equal(safe.attempt, 2);
+  assert.equal(safe.finish_reason, "stop");
+  assert.equal(safe.usage.completion_tokens, 69);
+  log({ ...response, text: "Authorization: Bearer private" }, 1);
+  assert.equal(JSON.parse(logs[1]).content, "[redacted]");
+  prepared.rawAnswers[0].answer = "private";
+  assert.equal(syntheticProfileId(prepared), undefined);
+  recommendationLogger("nav-9-11@1.0.8", id, syntheticProfileId(prepared))({ ...response, text: "private" }, 1);
+  assert.equal(JSON.parse(logs[2]).content, undefined);
+  assert.doesNotMatch(logs.join(""), /private/);
+});

@@ -18,8 +18,10 @@ export function setCacheClock(next: () => number): void {
 export function shouldCachePipelineResult(input: {
   generationMode: string;
   retrievalMode: string;
+  warnings?: string[];
 }): boolean {
-  return input.generationMode === "llm" && input.retrievalMode === "semantic";
+  return input.generationMode === "llm" && input.retrievalMode === "semantic" &&
+    !input.warnings?.includes("catalog_supplemented");
 }
 
 /**

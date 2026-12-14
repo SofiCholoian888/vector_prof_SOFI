@@ -115,6 +115,7 @@ export class OpenAICompatibleClient implements LLMClient {
               "Content-Type": "application/json",
             },
             timeout: currentTimeout,
+            signal: AbortSignal.timeout(currentTimeout),
           }
         );
 
@@ -138,7 +139,7 @@ export class OpenAICompatibleClient implements LLMClient {
             : {}),
         };
       } catch (error) {
-        lastError = error;
+        lastError = axios.isCancel(error) ? new Error("ETIMEDOUT") : error;
         const status = axios.isAxiosError(error) ? error.response?.status : undefined;
         console.warn("[AI gateway] chat completion", JSON.stringify({ outcome: "failed", attempt, attemptMs: Date.now() - attemptStartedAt, totalMs: Date.now() - startedAt, timeoutMs: currentTimeout, status: status ?? null, code: axios.isAxiosError(error) ? error.code ?? null : error instanceof Error ? error.name : "unknown" }));
 

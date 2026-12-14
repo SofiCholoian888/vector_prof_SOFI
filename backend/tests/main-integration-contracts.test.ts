@@ -37,6 +37,7 @@ test("AI cache expires after one hour and skips degraded retrieval", () => {
   setCacheClock(() => Date.now());
   assert.equal(shouldCachePipelineResult({ generationMode: "llm", retrievalMode: "semantic" }), true);
   assert.equal(shouldCachePipelineResult({ generationMode: "llm", retrievalMode: "lexical" }), false);
+  assert.equal(shouldCachePipelineResult({ generationMode: "llm", retrievalMode: "semantic", warnings: ["catalog_supplemented"] }), false);
   assert.equal(shouldCachePipelineResult({ generationMode: "retrieval_only", retrievalMode: "semantic" }), false);
 });
 
@@ -81,6 +82,7 @@ test("generate and track use database budgets without stacking the in-process gu
 test("failed retrieval is labeled lexical and only a semantic LLM result is cached", () => {
   const pipeline = source("../lib/sofi-pipeline.ts");
   assert.match(pipeline, /mode: "lexical"/);
-  assert.match(pipeline, /if \(!audit && mode === "llm" && retrieval\.mode === "semantic"\) \{\s*setCache\(cacheKey, result\)/);
+  assert.match(pipeline, /if \(!audit && shouldCachePipelineResult\(.*\)\) \{\s*setCache\(cacheKey, result\)/);
   assert.equal(shouldCachePipelineResult({ generationMode: "llm", retrievalMode: "lexical" }), false);
+  assert.equal(shouldCachePipelineResult({ generationMode: "llm", retrievalMode: "semantic", warnings: ["catalog_supplemented"] }), false);
 });

@@ -44,7 +44,8 @@ export function recommendationNotice(body: Record<string, unknown>): string | nu
     Array.isArray(body.warnings) && body.warnings.some((warning: unknown) =>
       typeof warning === "string" && warning.endsWith("_lexical_fallback")
     );
-  const notices = [lexicalFallback ? TEXT_SEARCH_NOTICE : null,
+  const supplemented = Array.isArray(body.warnings) && body.warnings.includes("catalog_supplemented");
+  const notices = [supplemented ? "Часть гипотез добавлена из каталога по твоим ответам." : null,lexicalFallback ? TEXT_SEARCH_NOTICE : null,
     Array.isArray(body.warnings) && body.warnings.includes("limited_profile")
       ? "Часть данных отчёта отсутствует. Гипотезы предварительные." : null,
     generationMode(body) === "retrieval_only" ? CATALOG_NOTICE : null];
@@ -60,7 +61,18 @@ export function presentGeneration(
     return { ok: false, message: PROXY_FAILURE };
   }
   const body = payload as Record<string, unknown>;
+  const details = body.details as { errorCode?: unknown } | undefined;
+  if (details?.errorCode === "low_signal") {
+    return { ok: false, message: "Пока мало ответов для подбора профессий. Расскажи, какие занятия тебе нравятся и что ты уже пробовал." };
+  }
+  if (details?.errorCode === "no_match") {
+    return { ok: false, message: "По твоим ответам пока не нашлось близких профессий в каталоге. Уточни интересы и любимые занятия." };
+  }
   if (status === 201) {
+    const tier = (body.generation as { tier?: unknown } | undefined)?.tier;
+    if ((tier === "6-8" || tier === "9-11") && Array.isArray(body.hypotheses) && !body.hypotheses.length) {
+      return { ok: false, message: "В этом результате нет рекомендаций. Уточни ответы и повтори подбор." };
+    }
     const fallback = generationMode(body) === "retrieval_only";
     return { ok: true, fallback, body, notice: recommendationNotice(body) };
   }
