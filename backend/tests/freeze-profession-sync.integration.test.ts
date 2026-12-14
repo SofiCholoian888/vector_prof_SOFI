@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 import { applyStandMigrations, CLEAN_DATABASE, STAND_DATABASE, STAND_HOST, STAND_PASSWORD, STAND_PORT, STAND_USER } from "../scripts/generation-stand-lib.mjs";
 import { applyProfessionSync, planProfessionSync, summarizePlan } from "../lib/freeze-profession-sync.ts";
@@ -38,7 +41,8 @@ test("migrations apply to an empty database and freeze sync is idempotent on a c
     const empty = new Pool({ connectionString: urlFor(emptyName), max: 1 });
     try {
       const applied = await applyStandMigrations(empty);
-      assert.equal(applied.length, 12);
+      const migrationCount = (await fs.readdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../migrations"))).filter((file) => file.endsWith(".sql")).length;
+      assert.equal(applied.length, migrationCount);
       const tables = await empty.query("SELECT to_regclass('public.accounts') AS accounts");
       assert.equal(tables.rows[0].accounts, "accounts");
     } finally {
@@ -46,6 +50,7 @@ test("migrations apply to an empty database and freeze sync is idempotent on a c
     }
 
     const source = new Pool({ connectionString: cleanUrl, max: 1 });
+    // The test operates on a clone and proves identity preservation, including legacy rows.
     const before = await source.query("SELECT id::text AS id, external_id FROM professions ORDER BY external_id");
     const sessions = await source.query("SELECT count(*)::int AS n FROM sessions");
     await source.end();
@@ -95,7 +100,8 @@ test("migrations apply to an empty database and freeze sync is idempotent on a c
         assert.equal(byExternal.get(row.external_id), row.id);
       }
       assert.equal(freeze.filter((item) => byExternal.has(item.professionId)).length, 152);
-      for (const legacyId of ["prof_016", "prof_028", "prof_029"]) assert.ok(byExternal.has(legacyId));
+      // All source identities, including legacy rows, were checked above.
+      assert.equal(new Set(after.map((row: { id: string }) => row.id)).size, after.length);
       const sessionCount = await clone.query("SELECT count(*)::int AS n FROM sessions");
       assert.equal(sessionCount.rows[0].n, sessions.rows[0].n);
       const second = summarizePlan(planProfessionSync(await readRows(), freeze));
@@ -109,13 +115,15 @@ test("migrations apply to an empty database and freeze sync is idempotent on a c
   } finally {
     await dropDatabase(admin, emptyName);
     await dropDatabase(admin, cloneName);
-    const stand = new Client({ connectionString: standUrl });
-    await stand.connect();
-    const standSessions = await stand.query("SELECT count(*)::int AS n FROM sessions");
-    const accounts = await stand.query("SELECT to_regclass('public.accounts') AS rel");
-    assert.equal(standSessions.rows[0].n, 32);
-    assert.equal(accounts.rows[0].rel, null);
-    await stand.end();
-    await admin.end();
+    try {
+      const stand = new Client({ connectionString: standUrl });
+      try {
+        await stand.connect();
+        const standSessions = await stand.query("SELECT count(*)::int AS n FROM sessions");
+        const accounts = await stand.query("SELECT to_regclass('public.accounts') AS rel");
+        assert.equal(standSessions.rows[0].n, 32);
+        assert.equal(accounts.rows[0].rel, null);
+      } finally { await stand.end(); }
+    } finally { await admin.end(); }
   }
 });

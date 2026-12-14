@@ -1,0 +1,58 @@
+{
+  "tatoeba": {
+    "license": "CC-BY-2.0-FR",
+    "citation": "Tatoeba contributors, Russian detailed export of 2026-11-28. Sentence ID and published contributor attribution are preserved.",
+    "homepage": "https://tatoeba.org/en/downloads",
+    "inputs": {
+      "tatoeba-rus.tsv.bz2": {
+        "url": "https://downloads.tatoeba.org/exports/per_language/rus/rus_sentences_detailed.tsv.bz2",
+        "sha256": "ac961621c6c8a310ba6a16344a7371ee5f5e5ee55f0448143cad8462caffab08"
+      }
+    }
+  },
+  "massive": {
+    "license": "CC-BY-4.0",
+    "citation": "Amazon.com, Inc. or its affiliates, MASSIVE. FitzGerald et al. (2022). Russian human-localized commands from SLURP. Mirror mteb/amazon_massive_intent at 940fd47.",
+    "homepage": "https://github.com/alexa/massive/blob/main/NOTICE.md",
+    "inputs": {
+      "massive-train.json.gz": {
+        "url": "https://huggingface.co/datasets/mteb/amazon_massive_intent/resolve/940fd47a81eaa7f2cc7b129674d945d618ac38c2/train/ru.json.gz",
+        "sha256": "df143714bb5244985b4e10b0d7986ac07d521dae1c38d1764494907d9a0bb1f1"
+      },
+      "massive-validation.json.gz": {
+        "url": "https://huggingface.co/datasets/mteb/amazon_massive_intent/resolve/940fd47a81eaa7f2cc7b129674d945d618ac38c2/validation/ru.json.gz",
+        "sha256": "d9a137e5457ffa0c655a9187a904d001d4ca3150c7616c94d0d9e7aee45e7aa9"
+      },
+      "massive-test.json.gz": {
+        "url": "https://huggingface.co/datasets/mteb/amazon_massive_intent/resolve/940fd47a81eaa7f2cc7b129674d945d618ac38c2/test/ru.json.gz",
+        "sha256": "231fff953f9539224d5af0c5042e68b09c09e259fe30e3543694fe4182054c28"
+      }
+    }
+  },
+  "rubq": {
+    "license": "CC-BY-SA-4.0",
+    "citation": "Ivan Rybin, Vladislav Korablinov, Pavel Efimov and Pavel Braslavski, RuBQ 2.0, ESWC 2021.",
+    "homepage": "https://github.com/vladislavneon/RuBQ/blob/fade3eae6a4807c35b19cfce20dfa805fc8c0cdf/RuBQ_2.0/README.md",
+    "inputs": {
+      "rubq-dev.json": {
+        "url": "https://raw.githubusercontent.com/vladislavneon/RuBQ/fade3eae6a4807c35b19cfce20dfa805fc8c0cdf/RuBQ_2.0/RuBQ_2.0_dev.json",
+        "sha256": "6cd20dcfad3404736691c5dcee271d19f579b6c5755a1aad4c4de644bc9dfd05"
+      },
+      "rubq-test.json": {
+        "url": "https://raw.githubusercontent.com/vladislavneon/RuBQ/fade3eae6a4807c35b19cfce20dfa805fc8c0cdf/RuBQ_2.0/RuBQ_2.0_test.json",
+        "sha256": "63d9e32a1bdefb2de713a9ccf3a0f9f0a4a48f2fdddd35b3908d6846b63dc85b"
+      }
+    }
+  },
+  "oasst1": {
+    "license": "Apache-2.0",
+    "citation": "OpenAssistant contributors, OpenAssistant Conversations (OASST1), Köpf et al. (2023). Reviewed human prompter texts at revision fdf72ae.",
+    "homepage": "https://huggingface.co/datasets/OpenAssistant/oasst1",
+    "inputs": {
+      "oasst1.jsonl.gz": {
+        "url": "https://huggingface.co/datasets/OpenAssistant/oasst1/resolve/fdf72ae0827c1cda404aff25b6603abec9e3399b/2023-04-12_oasst_prompts.messages.jsonl.gz",
+        "sha256": "621ccd86a6ef320ca4e24c137121bd4b39bcc7a0df839f0897fcc965ef2076ed"
+      }
+    }
+  }
+}

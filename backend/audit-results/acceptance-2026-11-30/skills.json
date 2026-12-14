@@ -1,0 +1,15 @@
+{
+  "professionCount": 152,
+  "totalSkillLinks": 677,
+  "statusCounts": {
+    "yes_provisional": 588,
+    "conditional_scope": 80,
+    "no_pending_review": 9
+  },
+  "eligibleLinks": 588,
+  "unknownSkillIds": [],
+  "professionsWithSkills": 152,
+  "tailMismatches": [],
+  "weightLeaks": [],
+  "ok": true
+}

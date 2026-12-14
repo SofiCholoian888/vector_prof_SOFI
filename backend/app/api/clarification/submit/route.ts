@@ -36,9 +36,10 @@ export async function POST(request: NextRequest) {
       `SELECT id
        FROM diagnostics
        WHERE session_id = $1
-       ORDER BY submitted_at DESC
+       ${parsed.data.diagnosticId ? "AND id = $2" : ""}
+       ORDER BY submitted_at DESC, id DESC
        LIMIT 1`,
-      [session.sessionId]
+      parsed.data.diagnosticId ? [session.sessionId, parsed.data.diagnosticId] : [session.sessionId]
     );
 
     if (latestDiagnostic.rowCount === 0) {

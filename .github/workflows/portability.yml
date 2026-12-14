@@ -1,0 +1,131 @@
+name: Infrastructure portability
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'backend/**'
+      - 'lib/**'
+      - 'ml/ood/**'
+      - 'infrastructure/**'
+      - '.dockerignore'
+      - '.railway/**'
+      - 'compose.yml'
+      - 'next.config.ts'
+      - 'scripts/verify-frontend-config.mjs'
+      - '.github/workflows/portability.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'backend/**'
+      - 'lib/**'
+      - 'ml/ood/**'
+      - 'infrastructure/**'
+      - '.dockerignore'
+      - '.railway/**'
+      - 'compose.yml'
+      - 'next.config.ts'
+      - 'scripts/verify-frontend-config.mjs'
+      - '.github/workflows/portability.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      bundle-artifact-id: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm ci --prefix .railway
+      - name: Validate the Railway graph offline
+        run: node --experimental-strip-types .railway/validate.mjs
+      - name: Install encryption client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+      - name: Build, back up, restore and start all services
+        env:
+          VECTOR_RUN_MIXED_PERF: 'true'
+          VECTOR_RELEASE_OUTPUT: ${{ (github.event.pull_request.number == 64 || github.event_name == 'workflow_dispatch') && format('{0}/vector-release', runner.temp) || '' }}
+        run: infrastructure/test-compose.sh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: isolated-mixed-load
+          path: test-results/mixed-load
+          if-no-files-found: warn
+      - name: Package the offline images and the registry configuration
+        if: github.event.pull_request.number == 64 || github.event_name == 'workflow_dispatch'
+        run: |
+          tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/vector-release.tar" vector-release
+          tar --exclude=vector-release/images -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/vector-registry-config.tar.gz" vector-release
+          verification=$(mktemp -d)
+          tar -xzf "$RUNNER_TEMP/vector-registry-config.tar.gz" -C "$verification"
+          python3 "$verification/vector-release/scripts/manifest.py" verify "$verification/vector-release" "$(git rev-parse HEAD)" runtime
+          test ! -d "$verification/vector-release/images"
+      - name: Upload the deployment package
+        id: bundle
+        if: github.event.pull_request.number == 64 || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: vector-deployment-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vector-release.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v6
+        if: github.event.pull_request.number == 64 || github.event_name == 'workflow_dispatch'
+        with:
+          name: vector-registry-config-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vector-registry-config.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: github.event.pull_request.number == 64 || github.event_name == 'workflow_dispatch'
+        with:
+          name: vector-release-manifest-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/vector-release/manifest.json
+            ${{ runner.temp }}/vector-release/SHA256SUMS
+          if-no-files-found: error
+
+  bundle-rehearsal:
+    if: github.event.pull_request.number == 64 || github.event_name == 'workflow_dispatch'
+    needs: portable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.portable.outputs.bundle-artifact-id }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install encryption client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+      - name: Start exclusively from the downloaded image archives
+        env:
+          VECTOR_REHEARSAL_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          VECTOR_RUN_MIXED_PERF: 'true'
+        run: |
+          tar -xf vector-release.tar
+          cd vector-release
+          infrastructure/test-compose.sh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: vector-bundle-rehearsal-${{ github.run_attempt }}
+          path: |
+            vector-release/test-results/bundle-rehearsal
+            vector-release/test-results/mixed-load
+          if-no-files-found: warn

@@ -1,0 +1,13 @@
+sample,grade,variant,readiness,retrievalMode,generationMode,interpretationMode,resultCount,top1,top1Stable,topKJaccard,validExplanationRefs,latencyMs,warnings,recommendationIds
+"BVB-G06","6","B0","ready","semantic","llm","interpreted","3","prof_041","true","1","1","6172","related_trial_warning trials_offline_only coverage_gap","prof_041 prof_011 prof_072"
+"BVB-G06","6","B5","limited","semantic","llm","interpreted","3","prof_041","true","1","1","4091","preliminary_bvb_profile related_trial_warning trials_offline_only coverage_gap","prof_041 prof_011 prof_072"
+"BVB-G07","7","B0","ready","semantic","llm","interpreted","3","prof_103","true","1","1","4320","coverage_gap","prof_103 prof_075 prof_008"
+"BVB-G07","7","B5","limited","semantic","llm","interpreted","5","prof_075","false","0.3333","1","6863","preliminary_bvb_profile","prof_075 prof_058 prof_007 prof_102 prof_008"
+"BVB-G08","8","B0","ready","semantic","llm","interpreted","3","prof_006","true","1","1","6075","coverage_gap","prof_006 prof_153 prof_138"
+"BVB-G08","8","B5","limited","semantic","llm","interpreted","3","prof_006","true","0.5","1","3490","preliminary_bvb_profile coverage_gap","prof_006 prof_022 prof_153"
+"BVB-G09","9","B0","ready","semantic","llm","interpreted","5","prof_006","true","1","1","7476","trials_offline_only coverage_gap","prof_006 prof_007 prof_025 prof_024 prof_010"
+"BVB-G09","9","B5","limited","semantic","llm","interpreted","3","prof_006","true","0.3333","1","3907","preliminary_bvb_profile trials_offline_only coverage_gap","prof_006 prof_024 prof_071"
+"BVB-G10","10","B0","ready","semantic","llm","interpreted","5","prof_103","true","1","1","5931","related_trial_warning trials_offline_only coverage_gap","prof_103 prof_130 prof_041 prof_072 prof_136"
+"BVB-G10","10","B5","limited","semantic","llm","interpreted","5","prof_103","true","0.6667","1","6590","preliminary_bvb_profile trials_offline_only related_trial_warning coverage_gap","prof_103 prof_130 prof_072 prof_041 prof_008"
+"BVB-G11","11","B0","ready","semantic","llm","interpreted","5","prof_022","true","1","1","6390","related_trial_warning trials_offline_only coverage_gap","prof_022 prof_134 prof_023 prof_006 prof_020"
+"BVB-G11","11","B5","limited","semantic","llm","fallback","5","prof_022","true","0.6667","1","6252","preliminary_bvb_profile related_trial_warning trials_offline_only coverage_gap","prof_022 prof_134 prof_006 prof_071 prof_020"

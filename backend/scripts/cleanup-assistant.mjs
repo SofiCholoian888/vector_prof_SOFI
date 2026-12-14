@@ -6,5 +6,8 @@ try{
  const predicate="created_at < now()-($1*interval '1 day')";
  const count=await db.query('SELECT count(*)::int AS count FROM assistant_messages WHERE '+predicate,[days]);
  console.log(JSON.stringify({expiredMessages:count.rows[0].count,apply:process.argv.includes('--apply')}));
- if(process.argv.includes('--apply'))await db.query('DELETE FROM assistant_messages WHERE '+predicate,[days]);
+ if(process.argv.includes('--apply')){
+  await db.query('DELETE FROM assistant_messages WHERE '+predicate,[days]);
+  await db.query("DELETE FROM assistant_metric_buckets WHERE bucket<now()-interval '30 days'");
+ }
 }finally{await db.end();}

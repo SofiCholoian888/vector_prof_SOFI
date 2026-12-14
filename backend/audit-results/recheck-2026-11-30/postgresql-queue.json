@@ -1,0 +1,10 @@
+{
+  "database": "17.12 (Debian 17.12-0+deb13u1)",
+  "running": 20,
+  "pending": 30,
+  "concurrentNewRequests": 31,
+  "rejectedOverCapacity": 1,
+  "distinctWorkerClaims": 20,
+  "retryReusedJob": true,
+  "modelCalls": 0
+}

@@ -1,0 +1,38 @@
+.workshop { display: grid; gap: var(--vx-space-4); margin: var(--vx-space-6) 0; padding: clamp(16px, 2.4vw, 28px); border: 1px solid var(--vx-line); border-radius: var(--vx-radius); background: var(--vx-surface); }
+.workshop-head { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--vx-space-3); }
+.workshop-head img { width: 3.5rem; height: 3.5rem; border-radius: 50%; object-fit: contain; background: var(--vx-accent-soft); }
+.workshop-head h2 { font-size: var(--vx-type-section); line-height: var(--vx-line-heading); margin: 0 0 4px; }
+.workshop-head p, .workshop-limit { color: var(--vx-muted); margin: 0; line-height: var(--vx-line-body); }
+.workshop-body { display: grid; justify-items: start; gap: var(--vx-space-3); }
+.workshop-suggestions { display: flex; flex-wrap: wrap; gap: var(--vx-space-2); }
+.workshop-chip { min-height: var(--vx-control); padding: 8px 14px; border: 1px solid #bdcec9; border-radius: 100px; background: var(--vx-accent-soft); color: var(--vx-accent-hover); font: inherit; font-size: var(--vx-type-label); font-weight: var(--vx-weight-label); text-align: left; cursor: pointer; }
+.workshop-chip:hover:not(:disabled) { border-color: var(--vx-accent); }
+.workshop-dialog, .workshop-form { width: 100%; }
+.workshop-dialog { display: flex; flex-direction: column; gap: var(--vx-space-3); max-height: min(52vh, 27rem); overflow-y: auto; overscroll-behavior: contain; padding: var(--vx-space-3); border-radius: var(--vx-radius-small); background: var(--vx-brand-panel); }
+.workshop-message { display: grid; gap: 4px; max-width: min(44rem, 90%); min-width: 0; align-self: flex-start; }
+.workshop-message-user { align-self: flex-end; justify-items: end; }
+.workshop-message time, .workshop-note { font-size: var(--vx-type-caption); color: var(--vx-muted); }
+.workshop-bubble { min-width: 0; padding: var(--vx-space-3) var(--vx-space-4); border: 1px solid var(--vx-line); border-radius: var(--vx-radius-small); background: var(--vx-surface); }
+.workshop-message-user .workshop-bubble { color: #fff; background: var(--vx-accent); border-color: var(--vx-accent); }
+.workshop-bubble p { margin: 0; line-height: var(--vx-line-body); white-space: pre-line; overflow-wrap: anywhere; }
+.workshop-status { display: inline-block; margin-bottom: var(--vx-space-2); padding: 4px 8px; border-radius: 6px; background: var(--vx-accent-soft); color: var(--vx-accent-hover); font-weight: var(--vx-weight-label); font-size: var(--vx-type-caption); }
+.workshop-status-warn { background: #fff3de; color: #75490c; }
+.workshop-sources { display: grid; gap: var(--vx-space-2); margin: var(--vx-space-2) 0 0; padding-inline-start: var(--vx-space-4); font-size: var(--vx-type-label); overflow-wrap: anywhere; }
+.workshop-sources small { display: block; color: var(--vx-muted); }
+.workshop-sources a { color: var(--vx-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.workshop-typing { margin: 0; padding: var(--vx-space-2); color: var(--vx-muted); font-weight: var(--vx-weight-label); }
+.workshop-form label { display: block; margin-bottom: var(--vx-space-2); font-weight: var(--vx-weight-label); }
+.workshop-composer { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: var(--vx-space-2); }
+.workshop-form textarea { width: 100%; min-width: 0; min-height: var(--vx-control); resize: vertical; padding: var(--vx-space-2) var(--vx-space-3); border: 1px solid #9aafbd; border-radius: var(--vx-radius-small); font: inherit; line-height: 1.4; background: var(--vx-surface); color: var(--vx-ink); }
+.workshop-inline-action { min-height: var(--vx-control); padding: 0; border: 0; background: none; color: var(--vx-accent-hover); font: inherit; font-weight: var(--vx-weight-label); text-decoration: underline; cursor: pointer; }
+.workshop-field-error, .workshop-banner-error { color: var(--vx-error); }
+.workshop-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vx-space-2) var(--vx-space-4); line-height: var(--vx-line-body); }
+.workshop-access { max-width: 66ch; color: var(--vx-muted); font-size: var(--vx-type-label); line-height: var(--vx-line-body); }
+.workshop-access summary { display: list-item; min-height: var(--vx-control); padding-block: 10px; cursor: pointer; }
+.workshop-access p { margin: 0 0 var(--vx-space-2); }
+@media (max-width: 600px) {
+  .workshop-head { grid-template-columns: 3rem minmax(0,1fr); }
+  .workshop-head img { width: 3rem; height: 3rem; }
+  .workshop-head button { grid-column: 2; justify-self: start; }
+  .workshop-message { max-width: 100%; }
+}

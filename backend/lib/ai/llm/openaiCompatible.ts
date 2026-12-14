@@ -115,6 +115,7 @@ export class OpenAICompatibleClient implements LLMClient {
               "Content-Type": "application/json",
             },
             timeout: currentTimeout,
+            signal: AbortSignal.timeout(currentTimeout),
           }
         );
 
@@ -126,17 +127,19 @@ export class OpenAICompatibleClient implements LLMClient {
 
         console.info("[AI gateway] chat completion", JSON.stringify({ outcome: "success", attempt, attemptMs: Date.now() - attemptStartedAt, totalMs: Date.now() - startedAt, status: response.status }));
         recordSuccess();
-        const reportedCost = Number(response.headers?.["x-litellm-response-cost"]);
+        const costHeader = response.headers?.["x-litellm-response-cost"];
+        const reportedCost = typeof costHeader === "number" || (typeof costHeader === "string" && costHeader.trim() !== "") ? Number(costHeader) : NaN;
         return {
           text,
           usage: response.data.usage,
+          finishReason: choice?.finish_reason,
           latencyMs: Date.now() - startedAt,
           ...(Number.isFinite(reportedCost) && reportedCost >= 0
             ? { providerCostUsd: reportedCost }
             : {}),
         };
       } catch (error) {
-        lastError = error;
+        lastError = axios.isCancel(error) ? new Error("ETIMEDOUT") : error;
         const status = axios.isAxiosError(error) ? error.response?.status : undefined;
         console.warn("[AI gateway] chat completion", JSON.stringify({ outcome: "failed", attempt, attemptMs: Date.now() - attemptStartedAt, totalMs: Date.now() - startedAt, timeoutMs: currentTimeout, status: status ?? null, code: axios.isAxiosError(error) ? error.code ?? null : error instanceof Error ? error.name : "unknown" }));
 

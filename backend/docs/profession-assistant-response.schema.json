@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "profession_id": {
+      "type": "string",
+      "pattern": "^prof_\\d{3,4}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "insufficient_data",
+        "needs_clarification"
+      ]
+    },
+    "answer": {
+      "type": "string",
+      "maxLength": 1300
+    },
+    "source_refs": {
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[CE][1-9]\\d?$"
+      }
+    }
+  },
+  "required": [
+    "profession_id",
+    "status",
+    "answer",
+    "source_refs"
+  ],
+  "additionalProperties": false
+}

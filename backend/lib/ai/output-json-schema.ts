@@ -1,3 +1,4 @@
+import agePolicy from "@/config/age_policy.json" with { type: "json" };
 import type { JsonSchemaResponseFormat } from "./llm/client";
 import promptManifest from "@/prompts/manifest.json" with { type: "json" };
 
@@ -63,9 +64,10 @@ function hypothesisSchema(isSeniorTrack: boolean): JsonSchema {
 }
 
 function recommendationSchema(
-  tier: "1-4" | "5-8" | "9-11",
+  tier: "1-5" | "6-8" | "9-11",
   schemaVersion: string
 ): JsonSchema {
+  const maxItems = agePolicy.tiers.find((policy) => policy.id === tier)?.max_items;
   const common = {
     schema_version: { type: "string", enum: [schemaVersion] },
     status: {
@@ -77,11 +79,12 @@ function recommendationSchema(
     warnings: stringArraySchema,
   };
 
-  if (tier === "1-4") {
+  if (tier === "1-5") {
     return objectSchema({
       ...common,
       interest_tags: {
         type: "array",
+        maxItems,
         items: objectSchema({
           industry_id: stringSchema,
           tag: stringSchema,
@@ -98,6 +101,7 @@ function recommendationSchema(
     industries: { type: "array", items: industrySchema },
     hypotheses: {
       type: "array",
+      maxItems,
       items: hypothesisSchema(tier === "9-11"),
     },
     ...(tier === "9-11" ? { path_note: stringSchema } : {}),
@@ -105,7 +109,7 @@ function recommendationSchema(
 }
 
 export function getRecommendationResponseFormat(
-  tier: "1-4" | "5-8" | "9-11"
+  tier: "1-5" | "6-8" | "9-11"
 ): JsonSchemaResponseFormat {
   const schemaVersion = promptManifest[tier].schema.split("@")[1];
   if (!schemaVersion) throw new Error(`Не настроена версия схемы для тира ${tier}`);

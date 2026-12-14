@@ -56,6 +56,12 @@ export function validateClarificationAnswers(
       errors.push(`${item.questionId} exceeds max_selections=${max}`);
     }
 
+    if (new Set(values).size !== values.length) errors.push(`${item.questionId} contains duplicate choices`);
+    for (const option of question.options) {
+      if (values.includes(option.value) && option.exclusive_with?.some(value => values.includes(value))) {
+        errors.push(`${item.questionId} contains mutually exclusive choices`);
+      }
+    }
     const allowed = new Set(question.options.map((option) => option.value));
     const customAllowed = new Set(
       question.options

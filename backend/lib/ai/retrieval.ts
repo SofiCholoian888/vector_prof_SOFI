@@ -2,7 +2,8 @@
 import { readEmbeddingBatch } from "./embedding-response";
 import fs from "node:fs/promises";
 import { validateFreezeEmbeddingIndex, type FreezeEmbeddingIndex } from "./freeze-embedding";
-import type { Dossier } from "./dossier";
+import { retrievalAnswers, type Dossier } from "./dossier";
+import { isInformativeChoice, signalType } from "./signals";
 import ragConfig from "@/config/rag.config.json" with { type: "json" };
 import axios from "axios";
 import { embeddingVectorsUsable, readRecordedEmbeddingModel } from "./index-contract";
@@ -14,10 +15,21 @@ import {
   readEmbeddingQueryMode,
 } from "./embedding-query";
 import { assertNoMockEmbeddingsInProduction, isMockEmbeddingsEnabled } from "./runtime-guards";
+import { buildLexicalIndex } from "./lexical-index";
 import { countMetric, logEvent } from "../observe";
 
 // ---------- Типы ----------
+export type ProfessionEvidence = {
+  answerRef: string;
+  queryGroup: string;
+  signalType: ReturnType<typeof signalType>;
+  similarity: number;
+  retrievalMode: RetrievalResult["mode"];
+};
+
 export interface RetrievalResult {
+  professionEvidence?: Record<string, ProfessionEvidence[]>;
+  embeddingDurationMs?: number | null;
   industryIds: string[];
   professionIds: string[];
   // Маппинг: ID результата -> массив refs (A1, A2...), которые его вытянули
@@ -54,6 +66,23 @@ interface CatalogIndex {
   embedding_model?: unknown;
 }
 
+let sharedIndex: { key: string; value: Promise<CatalogIndex> } | undefined;
+
+async function readCatalogIndex(): Promise<CatalogIndex> {
+  const file = `${process.cwd()}/data/catalog.index.json`;
+  const stat = await fs.stat(file);
+  const key = `${file}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
+  if (sharedIndex?.key === key) return sharedIndex.value;
+  const value = fs.readFile(file, "utf8").then((data) => JSON.parse(data) as CatalogIndex);
+  sharedIndex = { key, value };
+  try {
+    return await value;
+  } catch (error) {
+    if (sharedIndex?.value === value) sharedIndex = undefined;
+    throw error;
+  }
+}
+
 interface NormalizedCatalogSnapshot {
   version: string;
   chunks: {
@@ -86,9 +115,13 @@ async function getEmbeddings(
   }
 
   try {
+    // The general group repeats the thematic answers. Reuse one vector per
+    // exact input so repeated text cannot create a different evidence winner.
+    const uniqueTexts = [...new Set(texts)];
+    const positions = new Map(uniqueTexts.map((text, index) => [text, index]));
     const response = await axios.post(
       gatewayEndpoint(settings.baseUrl, "embeddings"),
-      { model: settings.model, input: texts },
+      { model: settings.model, input: uniqueTexts },
       {
         headers: {
           "Authorization": `Bearer ${settings.apiKey}`,
@@ -98,7 +131,8 @@ async function getEmbeddings(
       }
     );
 
-    return readEmbeddingBatch(response.data, settings.model, texts.length, indexEntries[0].vector.length);
+    const vectors = readEmbeddingBatch(response.data, settings.model, uniqueTexts.length, indexEntries[0].vector.length);
+    return texts.map((text) => vectors[positions.get(text)!]);
   } catch (error: unknown) {
     if (axios.isAxiosError(error) && error.response) {
       throw new Error(`Embedding API error: ${error.response.status}`);
@@ -108,11 +142,11 @@ async function getEmbeddings(
 }
 
 // RRF из задания
-export function rrf(lists: string[][], k = ragConfig.rrf_k): Map<string, number> {
+export function rrf(lists: string[][], k = ragConfig.rrf_k, weights: number[] = []): Map<string, number> {
   const scores = new Map<string, number>();
-  for (const list of lists) {
+  for (const [index, list] of lists.entries()) {
     list.forEach((id, rank) => {
-      scores.set(id, (scores.get(id) ?? 0) + 1 / (k + rank + 1));
+      scores.set(id, (scores.get(id) ?? 0) + (weights[index] ?? 1) / (k + rank + 1));
     });
   }
   return scores;
@@ -159,8 +193,6 @@ interface QueryGroup {
   refs: string[];
 }
 
-const PROCESS_QUESTION = /decision|readiness|events|мероприяти|решени|готовност/;
-
 export function buildQueries(dossier: Dossier): QueryGroup[] {
   const groups: QueryGroup[] = [];
   const generalTexts: string[] = [];
@@ -174,23 +206,17 @@ export function buildQueries(dossier: Dossier): QueryGroup[] {
   const direction: string[] = [];
   const directionRefs: string[] = [];
 
-  for (const ans of dossier.answers) {
-    const qId = `${ans.questionId} ${ans.question}`.toLowerCase();
-    // Choice status, readiness and attended career-guidance events describe the
-    // process, not an interest. Their options name school formats ("профпробы в
-    // колледже", "кружки (дополнительное образование)") and pulled education
-    // professions to the top of every list.
-    if (PROCESS_QUESTION.test(qId)) continue;
-    // Use the chosen options only. Question wording is identical for every
-    // student and only adds school vocabulary to the query.
-    const selectedText = ans.selected.join(", ");
+  for (const ans of retrievalAnswers(dossier)) {
+    const type = ans.signalType ?? signalType(ans.questionId);
+    const selectedText = ans.selected.filter(isInformativeChoice).join(", ");
+    if (!selectedText) continue;
     generalTexts.push(selectedText);
     generalRefs.push(ans.ref);
 
-    if (/subject|profile|предмет|профил/.test(qId)) {
+    if (type === "education_context") {
       subjects.push(selectedText);
       subjectsRefs.push(ans.ref);
-    } else if (/future_direction|direction|направлени/.test(qId)) {
+    } else if (type === "interest") {
       direction.push(selectedText);
       directionRefs.push(ans.ref);
     } else {
@@ -237,8 +263,10 @@ export function buildQueries(dossier: Dossier): QueryGroup[] {
 
 export async function retrieve(
   dossier: Dossier,
-  options: { deadlineAt?: number } = {}
+  options: { deadlineAt?: number; auditAggregation?: "mean2" | "dedup" } = {}
 ): Promise<RetrievalResult> {
+  assertNoMockEmbeddingsInProduction();
+  const isMock = isMockEmbeddingsEnabled();
   const queries = buildQueries(dossier);
   if (queries.length === 0) {
     return {
@@ -253,7 +281,7 @@ export async function retrieve(
       uncoveredAnswerRefs: [],
       mode: selectRetrievalMode({
         queryCount: 0,
-        mockEmbeddings: process.env.USE_MOCK_EMBEDDINGS === "true",
+        mockEmbeddings: isMock,
         vectorsUsable: false,
         semanticAvailable: false,
       }),
@@ -263,7 +291,7 @@ export async function retrieve(
 
   // 1. Загружаем индекс
   let index: CatalogIndex;
-  try { index = JSON.parse(await fs.readFile("data/catalog.index.json", "utf8")); }
+  try { index = await readCatalogIndex(); }
   catch { index = {catalog_version:"",entries:[]}; }
   if(!Array.isArray(index?.entries)) index={catalog_version:"",entries:[]};
   const { loadRuntimeCatalog } = await import("../runtime-catalog.ts");
@@ -279,7 +307,7 @@ export async function retrieve(
     catalogVersionMatches: indexIsCurrent,
     recordedModel: recorded.conflict ? null : recorded.model,
     configuredModel,
-    allowMock: process.env.USE_MOCK_EMBEDDINGS === "true",
+    allowMock: isMock,
     vectors: indexIsCurrent ? index.entries.map((entry) => entry.vector) : [],
   });
   const entries = indexIsCurrent
@@ -308,8 +336,6 @@ export async function retrieve(
   const evidenceMap = new Map<string, Set<string>>(); // ID -> Set of refs
   const warnings = new Set<string>();
   const uncoveredAnswerRefs = new Set<string>();
-  assertNoMockEmbeddingsInProduction();
-  const isMock = isMockEmbeddingsEnabled();
   let semanticAvailable = vectorsUsable && isMock;
   let queryVectors: number[][] = [];
   let embeddingDurationMs: number | null = null;
@@ -330,7 +356,7 @@ export async function retrieve(
   }
   const embeddingQueryTexts = allQueryTexts.map((text) => formatEmbeddingQuery(text, queryMode));
   if (!indexIsCurrent) warnings.add("catalog_index_stale_lexical_fallback");
-  else if (recorded.conflict && process.env.USE_MOCK_EMBEDDINGS !== "true") warnings.add("catalog_index_model_conflict_lexical_fallback");
+  else if (recorded.conflict && !isMock) warnings.add("catalog_index_model_conflict_lexical_fallback");
   else if (!vectorsUsable) warnings.add("catalog_index_model_unverified_lexical_fallback");
   if (vectorsUsable && isMock) {
     try {
@@ -369,6 +395,9 @@ export async function retrieve(
     }
   }
 
+  const answerByRef = new Map(dossier.answers.map((answer) => [answer.ref, answer]));
+  const professionEvidence: NonNullable<RetrievalResult["professionEvidence"]> = {};
+  const lexicalProfessionScores = new Map<string, number>();
   const rawScoreById = new Map<string, number>();
   const sourcesById = new Map<string, Set<string>>();
   const addEvidence = (id: string, refs: string[]) => {
@@ -376,26 +405,46 @@ export async function retrieve(
     refs.forEach((ref) => evidenceMap.get(id)!.add(ref));
   };
 
+  const useWeightedLexical = !semanticAvailable && queries.some((query) => query.groupName === "direction");
+  const lexical = useWeightedLexical
+    ? buildLexicalIndex(entries.map((entry) => {
+        const profession = runtimeCatalog.catalog.professions.find(
+          (item) => item.profession_id === entry.metadata.profession_id
+        );
+        return {
+          id: entry.chunkId,
+          text: entry.metadata.text_preview ?? "",
+          primaryText: profession && entry.type === "profession_core"
+            ? `${profession.name}. ${profession.what_kid_does}`
+            : undefined,
+        };
+      }))
+    : null;
   for (const [queryIndex, query] of queries.entries()) {
     const qVectors = semanticAvailable
       ? queryVectors.slice(queryOffsets[queryIndex], queryOffsets[queryIndex] + query.parts.length)
       : undefined;
+    const lexicalScores = lexical ? query.parts.map(lexical) : [];
     const minimumScore = qVectors
       ? ragConfig.min_similarity
       : ragConfig.lexical_min_similarity;
-    const scoreEntry = (entry: IndexEntry): { score: number; partIndex: number } => {
+    const scoreEntry = (entry: IndexEntry): { score: number; partIndex: number; similarity: number } => {
       let score = 0;
       let partIndex = -1;
+      let second = 0;
       query.parts.forEach((part, index) => {
         const value = qVectors
           ? cosineSimilarity(qVectors[index] ?? [], entry.vector)
-          : lexicalSimilarity(part, entry.metadata.text_preview ?? "");
+          : lexicalScores[index]?.(entry.chunkId) ?? lexicalSimilarity(part, entry.metadata.text_preview ?? "");
         if (value > score) {
+          second = score;
           score = value;
           partIndex = index;
+        } else {
+          second = Math.max(second, value);
         }
       });
-      return { score, partIndex };
+      return { score: options.auditAggregation === "mean2" && query.parts.length > 1 ? (score + second) / 2 : score, partIndex, similarity: score };
     };
     // Cite only the answer that actually matched.
     const refsFor = (partIndex: number) =>
@@ -415,7 +464,7 @@ export async function retrieve(
     for (const item of industryScores) addEvidence(item.id, refsFor(item.partIndex));
 
     // Ищем профессии
-    const professionBestById = new Map<string, { score: number; partIndex: number }>();
+    const professionBestById = new Map<string, { score: number; partIndex: number; similarity: number }>();
     for (const entry of professionEntries) {
       const id = entry.metadata.profession_id;
       if (!id) continue;
@@ -432,14 +481,28 @@ export async function retrieve(
     professionLists.push(professionScores.map((x) => x.id));
 
     for (const item of professionScores) {
+      if (lexical && query.groupName !== "general") {
+        const weight = query.groupName === "direction" ? 2 : 1;
+        lexicalProfessionScores.set(item.id, (lexicalProfessionScores.get(item.id) ?? 0) + weight * item.score);
+      }
       rawScoreById.set(item.id, Math.max(rawScoreById.get(item.id) ?? 0, item.score));
       const sources = sourcesById.get(item.id) ?? new Set<string>();
       sources.add(query.groupName);
       sourcesById.set(item.id, sources);
-      addEvidence(item.id, refsFor(item.partIndex));
+      const [ref] = refsFor(item.partIndex);
+      const answer = answerByRef.get(ref);
+      if (answer) {
+        addEvidence(item.id, [ref]);
+        (professionEvidence[item.id] ??= []).push({
+          answerRef: ref, queryGroup: query.groupName,
+          signalType: answer.signalType ?? signalType(answer.questionId),
+          similarity: item.similarity,
+          retrievalMode: qVectors ? isMock ? "mock" : "semantic" : "lexical",
+        });
+      }
     }
 
-    if (dossier.student.tier !== "1-4" && query.groupName === "direction") {
+    if (dossier.student.tier !== "1-5" && query.groupName === "direction") {
       const catalogText = entries
         .filter((entry) => entry.type === "profession_core")
         .map((entry) => entry.metadata.text_preview ?? "")
@@ -454,16 +517,31 @@ export async function retrieve(
     }
   }
 
-  // 4. Слияние RRF
-  const industryRrf = rrf(industryLists);
-  const professionRrf = rrf(professionLists);
+  // Merge group ranks or use the accumulated lexical scores for professions.
+  const weights = lexical ? queries.map((query) => {
+    if (query.groupName === "direction") return 2;
+    // General repeats the same answers. Keep it as a backstop without letting
+    // it double the vote of a general-purpose situational answer.
+    return query.groupName === "general" ? 0.5 : 1;
+  }) : [];
+  const industryRrf = rrf(industryLists, ragConfig.rrf_k, weights);
+  const professionRanking = lexical ? lexicalProfessionScores : rrf(professionLists);
+  if (!lexical && options.auditAggregation === "dedup") {
+    const general = queries.findIndex((query) => query.groupName === "general");
+    professionLists[general]?.forEach((id, rank) => {
+      const evidence = professionEvidence[id] ?? [];
+      const repeated = evidence.find((entry) => entry.queryGroup === "general")?.answerRef;
+      if (evidence.some((entry) => entry.queryGroup !== "general" && entry.answerRef === repeated)) {
+        professionRanking.set(id, (professionRanking.get(id) ?? 0) - 1 / (ragConfig.rrf_k + rank + 1));
+      }
+    });
+  }
 
-  // Сортируем по RRF-скору. RRF выравнивает ранги, поэтому ничьи решает
-  // сырое сходство: иначе порядок задаёт только id профессии.
+  // Raw similarity breaks ties in the combined score.
   const sortedIndustries = [...industryRrf.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([id]) => id);
-  const sortedProfessions = [...professionRrf.entries()]
+  const sortedProfessions = [...professionRanking.entries()]
     .sort((a, b) =>
       b[1] - a[1] ||
       (rawScoreById.get(b[0]) ?? 0) - (rawScoreById.get(a[0]) ?? 0) ||
@@ -504,8 +582,10 @@ export async function retrieve(
   return {
     industryIds: sortedIndustries,
     professionIds: sortedProfessions,
+    professionEvidence,
+    embeddingDurationMs,
     evidence,
-    professionScores: Object.fromEntries(professionRrf),
+    professionScores: Object.fromEntries(professionRanking),
     professionRawScores: Object.fromEntries(rawScoreById),
     professionSources: Object.fromEntries(
       [...sourcesById.entries()].map(([id, sources]) => [id, [...sources]])

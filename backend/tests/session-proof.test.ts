@@ -4,12 +4,14 @@ import test from "node:test";
 import {
   issueSessionProof,
   ownsAnonymousSession,
+  sessionProofConfigured,
   sessionProofCookieName,
   sessionProofCookieOptions,
   sessionProofEnforced,
   verifySessionProof,
 } from "../lib/session-proof.ts";
 import { interpretSessionRow } from "../lib/session-lifetime.ts";
+import { missingProductionConfig } from "../lib/runtime-config.ts";
 
 const SESSION = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -61,6 +63,29 @@ test("legacy rows without an expiry flag stay usable", () => {
 test("a short signing secret fails closed", () => {
   assert.throws(() => issueSessionProof(SESSION, { SESSION_PROOF_SECRET: "short" } as NodeJS.ProcessEnv), /SESSION_PROOF_SECRET/);
   assert.throws(() => issueSessionProof(SESSION, {} as NodeJS.ProcessEnv), /SESSION_PROOF_SECRET/);
+});
+
+test("SESSION_SECRET is not treated as the ownership secret", () => {
+  const onlyLegacy = { NODE_ENV: "production", SESSION_SECRET: "x".repeat(48) } as NodeJS.ProcessEnv;
+  assert.equal(sessionProofConfigured(onlyLegacy), false);
+  assert.equal(sessionProofConfigured({ SESSION_PROOF_SECRET: env.SESSION_PROOF_SECRET } as NodeJS.ProcessEnv), true);
+  assert.equal(sessionProofConfigured({ SESSION_PROOF_SECRET: "short" } as NodeJS.ProcessEnv), false);
+});
+
+test("production config names omit values and ignore SESSION_SECRET", () => {
+  const missing = missingProductionConfig({
+    NODE_ENV: "production",
+    SESSION_SECRET: "x".repeat(48),
+    AUTH_REGISTRATION_ENABLED: "true",
+    AUTH_EMAIL_TRANSPORT: "smtp",
+    SMTP_HOST: "smtp.mail.ru",
+  } as NodeJS.ProcessEnv);
+  assert.equal(missing.includes("SESSION_PROOF_SECRET"), true);
+  assert.equal(missing.includes("SMTP_FROM"), true);
+  assert.equal(missing.includes("SMTP_USER"), true);
+  assert.equal(missing.includes("SMTP_PASSWORD"), true);
+  assert.equal(missing.includes("SESSION_SECRET"), false);
+  assert.equal(JSON.stringify(missing).includes("x".repeat(16)), false);
 });
 
 test("each demo session has an independent HttpOnly cookie", () => {

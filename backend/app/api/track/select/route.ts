@@ -1,9 +1,10 @@
-import { consumeLimit, clientBucket } from "@/lib/request-limits";
+import { consumeLimit, sessionClientBudget, SESSION_GLOBAL_LIMIT } from "@/lib/request-limits";
 import { NextRequest, NextResponse } from "next/server";
 
 import { pool, query } from "@/lib/db";
 import { handleError, jsonError } from "@/lib/http";
-import { authorizeSessionOwnership, readSessionId, sessionProofEnforced } from "@/lib/session";
+import { readJsonBody } from "@/lib/read-json-body";
+import { authorizeStoredSession, readSessionId, sessionProofEnforced } from "@/lib/session";
 import { issueSessionProof, sessionProofCookieName, sessionProofCookieOptions } from "@/lib/session-proof";
 import { executeTrackSelect } from "@/lib/track-select";
 
@@ -14,15 +15,10 @@ export async function POST(request: NextRequest) {
     const header = readSessionId(request);
     if ("error" in header) return header.error;
 
-    await consumeLimit(query, "sessions:global", 60, 120);
-    await consumeLimit(query, "sessions:ip:" + clientBucket(request.headers), 60, 30);
-    let rawBody: unknown;
-    try {
-      rawBody = await request.json();
-    } catch (error) {
-      if (error instanceof SyntaxError) return jsonError("Request body must be valid JSON");
-      throw error;
-    }
+    await consumeLimit(query, "sessions:global", 60, SESSION_GLOBAL_LIMIT);
+    const clientBudget = sessionClientBudget(request.headers);
+    await consumeLimit(query, clientBudget.key, 60, clientBudget.limit);
+    const rawBody = await readJsonBody(request, 8_192);
 
     const demoStudentId =
       rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
@@ -54,9 +50,9 @@ export async function POST(request: NextRequest) {
       await client.query("BEGIN");
       // Serialize first-time claims of the same UUID across app instances.
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [header.sessionId]);
-      const existing = await client.query("SELECT id FROM sessions WHERE id = $1", [header.sessionId]);
+      const existing = await client.query("SELECT id, account_id FROM sessions WHERE id = $1 FOR UPDATE", [header.sessionId]);
       if ((existing.rowCount ?? 0) > 0) {
-        const denied = authorizeSessionOwnership(request, header.sessionId);
+        const denied = await authorizeStoredSession(request, header.sessionId, existing.rows[0]?.account_id, (sql, params) => client.query(sql, params));
         if (denied) {
           await client.query("ROLLBACK");
           return denied;

@@ -1,0 +1,38 @@
+[
+  {
+    "grade": 5,
+    "state": "PASS",
+    "questions": 13,
+    "clarifications": 6,
+    "search": "semantic",
+    "generation": "llm",
+    "hypotheses": 0,
+    "proof": true,
+    "summaryRestored": true,
+    "durationMs": 17430
+  },
+  {
+    "grade": 7,
+    "state": "PASS",
+    "questions": 34,
+    "clarifications": 6,
+    "search": "semantic",
+    "generation": "llm",
+    "hypotheses": 5,
+    "proof": true,
+    "summaryRestored": true,
+    "durationMs": 17269
+  },
+  {
+    "grade": 11,
+    "state": "PASS",
+    "questions": 34,
+    "clarifications": 6,
+    "search": "semantic",
+    "generation": "llm",
+    "hypotheses": 5,
+    "proof": true,
+    "summaryRestored": true,
+    "durationMs": 25911
+  }
+]

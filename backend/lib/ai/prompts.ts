@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import agePolicy from "@/config/age_policy.json" with { type: "json" };
 import promptManifest from "@/prompts/manifest.json" with { type: "json" };
 
-export async function buildPrompt(tierId: "1-4" | "5-8" | "9-11"): Promise<string> {
+export async function buildPrompt(tierId: "1-5" | "6-8" | "9-11"): Promise<string> {
   const tierConfig = agePolicy.tiers.find(t => t.id === tierId);
   if (!tierConfig) throw new Error(`Тир ${tierId} не найден в age_policy.json`);
 
@@ -15,15 +15,15 @@ export async function buildPrompt(tierId: "1-4" | "5-8" | "9-11"): Promise<strin
   const [promptName, promptVersion] = manifestEntry.prompt.split("@");
   const schemaVersion = manifestEntry.schema.split("@")[1];
   const promptsDirectory = path.resolve(process.cwd(), "prompts");
-  const commonPath = path.join(promptsDirectory, "common", "1.0.2.md");
+  const commonPath = path.join(promptsDirectory, "common", "1.0.3.md");
   const specificPath = path.join(promptsDirectory, promptName, `${promptVersion}.md`);
 
   const commonText = await fs.readFile(commonPath, "utf8");
   let specificText = await fs.readFile(specificPath, "utf8");
   const promptHash = createHash("sha256")
-    .update(specificText)
+    .update(specificText.replace(/\r\n?/g, "\n"))
     .update("\0")
-    .update(commonText)
+    .update(commonText.replace(/\r\n?/g, "\n"))
     .digest("hex");
   if (manifestEntry.sha256 && manifestEntry.sha256 !== promptHash) {
     throw new Error(`Хэш промта ${manifestEntry.prompt} не совпадает с prompts/manifest.json`);

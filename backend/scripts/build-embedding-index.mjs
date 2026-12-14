@@ -16,10 +16,26 @@ const described = describeFreezeChunks(catalog);
 const dryRun = process.argv.includes("--dry-run");
 const apply = process.argv.includes("--apply");
 const mockFlag = process.argv.indexOf("--mock-out");
+const providerFlag = process.argv.indexOf("--provider-out");
 const mockOut = mockFlag >= 0 ? process.argv[mockFlag + 1] : "";
+const providerOut = providerFlag >= 0 ? process.argv[providerFlag + 1] : "";
+if ((mockFlag >= 0 && (!mockOut || mockOut.startsWith("--"))) ||
+    (providerFlag >= 0 && (!providerOut || providerOut.startsWith("--"))) ||
+    (mockOut && (providerOut || apply)) || (providerOut && apply)) {
+  throw new Error("Choose one of --mock-out <file>, --provider-out <file> or --apply.");
+}
+const target = path.resolve(root, mockOut || providerOut || "data/catalog.index.json");
+const relativeTarget = path.relative(root, target);
+if (!relativeTarget || relativeTarget.startsWith("..") || path.isAbsolute(relativeTarget)) {
+  throw new Error("Index output must stay inside the backend directory.");
+}
+if ((mockOut || providerOut) && relativeTarget === path.join("data", "catalog.index.json")) {
+  throw new Error("Use --apply to replace the active index.");
+}
 
 if (process.argv.includes("--check")) {
-  const index = JSON.parse(await fs.readFile(path.join(root, "data/catalog.index.json"), "utf8"));
+  if (mockOut || apply) throw new Error("Use --check alone or with --provider-out <file>.");
+  const index = JSON.parse(await fs.readFile(target, "utf8"));
   const problems = validateFreezeEmbeddingIndex(index, catalog);
   const expected = new Set(catalog.professions.map((profession) => profession.profession_id));
   const indexed = new Set((Array.isArray(index?.entries) ? index.entries : [])
@@ -36,8 +52,8 @@ if (process.argv.includes("--check")) {
   process.exit(problems.length ? 1 : 0);
 }
 
-if (!dryRun && !apply && !mockOut) {
-  console.error("Refusing to call the embedding gateway. Use --dry-run, --mock-out <file>, or --apply.");
+if (!dryRun && !apply && !mockOut && !providerOut) {
+  console.error("Choose --dry-run, --mock-out <file>, --provider-out <file>, or --apply.");
   process.exit(2);
 }
 
@@ -70,7 +86,7 @@ if (mockOut) {
 } else {
   const settings = readEmbeddingsGateway(process.env);
   if (settings?.model !== "EmbeddingsGigaR") {
-    throw new Error("Refusing --apply without the configured EmbeddingsGigaR gateway.");
+    throw new Error("Building provider vectors requires the configured EmbeddingsGigaR gateway.");
   }
   model = settings.model;
   dimensions = FREEZE_EMBEDDING_DIMENSIONS;
@@ -103,14 +119,6 @@ const problems = validateFreezeEmbeddingIndex(index, catalog).filter((problem) =
 );
 if (problems.length) throw new Error(`Index validation failed: ${problems.join(", ")}`);
 
-const target = path.resolve(root, mockOut || "data/catalog.index.json");
-const relativeTarget = path.relative(root, target);
-if (relativeTarget.startsWith("..") || path.isAbsolute(relativeTarget)) {
-  throw new Error("Index output must stay inside the backend directory.");
-}
-if (source === "mock" && target.endsWith(`${path.sep}data${path.sep}catalog.index.json`)) {
-  throw new Error("Refusing to replace the provider index with mock vectors.");
-}
 const temporary = `${target}.${randomUUID()}.tmp`;
 try {
   await fs.writeFile(temporary, JSON.stringify(index), { flag: "wx" });

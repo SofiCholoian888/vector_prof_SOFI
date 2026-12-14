@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { generationCapacity } from "./generation-capacity.ts";
 
 type DbQueryResult = {
   rowCount: number | null;
@@ -13,6 +14,8 @@ type DbQuery = (
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ERROR_CODES = new Set([
   "pipeline_failed",
+  "low_signal",
+  "no_match",
   "persist_failed",
   "incomplete_result",
   "attempts_exhausted",
@@ -83,7 +86,7 @@ WHERE id = $1 AND session_id = $2 AND status IN ('pending', 'running')`;
 export const COMPLETE_OWNED_SQL = `UPDATE generation_jobs
 SET status = 'completed',
     recommendation_id = $3,
-    stage_timings = $4::jsonb,
+    stage_timings = stage_timings || $4::jsonb,
     completed_at = now(),
     updated_at = now(),
     error_code = NULL,
@@ -126,6 +129,14 @@ WHERE id = $1
     AND locked_until >= now()
   )`;
 
+// Recovery must not turn a pre-fix empty recommendation into a completed job.
+// Use the original tier when known (the current profile may have changed).
+export const EMPTY_SENIOR_SQL = `(
+  COALESCE(r.ai_payload #>> '{generation,tier}' IN ('6-8','9-11'),
+    (SELECT school_grade BETWEEN 6 AND 11 FROM profiles WHERE session_id = r.session_id), false)
+  AND (jsonb_typeof(r.hypotheses) IS DISTINCT FROM 'array' OR r.hypotheses = '[]'::jsonb)
+)`;
+
 export const OWNED_RECOMMENDATION_SQL = `SELECT
   id,
   session_id,
@@ -140,8 +151,10 @@ export const OWNED_RECOMMENDATION_SQL = `SELECT
   generation_mode,
   prompt_version,
   catalog_version,
-  config_version
-FROM recommendations
+  config_version,
+  ${EMPTY_SENIOR_SQL} AS empty_senior,
+  (SELECT school_grade FROM profiles WHERE profiles.session_id = r.session_id) AS school_grade
+FROM recommendations r
 WHERE id = $1 AND session_id = $2`;
 
 export const TRACK_SQL = `SELECT track_type FROM sessions WHERE id = $1`;
@@ -168,6 +181,7 @@ export type GenerationInputSnapshot = {
   diagnosticAnswers: Array<{ questionId: string; answer: unknown; questionnaire?: string }>;
   clarificationAnswers: Array<{ questionId: string; answer: unknown }>;
   professionIds: string[];
+  bvbImport?: unknown;
 };
 
 export type JobStatus = "pending" | "running" | "completed" | "failed";
@@ -236,6 +250,7 @@ export function generationInputHash(input: {
   diagnosticAnswers: Array<{ questionId: string; answer: unknown; questionnaire?: string }>;
   clarificationAnswers: Array<{ questionId: string; answer: unknown }>;
   professionIds: string[];
+  bvbImport?: unknown;
 }): string {
   const diagnosticAnswers = [...input.diagnosticAnswers]
     .map((item) => ({
@@ -258,6 +273,7 @@ export function generationInputHash(input: {
     diagnosticAnswers: digest(diagnosticAnswers),
     clarificationAnswers: digest(clarificationAnswers),
     professionIds: [...input.professionIds].sort(),
+    ...(input.bvbImport !== undefined && { bvbImport: digest(input.bvbImport) }),
   });
 }
 
@@ -460,7 +476,7 @@ export function inProgressBody(job: GenerationJob): Record<string, unknown> {
     requestId: job.clientRequestId,
     jobStatus: job.status === "pending" ? "pending" : "running",
     status: "in_progress",
-    retryAfterMs: 2000,
+    retryAfterMs: job.status === "pending" ? 5000 : 2000,
   };
 }
 
@@ -486,7 +502,7 @@ export async function enqueueGenerationJob(
       return job ? decideExisting(job, input.inputHash) : { kind: "unavailable" };
     }
     const capacity = await client.query("SELECT count(*)::int AS waiting FROM generation_jobs WHERE status = 'pending'");
-    if (Number(capacity.rows[0]?.waiting ?? 0) >= 30) {
+    if (Number(capacity.rows[0]?.waiting ?? 0) >= generationCapacity().queueLimit) {
       await client.query("COMMIT");
       return { kind: "full" };
     }

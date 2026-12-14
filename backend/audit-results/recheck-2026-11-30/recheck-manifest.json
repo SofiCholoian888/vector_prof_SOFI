@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-30",
+  "branch": "audit/hypothesis-quality",
+  "app_commit": "cc247eef7990b79a0482b65961a33ddcde232443",
+  "previous_app_commit": "a4510b3ac0f4a5418722602f58c1b9635e56e01e",
+  "team_main": "400cdd24ce9ccf7c4f4bb57ee799d4e89f0ab125",
+  "an05_content": "cb83ec3d369fc6ee072f88e87dd2bdabfa555d52",
+  "source_dataset": "repository mock profiles and golden imports",
+  "settings": {
+    "chat": "GigaChat-3-Lightning",
+    "embeddings": "EmbeddingsGigaR",
+    "dimension": 2560,
+    "query_mode": "plain",
+    "candidate_limit": 8,
+    "age_prompt": "nav-1-5@1.0.2"
+  },
+  "data_sha256": {
+    "backend/data/export/navigator.json": "49e07af39589bcda54697d10362b734cad19e435b32f50b259185bfed2495750",
+    "backend/data/catalog.index.json": "19dfa927f70d84eeb6b042e3d793ea45cb80d6ae6864957c286640b0e620d706",
+    "backend/data/mock_students_data.json": "eb46bdee38bab4c0bde24847a98edda5697ead35c6bed19b92e085da115f4f29",
+    "backend/prompts/manifest.json": "e11580d104ebee152d6d53ffe61146231bcb82a30b4a7a954e357492dc8b3d3e",
+    "backend/config/llm.config.json": "0b7370335326b1fb0271118336b84e58ba190c803585f49baa7ba78c9f30cd8f"
+  },
+  "result_sha256": {
+    "an05-runtime-check.json": "79487a7ea4141f7741bcc77f048824f0e9223e45265904c5d138cf83027206ea",
+    "browser-live.json": "ddecb67ac09dca092934129baf072275a4c7e3801dea8ca8ad0379fde9265daf",
+    "bvb-release/experiment-manifest.json": "3f9133c3fd46254051007f5143b6555aed652b93ae287c9b4d70cfd10c6bf92d",
+    "bvb-release/quality-metrics.csv": "256a21c0512a7352d089facadcdaa4fe1dbf5f099ae9ebece44780381d92f398",
+    "bvb-release/semantic-ablation.csv": "0c109afad7bc9e86a49ffde41c80e12be5e16e944d3724437dfeac510b6c17ee",
+    "index.json": "bf26bdff5021b3a68956dd1e2c6f0e4f373140d57f9dd58ca7d71ddbd534eb07",
+    "ood-holdout.json": "ff70e9d8f9fa003fc8c531fa8ebc64612ef83ed61e4b3c16743a56af041cde6c",
+    "ood-http.json": "47a61e7509da3c1504878e4a614ec2d4d4439997dc9baecbdc6849d5ce177f5d",
+    "postgresql-queue.json": "06a1c4c11c0e86a455699d4d4b52854f3255b328d5a47725ab178f6e76244eb9",
+    "recommendation-recheck.csv": "7204cbba6e2b9fbc5065f079ee8d8ad6ff00c7805e25816ad7012a4348988420",
+    "server-live-redacted.json": "4bdd2f72ed143eb79e23b44c51d5bd9470e1a8207fecd1136a7ea98e845b3254",
+    "server-verified-redacted.json": "a0dac7ffa3d1c973c40d6cc29dcd2ddb5e1c9f23f8d33252b6b30c62bf827df1",
+    "skills.json": "ee64315ca8401f2004b9641f0241f9cb1455b2d976d22ae606d5d8e957d630e3",
+    "source-pages.json": "3beca347f851ad051efb0a673ba4a381361985ba868e2d9f5a77835fc41dade2",
+    "workshop-recheck.json": "cbe5cf504d2634b5a239988b344391c0f4c1cebecd4fe49d38f694aa9bbd110a",
+    "server-accepted-redacted.json": "9f60b257ebc25e599a88105dfe0e9000e0e644bb2b8be67addae1260ae0d56d4"
+  }
+}

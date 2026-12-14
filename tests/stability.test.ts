@@ -18,12 +18,16 @@ function memoryStorage() {
   };
 }
 
-test("grades 2, 7 and 10 follow the age policy", () => {
-  assert.equal(gradeBand(2), "1-4");
+test("grades 2, 5, 7 and 10 follow the age policy", () => {
+  // SA-01 v1.1: тиры 1–5 / 6–8 / 9–11, 5 класс без профессиональных гипотез.
+  assert.equal(gradeBand(2), "1-5");
+  assert.equal(gradeBand(5), "1-5");
   assert.equal(showsProfessions(2), false);
+  assert.equal(showsProfessions(5), false);
   assert.equal(showsEducationPrograms(2), false);
 
-  assert.equal(gradeBand(7), "5-8");
+  assert.equal(gradeBand(6), "6-8");
+  assert.equal(gradeBand(7), "6-8");
   assert.equal(showsProfessions(7), true);
   assert.equal(showsEducationPrograms(7), false);
 

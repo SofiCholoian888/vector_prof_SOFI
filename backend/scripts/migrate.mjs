@@ -14,6 +14,8 @@ if (!process.env.DATABASE_URL) {
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const client = await pool.connect();
 try {
+  // Serialize migration history checks and writes across startup and operator retries.
+  await client.query("SELECT pg_advisory_lock(763814013)");
   await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     filename TEXT PRIMARY KEY,
     applied_at TIMESTAMPTZ NOT NULL DEFAULT now()

@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: ${VECTOR_BUNDLE_POSTGRES_IMAGE:?Use scripts/release.sh}
+    pull_policy: never
+  migrate:
+    build: !reset null
+    image: ${VECTOR_BUNDLE_BACKEND_IMAGE:?Use scripts/release.sh}
+    pull_policy: never
+  backend:
+    build: !reset null
+    image: ${VECTOR_BUNDLE_BACKEND_IMAGE:?Use scripts/release.sh}
+    pull_policy: never
+  worker:
+    build: !reset null
+    image: ${VECTOR_BUNDLE_BACKEND_IMAGE:?Use scripts/release.sh}
+    pull_policy: never
+  ood:
+    build: !reset null
+    image: ${VECTOR_BUNDLE_OOD_IMAGE:?Use scripts/release.sh}
+    pull_policy: never
+  frontend:
+    build: !reset null
+    image: ${VECTOR_BUNDLE_FRONTEND_IMAGE:?Use scripts/release.sh}
+    pull_policy: never

@@ -68,7 +68,12 @@ export function adoptOwnSessionId(
   const value = id.trim().toLowerCase();
   if (!UUID_PATTERN.test(value)) throw new Error("Session id must be a UUID");
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(sessionStorageKey({ mode: "own" }), value);
+  const scope = { mode: "own" } as const;
+  if (readSessionId(scope, window.localStorage) !== value) {
+    window.localStorage.setItem(requestStorageKey(scope), "");
+  }
+  window.localStorage.setItem(sessionStorageKey(scope), value);
+  window.localStorage.setItem("vector-account-active-session", value);
   let context: Record<string, unknown> = {};
   try {
     const raw = window.sessionStorage.getItem("vector-active-context");
@@ -155,4 +160,20 @@ export function rotateSessionId(
   storage.setItem(sessionStorageKey(scope), next);
   storage.setItem(requestStorageKey(scope), "");
   return next;
+}
+
+
+/** Clear the active locator at logout, not the saved records or scoped drafts. */
+export function detachAccountSession(knownOwnedIds: readonly string[] = []) {
+  if (typeof window === "undefined") return;
+  const scope = { mode: "own" } as const;
+  const storage = window.localStorage;
+  const active = readSessionId(scope, storage);
+  const marker = storage.getItem("vector-account-active-session");
+  if (active && (marker === active || knownOwnedIds.includes(active))) {
+    storage.removeItem(sessionStorageKey(scope));
+    storage.removeItem(requestStorageKey(scope));
+    window.sessionStorage.removeItem("vector-active-context");
+  }
+  storage.removeItem("vector-account-active-session");
 }

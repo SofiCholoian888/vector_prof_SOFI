@@ -1,0 +1,17 @@
+{
+  "old_index_sha256": "19dfa927f70d84eeb6b042e3d793ea45cb80d6ae6864957c286640b0e620d706",
+  "new_index_sha256": "bbc814d65d73fbd04d898792966ab3635eb2a70a7ad46c797a40eb9467a80df7",
+  "same_query_vectors": "shared embedding cache required by the run commands",
+  "catalog_version": "data_freeze_1_json_v1",
+  "model": "EmbeddingsGigaR",
+  "dimensions": 2560,
+  "matching_chunk_ids_and_metadata": 168,
+  "exact_equal_vectors": 20,
+  "vector_cosine_min": 0.9999134226231808,
+  "vector_cosine_median": 0.9999347200965782,
+  "paired_profiles": 31,
+  "same_retrieval_top1": 31,
+  "same_retrieval_top20_sets": 26,
+  "mean_retrieval_top20_jaccard": 0.9818461108783689,
+  "same_displayed_order": 27
+}

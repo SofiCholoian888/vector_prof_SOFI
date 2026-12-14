@@ -82,13 +82,15 @@ export function adaptFreezeExport(data: unknown): NormalizedCatalog | null {
   if (!root) return null;
   const meta = row(root.meta);
   const counts = row(meta?.counts);
+  const version = text(meta?.version).trim();
+  const exportedAt = text(meta?.export_date).trim();
   const industries = list(root.industries);
   const skills = list(root.skills);
   const organizations = list(root.organizations);
   const professions = list(root.professions);
   const programs = list(root.education_programs);
   const trials = list(root.trials);
-  if (!meta || !counts || !professions.length) return null;
+  if (!version || !exportedAt || !counts || !professions.length) return null;
   const expected: Array<[Row[], string, unknown]> = [
     [industries, "industry_id", counts.industry],
     [skills, "skill_id", counts.skill],
@@ -220,9 +222,9 @@ export function adaptFreezeExport(data: unknown): NormalizedCatalog | null {
   ];
 
   return {
-    version: text(meta.version) || "data_freeze_1",
+    version,
     schema_version: "hybrid_v2",
-    built_at: text(meta.export_date) || "2026-11-23",
+    built_at: exportedAt,
     industries: normalizedIndustries,
     professions: normalizedProfessions,
     skills: skills as NormalizedCatalog["skills"],

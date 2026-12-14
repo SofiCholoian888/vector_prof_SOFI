@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { NextRequest } from "next/server";
+import { readJsonBody } from "../lib/read-json-body.ts";
 
 import { validateClarificationAnswers } from "../lib/clarification.ts";
 import {
@@ -109,6 +111,25 @@ test("clarification submit schema rejects extra questions beyond six", () => {
 
 test("empty generate body remains valid", () => {
   assert.deepEqual(generateRecommendationsSchema.parse({}), {});
+});
+
+test("generation keeps the empty legacy body while rejecting oversized input", async () => {
+  const url = "http://localhost/api/recommendations/generate";
+  assert.deepEqual(await readJsonBody(new NextRequest(url, { method: "POST", body: " " }), 32 * 1024, true), {});
+  await assert.rejects(
+    readJsonBody(new NextRequest(url, { method: "POST", body: " ".repeat(32 * 1024 + 1) }), 32 * 1024, true),
+    { status: 413 },
+  );
+});
+
+test("generation accepts both PDF identifiers and rejects conflicting attempt data", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const other = "22222222-2222-4222-8222-222222222222";
+  assert.equal(generateRecommendationsSchema.safeParse({ importId: id }).success, true);
+  assert.equal(generateRecommendationsSchema.safeParse({ bvbImportId: id }).success, true);
+  assert.equal(generateRecommendationsSchema.safeParse({ importId: id, bvbImportId: id }).success, true);
+  assert.equal(generateRecommendationsSchema.safeParse({ importId: id, bvbImportId: other }).success, false);
+  assert.equal(generateRecommendationsSchema.safeParse({ bvbImportId: id, diagnosticId: other }).success, false);
 });
 
 test("college level maps to college pathway and missing types stay unavailable", () => {

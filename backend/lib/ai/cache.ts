@@ -7,6 +7,7 @@ interface CacheEntry {
 }
 
 const cache = new Map<string, CacheEntry>();
+const MAX_CACHE_ENTRIES = 128;
 const CACHE_TTL_MS = 60 * 60 * 1000; // One hour; never reuse an unbounded fallback.
 let clock = (): number => Date.now();
 
@@ -17,8 +18,11 @@ export function setCacheClock(next: () => number): void {
 export function shouldCachePipelineResult(input: {
   generationMode: string;
   retrievalMode: string;
+  warnings?: string[];
+  hasContent?: boolean;
 }): boolean {
-  return input.generationMode === "llm" && input.retrievalMode === "semantic";
+  return input.hasContent !== false && input.generationMode === "llm" && input.retrievalMode === "semantic" &&
+    !input.warnings?.includes("catalog_supplemented");
 }
 
 /**
@@ -53,7 +57,11 @@ export function getFromCache(key: string): unknown | null {
  * Сохраняет результат в кэш.
  */
 export function setCache(key: string, data: unknown): void {
-  cache.set(key, { data, cachedAt: clock() });
+  const now = clock();
+  for (const [id, entry] of cache) if (now - entry.cachedAt >= CACHE_TTL_MS) cache.delete(id);
+  cache.delete(key);
+  while (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
+  cache.set(key, { data, cachedAt: now });
 }
 
 /**

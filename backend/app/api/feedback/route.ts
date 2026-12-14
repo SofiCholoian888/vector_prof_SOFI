@@ -6,6 +6,15 @@ import { consumeLimit } from "@/lib/request-limits";
 import { feedbackInput } from "@/lib/feedback-schema";
 import { handleError,jsonError } from "@/lib/http";
 export const runtime="nodejs";
+export async function GET(request: NextRequest) {
+ try {
+  const session = await requireExistingSession(request);
+  if ("error" in session) return session.error;
+  await consumeLimit(query, `feedback:read:${session.sessionId}`, 60, 30);
+  const result = await query("SELECT EXISTS (SELECT 1 FROM feedback WHERE session_id = $1) AS saved", [session.sessionId]);
+  return NextResponse.json({ saved: result.rows[0]?.saved === true }, { headers: { "Cache-Control": "private, no-store" } });
+ } catch (error) { return handleError(error); }
+}
 export async function POST(request:NextRequest){
  try{
   const session=await requireExistingSession(request);if('error' in session)return session.error;

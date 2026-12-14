@@ -1,0 +1,19 @@
+{
+  "model_version": "ood-mixed-research-0e132fd6abad",
+  "model_sha256": "0e132fd6abadadd29751c1cdd71f9ae8773f35258a82db7f148993455b181bbd",
+  "catalog_sha256": "49e07af39589bcda54697d10362b734cad19e435b32f50b259185bfed2495750",
+  "schema_sha256": "8e85b17c638c52090dd9a2c9d7e4e9fed9121c3c920f6d0c6d220df995a94202",
+  "base_sha256": "59b1230c927b7473a7a7bea907a8d621da8178bf70e33ec50c35a62fad795e5d",
+  "external_sha256": "3a327824efa0ec2f7acf8492cb2b01224658d5a66caebb0fa8ecedcc70362dd5",
+  "context": true,
+  "labels": [
+    "ambiguous",
+    "in_domain",
+    "out_of_domain"
+  ],
+  "temperature": 0.35,
+  "threshold": 0.33,
+  "accepted": false,
+  "sklearn_version": "1.8.0",
+  "python_version": "3.12.14"
+}

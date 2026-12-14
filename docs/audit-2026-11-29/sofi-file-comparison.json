@@ -1,0 +1,3536 @@
+[
+  {
+    "path": "V6_CHANGELOG_RU.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "91d064fc520420e6794b9afe9f73505e400988f04dc25031c2bd14425a5dfc81"
+  },
+  {
+    "path": "playwright.config.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "2e59b62c68ce0fa8b90528c57fbaf0f46a1ce05750b9731b49957f468bf8cdb4"
+  },
+  {
+    "path": ".env.example",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "cf4fd757c8e373c81166a26a17f3e9c250debaa0d5946a28c2cba6952830d6a7"
+  },
+  {
+    "path": "package-lock.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "2df4e81e41ab0cdb1f344e96074cbff8271fac43ec599126ceecf9c0f52e3608"
+  },
+  {
+    "path": "next-env.d.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "85ae5aee75f011967cf2d25cbc342f62d69314e9d925f7f4aa3456fc2cffcca6"
+  },
+  {
+    "path": ".gitignore",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "38476f317e705a1ac0b074ba2ff865abe055a8516edf846d99789f2afbc66616"
+  },
+  {
+    "path": "README.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "559758ec3f4bfde20b9e509f8e2bdf48257679b7229372df001bb99cb241575a"
+  },
+  {
+    "path": "ACCOUNT_FRONTEND_RU.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f9fa51d06323f67670295d51b4167c67524e334bcea63994231f705dfefab76a"
+  },
+  {
+    "path": "next.config.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ac49dada36aa91bb46012009fcd5d253d2771b89cbee6ca6c5bd0e39007600ca"
+  },
+  {
+    "path": "tsconfig.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "54ebceebc384f18867c00d90044ab8494ffb438d5d003f957a5a5814038e9dcd"
+  },
+  {
+    "path": "ASSET_UPDATE_MANIFEST.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "8ba7a1da5656795fd7b2be06e44d018870627113215e354d59bc17e840d9c576"
+  },
+  {
+    "path": "ASSET_UPDATE_README_RU.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f2d4095f88bfeee2140336b20d05ecaea116e862a0764b141a435005c8a5c113"
+  },
+  {
+    "path": "package.json",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "3692229ba352a84a95ba8e4ca1693511efcc48e09b7c30d5b579cc1fa8eeb99c"
+  },
+  {
+    "path": "INTEGRATION_STATUS.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f7b5e9c87c7794b14a253f89ad702f77c664fbef0c5b69fc2ab38163b8710d81"
+  },
+  {
+    "path": "schemas/navigator.schema.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "39415ef01944ec94ee5105f1d4711bd862683db3cfa62bae1359abce58e85546"
+  },
+  {
+    "path": "app/globals.css",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "a9bb0d857a0cb6ee42d08061750035b1d385caa3d2934abcfdcd2040f3ff80c5"
+  },
+  {
+    "path": "app/page.tsx",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "b1767c608e064e7ac3deb609a5c44dea2b86239c480ced44311d2f71cd1b9142"
+  },
+  {
+    "path": "app/primary-experience.css",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9f52a887c6d9b34f22b48c9c32a2ceb324d7fccb9bfbc6a0686b753e8d39aa25"
+  },
+  {
+    "path": "app/layout.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "15dac4455d18443e0b9bad7f2ee42a6ea29970c38814c9bf6132b8145962c921"
+  },
+  {
+    "path": "app/RouteActions.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "4e6b5e34dd867bd45838b44ad12e71fbf29b3add74b44ef431aa1ae2d03233b7"
+  },
+  {
+    "path": "app/PrimaryExperience.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "1b44ba94b2653f61b4cb539e7e7592a2a56716c4caca9f4ad65859fe690615fa"
+  },
+  {
+    "path": "scripts/check-backend.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "93045dc8b6be115284bd6af523a7f2042da4c7f7a3dd6394bb8a3327ef4d7603"
+  },
+  {
+    "path": "docs/route_tests.xlsx",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "25e300352b921b47ca75e7438299f641ee155c9b23f8a7f188b7b77f6e57125b"
+  },
+  {
+    "path": "docs/methodology.xlsx",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "fa979960347f9d3fe7c726370ebbaf582e351d4eec91dc4458caab7dfa0ea9f4"
+  },
+  {
+    "path": "docs/release-2026-11-27.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "1be6ea0217524a1bd1961d1775c5285a5272f47e71355f350d712f7aec300325"
+  },
+  {
+    "path": "docs/ai_integration.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "a0cc8fff8f0fb93918993e4c2256f0fc98d2ab9ef7bb9f0e8bfa8ffde90d4c21"
+  },
+  {
+    "path": "docs/data_changelog.xlsx",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "73961185d88ddaac0cfbf65e03fb33f1911e61d2f857e039ee23a5ff61f61a90"
+  },
+  {
+    "path": "docs/release-preflight.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "fdf6f35bea56dfc1a35915d55182b7b37c452a1be14157dd8ee488eafa4189fa"
+  },
+  {
+    "path": "e2e/journey.spec.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c800125cb28e4b0a357b4f6b8ff27e5cf85161a6051b03085ecdeb565be421c5"
+  },
+  {
+    "path": "e2e/start-backend.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "fce67664da26ed8b833b68cc6095ea449248545b9071208d19835333517e5f03"
+  },
+  {
+    "path": "e2e/account.spec.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "45d0436a83fee0c88797c355a9b2fe2fb42e8d3bc9fa5e61113d1c577b18fb22"
+  },
+  {
+    "path": "e2e/start-frontend.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "72768aa5ff72e1b91a9a6844dc0905f2c6466ddb2cde8012b5262c37ab2b7a62"
+  },
+  {
+    "path": "public/.gitkeep",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "tests/responsive-smoke.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "31fa78aa1e3de6d7740d4b0323b089f3f35329ebe97a9165b0e0630980a6c5cb"
+  },
+  {
+    "path": "tests/resolve-relative-ts.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "4ef591433063d3457ca31ba783b93dba32590c8e8a3ea503255b1be8b3e0b216"
+  },
+  {
+    "path": "tests/education-route.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "d03bc8301c4a2a72a3eaca9443709b5c6a0e107153e25d6750a96088a9a97ab6"
+  },
+  {
+    "path": "tests/demo-backend.test.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b5006fb21ffa5b84c208aefd6333b56fc6d191a0b3df0ba8f000e0366c678ee5"
+  },
+  {
+    "path": "tests/stability.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "88ca4da7529ac53f86f8f6a0c4cb5768ff620c5efaa2b7d9bf6086f089727f49"
+  },
+  {
+    "path": "tests/register-relative-ts.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "6fd0f8e31cd67618f552f6b9dbd45ff2df3911f55255c8f06c6e777abc86a0dc"
+  },
+  {
+    "path": "tests/frontend-contract.test.mjs",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "2681d39494169672091d8368c6ceb75399a033604472149690565cb8531ebbd3"
+  },
+  {
+    "path": "tests/demo-recommendations.test.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "aa52db96a3c8e56de15d87b3d95d47beaf1c461eb2837bfe9e6f119e97aad615"
+  },
+  {
+    "path": "tests/account-cabinet.test.mjs",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "c11dd1bb734214f25c2299656d59a0601a9409028633a7c2b3cb5817d2729170"
+  },
+  {
+    "path": "tests/demo-session-isolation.test.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b68b977584d4b4836b82dc196e7d2a1a241e58e7ad9a09323d6bed4f3b18b51e"
+  },
+  {
+    "path": "tests/route-actions.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "87ece6f85faff08f8f58feff5a3d8a09264491635f01b908d574ae703eb65071"
+  },
+  {
+    "path": "tests/generation-resume.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "59057e7ef40ba10b5d17d176f8dbe91848e7dd7ac24bc9bbca5d08b8f10448e6"
+  },
+  {
+    "path": "tests/hypothesis-browser.mjs",
+    "status": "archive_only",
+    "decision": "preserve_main",
+    "sha256_integrated": null
+  },
+  {
+    "path": "lib/route-actions.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "82b779dceb0908504d578dba9d3a609e3dfe6b91a870bdc1fadec5d9e0024180"
+  },
+  {
+    "path": "lib/profession-images.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "aee9c37a4c2bcdeae3a5edc129cef208adf7253023037db71c71a525fbcecc89"
+  },
+  {
+    "path": "lib/api.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "5cfdd46f277596fd7d2bd6563b5dbbcd330deb67993bc95698aa84d7e3e54c20"
+  },
+  {
+    "path": "lib/demo-questions.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "10bd882d02c349ec41a47580ebb8256b1fa6415d996637c88660bdfe90a59c73"
+  },
+  {
+    "path": "lib/auth-api.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "e96ba157026663fe958d2196ff3e0ddb2b1692de2673bde92a13cb3ab3bba4ab"
+  },
+  {
+    "path": "lib/generation-result.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9b84dd98275fbf493c04c64c46e54aadc89281298b53fce4d595665c4ae68f87"
+  },
+  {
+    "path": "lib/catalog-program-types.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "fa0d4f3c1d2f39ca4653910103c50431d5a6d8248c3e372c92a897c9b2a05a46"
+  },
+  {
+    "path": "lib/age-view.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "77be64ab3e9bb39f096f44653cbde1bc05226668d13732e492f3a75898cfd462"
+  },
+  {
+    "path": "lib/demo-backend.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "5a096b7200b3b0e18149b0f044bdd3ae224965a554522944b48977aead0527cf"
+  },
+  {
+    "path": "lib/demo-recommendations.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "8e6750bf077729ff95cf6718d5e3f177141df90ec20b8eacfd0e768dde82e045"
+  },
+  {
+    "path": "lib/account-view.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "70debde2b97ef9d88b513a4cd013e0bf9dc7023577c528c148b8fa776d779c0c"
+  },
+  {
+    "path": "lib/demo-profiles.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3d57d7a0a53cf4e32cb302ac658e3d190e63ef1b19246bbd1913dc4e6f9b34b6"
+  },
+  {
+    "path": "lib/session-store.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "44fa5686c6de82015755caae3b15567af950b614a84bd650d711195096b91a6c"
+  },
+  {
+    "path": "lib/catalog-skill-names.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "369ebdc96e2af3ae9334a5ee9e903156418873539ec9003073872e9a87da8c5f"
+  },
+  {
+    "path": "lib/clarification-images.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "6c36590134518eb485905d9fcc9c1b717ab3099acae2d16d1181739694a1e5a2"
+  },
+  {
+    "path": "lib/education-route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9a63dd9ac1b719dbbb3416da22871bbe708a65f46f2a8d950f42148102a789bb"
+  },
+  {
+    "path": "backend/Dockerfile",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f31b1c8110bae870827510c213f01a9f1f01aeb1b5c56d0b5e416b5fc6fdf4da"
+  },
+  {
+    "path": "backend/.gitkeep",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "backend/.env.example",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "dbf52a159bd190205a8ca194125b88ee0a699e3e607e5259aba225e177d24fce"
+  },
+  {
+    "path": "backend/instrumentation.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "464dda715094e69feeeef2d37d5687f65617639d1d135599ef60605ca4f66b89"
+  },
+  {
+    "path": "backend/package-lock.json",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "00139e223513f5c038009f110ea9a73df9e5521aebf73ec645f5c190b717565e"
+  },
+  {
+    "path": "backend/next-env.d.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "85ae5aee75f011967cf2d25cbc342f62d69314e9d925f7f4aa3456fc2cffcca6"
+  },
+  {
+    "path": "backend/.gitignore",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "5c9d0b39a7477d090ceda0b03d794fc2a7f577fe098818b6009a0129f1dd3cf0"
+  },
+  {
+    "path": "backend/README.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "dda84c5a29e211820745f727bdf6896a86c76219df925ec241864ef3c7dbcf31"
+  },
+  {
+    "path": "backend/eslint.config.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "d0492db4a76047fcf9478e4142e291533fc4260087fab66838cca17b458fbcdc"
+  },
+  {
+    "path": "backend/docker-compose.generation-stand.yml",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f61fc47dff3a2508c04091a3ca2452b0f3a891330763a9cece5807d98f0547a9"
+  },
+  {
+    "path": "backend/next.config.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "06bbad7ef3589e8c1aec1e41041618e2ac7393b5caec265997f095b0fe169971"
+  },
+  {
+    "path": "backend/.dockerignore",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9c5a16075fc2cebcec528cf2ab27d0017c56c36fd2ddbaa657945dfac9367191"
+  },
+  {
+    "path": "backend/tsconfig.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "203a9be5211fb0884dbb6c9024df763c6c9209d6f40f386f63028a6ba05d9bbb"
+  },
+  {
+    "path": "backend/docker-compose.yml",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "be3a22ef30834eb523b760056b8bf6975e734c2cc1901f30350b8cb35a018b3c"
+  },
+  {
+    "path": "backend/RAILWAY_DEPLOY.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "adc67ee38da1f81bafa1b7ff6c28421c2ce2a34c74435eed7c8c5b9e5bd187f4"
+  },
+  {
+    "path": "backend/package.json",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "fa9a0332edd6f11ec0582b49fe4ba705a87fccb44ec2642eb8a9f346b871f1d9"
+  },
+  {
+    "path": "ml/ood/challenge.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "858648c85488e8cb80b224eaf6c6fbf255afb9e211bef8e9d368699c6ef11eca"
+  },
+  {
+    "path": "ml/ood/inventory.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "a06d46cb70751b07230f7921427fdfb8d49cc7ae6b3b25b8b1e225c96ec904c2"
+  },
+  {
+    "path": "ml/ood/README.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "7652fb5b8f32f398e65c4f70acb88dd79706748bf9d8201a389a98d38ba5af46"
+  },
+  {
+    "path": "ml/ood/evaluate.py",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "2c442a05bbef0b86951874b3007c704675561c1940a4749c8fd3d028b1c53be3"
+  },
+  {
+    "path": "ml/ood/requirements.txt",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ab11e37fae941390be7593fd06671ee6b292689b881de2003804bd4406a1038e"
+  },
+  {
+    "path": "ml/ood/pilot.jsonl",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c87e7fc46cb1e71e0316b0b6f25cc8022dedfa5c883a9f7ac133fd082af1c672"
+  },
+  {
+    "path": "ml/ood/annotation_matrix.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "2e2f52d78e3221a8c4bdc0578630647b03579958a7745e72e279f72df0744aec"
+  },
+  {
+    "path": "ml/ood/baseline.ipynb",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "0e20909ea3f1b132237ff0388f4023fe92943101b940b7b05fedfdcff79386b7"
+  },
+  {
+    "path": "ml/ood/build_pilot.py",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "484d304ae354dfc378e02c47acc05e5a96dd4c34039f8ddd2fdfec7dcd583ab8"
+  },
+  {
+    "path": "ml/ood/baseline-report.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "816dfb7da8641d83113e0aa4801adb11f457443b5c70e0ef6a9ef908bb8ede13"
+  },
+  {
+    "path": "app/how-it-works/page.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "18491a4a0b3903fcbf2413656233439cd719bee59c732e25b36ded8851e3aa87"
+  },
+  {
+    "path": "app/account/account.css",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9b10a273e2721084462e8f636f416a86deacbdd4c34ccc0d1f596163e1a7a156"
+  },
+  {
+    "path": "app/account/page.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "4712a12283e6dadf7cf71a486899e71fb5982f8ea36a4195541fe727b366f008"
+  },
+  {
+    "path": "app/account/AuthProvider.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "66ba150977bc72cf4daefd12d7328fad08d59d215fa68541ca6197502082d8c8"
+  },
+  {
+    "path": "app/account/AuthForms.tsx",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "221ae89d613cf10da7f2f07fdd5a1f02232d6cc5be11f1625b3a862339bfd467"
+  },
+  {
+    "path": "app/account/AccountExperience.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9c839a8fa04f0edf50f30f3dbc2f52add4179bf954f5fd1c8401a22f2eea3ba6"
+  },
+  {
+    "path": "app/account/AccountCabinet.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ec2fcdb3ee3ab19613b17db13451eafb5275fa36ab5141742c57b0429e53d114"
+  },
+  {
+    "path": "docs/release-2026-11-26/read-probe.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "535684127bad5f6475e41ea66dbb162a2f19483c4c79ec097668a687b4e2b09c"
+  },
+  {
+    "path": "docs/release-2026-11-26/API.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "8dca4e95b046922d8b354eb4a5cb9f37d438deea133584cf16c7673f74a17fa3"
+  },
+  {
+    "path": "docs/release-2026-11-26/RUNBOOK.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "961b951cc2acbc38daa57f5151e1709716ec65c445a225ed40bdd0beb0618e21"
+  },
+  {
+    "path": "docs/release-2026-11-26/design-states.html",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "467216b216976317cf2dcfca99cdba34d3bb0b85d4bbd12a74aca91866d29db3"
+  },
+  {
+    "path": "docs/release-2026-11-26/ACCEPTANCE.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9eb36dd1a1bb666e22f81e5b95b82949fae4a2b8fbb93244db4fd171a2c4bc0c"
+  },
+  {
+    "path": "docs/release-2026-11-26/pilot-observations.csv",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "657dbcdee66bfd62dc298e73db99bacdfb72291c152b09a2addb3464956e8f36"
+  },
+  {
+    "path": "docs/release-2026-11-26/REGISTER.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "1f86b81141ab392b97ef26cfc43d525445acf8a57ad8d732818c76103bc4a6c2"
+  },
+  {
+    "path": "docs/release-2026-11-26/OPEN-DECISIONS.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c0c70de75057032a47958a452c817bc4e467e67a4fbbe110165de688fc412ac4"
+  },
+  {
+    "path": "public/assets/age-character-2.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "e77f0cb2d92fd0ef93a33fe759ed0a2ce0239bcc615b0623e751875b4fb78f0d"
+  },
+  {
+    "path": "public/assets/demo-avatar-11.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9ebeec05d90d9f66e7481436e7eebef949df3aaae9dd134bf6f2b4f268c7bf1c"
+  },
+  {
+    "path": "public/assets/approved-demo-reference.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "0288b0eca26df448a1fc44b481c7ac091ef22eee6c189860cc1a2b64a2a18b37"
+  },
+  {
+    "path": "public/assets/age-1.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "384ddeca4c682c5438084621294e0fba6fb976175e8c61cdfe66842850683fd7"
+  },
+  {
+    "path": "public/assets/hero-approved-characters.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "a825765e0d0b49651bf23cf079b6f51cf92d5447540f1ae333500501455a6563"
+  },
+  {
+    "path": "public/assets/age-character-1.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "cb410fd88d4aaa1e89e9ccd5a91b9ca134cdcfcd3a01aa1003b5a32fbafaad67"
+  },
+  {
+    "path": "public/assets/demo-avatar-06.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9415e0b0ee7206f53b0457e80e23d605f35fe936b605f64359d248a76d1b12a1"
+  },
+  {
+    "path": "public/assets/demo-avatar-01.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9e4e73fa752d5c152681abbf2b8f4735dbda3001b799e54e790978a66883a5a8"
+  },
+  {
+    "path": "public/assets/approved-home-reference.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "dbc231627d2a66f7cfe40924edbb8609bcc50a2168da6a21448dbb8f9ee6bc36"
+  },
+  {
+    "path": "public/assets/demo-avatar-10.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "720eae99db3253771d8813b4b909b880fa4b0c6025f0e188f3325b1947353010"
+  },
+  {
+    "path": "public/assets/.gitkeep",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "public/assets/step-1.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "50987a24306b035cd32c8e1356ab295e3177b41df20a742ef02ba51769bbf1e9"
+  },
+  {
+    "path": "public/assets/demo-avatar-02.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "a9018b8adb4573e444b6e2ad5424e2ccf8e69e0e110149b5d44326502e84d266"
+  },
+  {
+    "path": "public/assets/approved-home-v2-reference.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "5b79abbac4eda783e770c7af8e78ce0dcca14666a1c4c7b429e8488b0eaaebdb"
+  },
+  {
+    "path": "public/assets/demo-avatar-13.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "e3369a7fadf8ea47d0d50731d0ebe190f975b2f2ca0aec718ecc286f1b47a25c"
+  },
+  {
+    "path": "public/assets/demo-avatar-12.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "5e1681113c372334507668feadbe49a2a016d5bbfbf1f144439f49e3acc295b7"
+  },
+  {
+    "path": "public/assets/step-5.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "ab6323c1bd0e0630485dbcd931838c27509f65cd8cccf571bc4121ff7194a45c"
+  },
+  {
+    "path": "public/assets/age-character-3.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "3be2594fa253866f549d13fe7ef013508d283cc2787abc0afda7a4621cf80471"
+  },
+  {
+    "path": "public/assets/demo-avatar-09.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d0be3e48804f1473daa6eba28fe67104b7dcc7ce70023a9869bd45c72a336530"
+  },
+  {
+    "path": "public/assets/age-3.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "54aaa919d83456f7dfac7722c4dca8d7382df52a0104c8e68ef5d9c62d526d1a"
+  },
+  {
+    "path": "public/assets/demo-avatar-14.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "34b5f1a26caf3ad925828017ecd638bb14b3e51922ee287e7442de2e7819f386"
+  },
+  {
+    "path": "public/assets/demo-avatar-05.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "62f87e711bfd023db643874155eaabe62ac9411331c1311c95887ae6e7bceb02"
+  },
+  {
+    "path": "public/assets/age-2.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "a94e74e659d08150eb9d5345498f3007eb0feb86e6d5d52e23e6cc7eb874c937"
+  },
+  {
+    "path": "public/assets/mascots-reference.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "3d5218e9914d4b206f777de2b818bd3b8c077755bdee309179b0bbce4495a56a"
+  },
+  {
+    "path": "public/assets/demo-avatar-08.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "fff4fd2f215b8acc8fc9a3dffb301e6f9341689624c1f3624320c445e96fef7a"
+  },
+  {
+    "path": "public/assets/age-clean-2.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "2ce9834bd4b3566cd331f6ae7403ff15196b9cad523464e6cc7e2812cf60bf22"
+  },
+  {
+    "path": "public/assets/demo-avatar-03.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "a813c6d46218119bab3bfc62c1415bf44e4919695ce641dda74ffed21be163a5"
+  },
+  {
+    "path": "public/assets/age-clean-1.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "f7916235838b0ce37ae45e5032d76176af3dbb56c620a635237ace005d747aa2"
+  },
+  {
+    "path": "public/assets/step-2.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "a954f8fda5e0e954a2358302bf02c4dc2612eea87919f4fea91c85020040635d"
+  },
+  {
+    "path": "public/assets/step-4.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "3b47724249b27ba14c827f33f5af917881d89a0f632947d5888937944a5d6640"
+  },
+  {
+    "path": "public/assets/step-3.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "143facb8d1efa1a7a62f9b4859483d6e81ffe68c14bcdba53605468dcb010380"
+  },
+  {
+    "path": "public/assets/hero-clean.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "f96313f076a6b40867c0d9c1a25d1e2f8376ef4015f21981ffcc0da994e8a43c"
+  },
+  {
+    "path": "public/assets/demo-avatar-07.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "50670cb4a0bb7687537e973dd693315d6bd34eecb29808f2a9a2256b7072e2b0"
+  },
+  {
+    "path": "public/assets/demo-avatar-04.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "3a2c3025432db43475bc599f2e39fa253dce00597f8192963851b43459a518ae"
+  },
+  {
+    "path": "public/assets/hero-students.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9db999b5fb74e6e6f289db9a5e30101cf577c5dfbf694c50985f999f766d00d4"
+  },
+  {
+    "path": "public/assets/demo-avatar-15.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "7d74153d36546cef833ccc85b74d282bb1161124a0a1888af199fca785ebdc35"
+  },
+  {
+    "path": "public/assets/age-clean-3.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d1f34d481f7622216bf5b214b4aa92a75199174236013a2d848efed4fb7bc23f"
+  },
+  {
+    "path": "public/assets/professions/016_лаборант.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "47bea4f7fb39c58a5fb0b098bbfd489e66f269b845024f5ee7a9ea61e70e0c0c"
+  },
+  {
+    "path": "public/assets/professions/028_агроном-эколог.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "38190d0483f6e53407400d2012ed70b88da4d4e6a97d8db2301374e841ff02d3"
+  },
+  {
+    "path": "public/assets/professions/IMG_3688.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "facfba580d3127efbe37fc9df9dd38b590a58ee44466ec77ea19fdb68315871a"
+  },
+  {
+    "path": "public/assets/professions/.gitkeep",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "public/assets/professions/Сисадмин.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "ac9a3c3ec2a7a73c7e4f44ddb7602f2d9842dd1c75c4d6fccaad019c736195be"
+  },
+  {
+    "path": "public/assets/professions/022_маркетолог.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "3bfa711faf7e0106fe0699874386fc6e19d37c4468c843c973e3d046c7523b0c"
+  },
+  {
+    "path": "public/assets/professions/Тестировщик (QA).png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "934ecd347e133c46fc1abc731831a1e5e5c1ad01496cf42fb68152ee2315447c"
+  },
+  {
+    "path": "public/assets/professions/Специалист по кибербезопасности.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "814eaf594af98e5fef564af0ec52ef3fef99b292ad9c11dfcd3e60eb454ba7b6"
+  },
+  {
+    "path": "public/assets/professions/операторы чпу.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "38052ae711acfb83f886de03365481841f2c4b96327af38147871c98d423f0e8"
+  },
+  {
+    "path": "public/assets/professions/025_финансовый-аналитик.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "24d23ee746530775fb64e60e9764b5435806e490f1048028954b943fe46f7c93"
+  },
+  {
+    "path": "public/assets/professions/017_психолог.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "c710cbc6a1b441e41247debc3d4b7e8f9333ea25dc7cdce189b7b98b844dd6a5"
+  },
+  {
+    "path": "public/assets/professions/023_предприниматель.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "4c1c5a02eb42b441a62e42bc5ea2c29a641d26919433b03cad578923a6966d3e"
+  },
+  {
+    "path": "public/assets/professions/аналитик данных.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "e6ec9d8a056294e46698a613e0e776a34e2950aac99c746efd0c07cda87db608"
+  },
+  {
+    "path": "public/assets/professions/029_журналист-медиа-специалист.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "55b2d6faf0185b83e096a59d3c8dd1d238e25702136b028717330a5f48c3d64b"
+  },
+  {
+    "path": "public/assets/professions/026_химик-технолог.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "2882bf1a7b24922e4955740464aeb5f7f2d24644e44bf4f4b88a42839d6eca94"
+  },
+  {
+    "path": "public/assets/professions/027_ветеринарный-врач.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "2893ae54a0380b150366004eb2da4d3f0ae37fe41b38c0646bbc32dc1caab92f"
+  },
+  {
+    "path": "public/assets/professions/024_бухгалтер.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "0d398e59d13ca188d2e874add641dfd6fbca4ea6ab58207f2c89780d1a35af46"
+  },
+  {
+    "path": "public/assets/professions/инженер механик.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "087fcd14b243384ba05e4f1f865aef56040c2e834a8229092824d324519ae1e7"
+  },
+  {
+    "path": "public/assets/professions/020_UXUI-дизайнер.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "7058c4dbed30df995ab1b161c4b46226645324c3cc25b3762b48a9d809b72ce0"
+  },
+  {
+    "path": "public/assets/professions/030_специалист-по-охране-труда.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "e950bf1a642f82361f72e9cb4d9985d5f3fbd25fa6230f7dbbacc9fe71a259a9"
+  },
+  {
+    "path": "public/assets/professions/инженер конструктор.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9551bd9c546f2401b7d784cab2262dc8473f85e6f4d9b43db4e13444108fa9af"
+  },
+  {
+    "path": "public/assets/professions/Врач-терапевт.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "e85ba2f9dace7e56a445c196bb0ad3fd6a1d466d51e971aaef707275ced45949"
+  },
+  {
+    "path": "public/assets/professions/018_учитель.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9b5859490d499eb507dde9fef6cf579ffd772bcb5b5a1569a69f6cbe092f10a7"
+  },
+  {
+    "path": "public/assets/professions/Инженер-робототехник.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "129661a9b431a6d69261d21a9ddbe05520545e75561f719080186fb183417ae0"
+  },
+  {
+    "path": "public/assets/professions/021_графический-дизайнер.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "8b411e9f4268ae83dc43b523450f7b3b13d604a14aa1268c0e581cea0e60189d"
+  },
+  {
+    "path": "public/assets/professions/Медсестра.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "1080db73dc0a587f7982f4d6db50d1497814b1b1bdb8697c561cfa173267a9e1"
+  },
+  {
+    "path": "public/assets/professions/электромонтер.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "6843422c8fea9b192b7d927a30e6ecd3d11c0ccef55c17c70ab57854fa8ca63f"
+  },
+  {
+    "path": "public/assets/professions/разработчик по.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "0937053c628d0daad14abc93bfa340ad5decfbb15db9b2396251c878664c3069"
+  },
+  {
+    "path": "public/assets/professions/019_воспитатель.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "f9b22c2c681feceb3664e14cc492e45a95dbd11313506c401baef163e2733531"
+  },
+  {
+    "path": "public/assets/professions/Стоматолог.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "636804b47848c3bebf96b3ead33808e4b5d1dd3194cdb49b88bec48ee4f9786c"
+  },
+  {
+    "path": "public/assets/professions/Фармацевт.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "4dfc83db812a156b64ceff32255d3faf117162bd2c5ba1f11c41be72ff467919"
+  },
+  {
+    "path": "public/assets/children/04_Egor.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "cce75a8fd8351d2b74fdc193b9c7c68ffd1429d8db8f3a2c4f93e3600fd3b363"
+  },
+  {
+    "path": "public/assets/children/12_Kira.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "6a7a3cc27ea54be4cc60970a20aa8995aa50c4f73bc8d1e810b1959154fdfa22"
+  },
+  {
+    "path": "public/assets/children/10_Ilya.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "260d55db2f0b3777e02e19c6df10741b2d5b5c1ea6ff292a89a66c7f76ad59d2"
+  },
+  {
+    "path": "public/assets/children/03_Sonya.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "72cb68e28d3c6ff371c49811639ee153d1340e8c5bced0569e7e402c6ae1be47"
+  },
+  {
+    "path": "public/assets/children/README.txt",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "e68d8c33ddb03e4e9a0578596e94bed6632c3ae0c3112f6109da09d65f754485"
+  },
+  {
+    "path": "public/assets/children/.gitkeep",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "public/assets/children/06_Danya.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "4e39f8388558212efdafc4eccd1dac4e23dde0a6609ffc8b532a922a3ea11514"
+  },
+  {
+    "path": "public/assets/children/09_Nastya.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "85653846dcfe78dcfa647836839ed413ff021f26834626330c10797cf69ea950"
+  },
+  {
+    "path": "public/assets/children/08_Artem.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "e06d8892de50164248f5c0f8216af8fc89b51f97034ca49ba08bc1d9272be901"
+  },
+  {
+    "path": "public/assets/children/11_Sasha.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "6585d976158a24b79e30b70db2d84c224839d2f9dfa08fcc77cb24f69eed5aa5"
+  },
+  {
+    "path": "public/assets/children/01_Anya.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "bbe41f3d66eff1dfc5bdbe68df66d16e5d9f72b257136762cdb75de700e47a44"
+  },
+  {
+    "path": "public/assets/children/07_Polina.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "91564cb4d600ea1cf8250ab01e032ede662a314af39f0d481a875c0a982a4d5d"
+  },
+  {
+    "path": "public/assets/children/portrait_mapping.csv",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "f12c12a672fc23369619a4ff7b7b1e314231f0ccdec645c120178f6f21ce45d3"
+  },
+  {
+    "path": "public/assets/children/02_Misha.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "4d76f9a231be5999b880f39535ff4a7cdc1e1f456f292cec69f8d4388c73d22f"
+  },
+  {
+    "path": "public/assets/children/15_Roman.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "1cde3d22c3f19873bdba58a683c0c233b2bde83ed88b169de9003f9102f15c88"
+  },
+  {
+    "path": "public/assets/children/14_Liza.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "5b461bb3cb8e7cd1ecf7581ee53ef2b3116dfaed7377c140ac7649fc6f41e0ff"
+  },
+  {
+    "path": "public/assets/children/13_Maksim.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d61db90e0a201e409475606e477544d483de7f666ee46c4af432c86870a9eba6"
+  },
+  {
+    "path": "public/assets/children/05_Vika.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "01cb580ad38da15c4ade5cf0703ed28d878c3ae270face3d37a67c2453f5e866"
+  },
+  {
+    "path": "public/assets/howitworks/.gitkeep",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "public/assets/howitworks/269A29CE-1A2B-452F-AE51-EC3F650C6699.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "72b1dd8a53c4b0dfa3701d98f5606866f7f242663c8c6baf9cb9c35970cd3358"
+  },
+  {
+    "path": "public/assets/howitworks/8494AF00-0FA1-4E99-A9CD-3BF8214C2185.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "422df91fdb2bc1a181c064ea1217c2113188137afd09abf88b754b9a9623df4e"
+  },
+  {
+    "path": "public/assets/howitworks/30C95557-7689-46C3-A1B4-079901604B5E.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "77cf19745c5226237240129846ec525c955fb25abad762e46d2cbecb74f16bff"
+  },
+  {
+    "path": "public/assets/howitworks/F3ED8D7B-2B8B-40EC-91C2-F3AB45E60FDC.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "a34587bae04bd4091650358ce50c3ecf17e79e09f7000da7700a9653a4e01d7e"
+  },
+  {
+    "path": "public/assets/howitworks/1416574A-30D5-4354-A3AC-5A4740ED5DEC.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "4f443d399a7d5a2fb75cf1d8bd18c246342b1b6e6f16c60a629731d45188e55e"
+  },
+  {
+    "path": "public/assets/questions/manifest.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "4a5dce44663785185a9eccad72ca214ae48057c87664db605ff138e400e5d201"
+  },
+  {
+    "path": "public/assets/questions/.gitkeep",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "public/assets/questions/questions.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "4099a9ef88f4f4cbd92785bf8d1b0872ca6e4ca775369eefee0be911c0b59608"
+  },
+  {
+    "path": "public/assets/questions/registry.csv",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "501e8fe7a79ce13bfcd3f6cce72416f5c586cfbaa745a4afde109502f46aeb5d"
+  },
+  {
+    "path": "public/assets/screens/screen-06.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d2e40c09725683f5a53fc5dd6437aea2f0b25a6fc7a302bacdad91202c498fdb"
+  },
+  {
+    "path": "public/assets/screens/screen-12.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "ab9860923567e807e7a3cbe1afd8800a0d7f7c5efda64908a68b48b401c3387f"
+  },
+  {
+    "path": "public/assets/screens/screen-08.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "ce39ddb0e7e41e3bfe722427b7de44167f760766a3057857504c383e64083722"
+  },
+  {
+    "path": "public/assets/screens/screen-13.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "3d5218e9914d4b206f777de2b818bd3b8c077755bdee309179b0bbce4495a56a"
+  },
+  {
+    "path": "public/assets/screens/screen-02.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "466959c88dd9376ef52a30fab03c2ebea6897dba4d15c1266379dae53d2add99"
+  },
+  {
+    "path": "public/assets/screens/screen-10.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "90acd48db99b289a8dfd2f12daeb02d813974e89de3a9ebcb7bbeafde5a466f6"
+  },
+  {
+    "path": "public/assets/screens/screen-01.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "dbc231627d2a66f7cfe40924edbb8609bcc50a2168da6a21448dbb8f9ee6bc36"
+  },
+  {
+    "path": "public/assets/screens/screen-07.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "747cb854cade7a699654f76edfd9bb0ca12677af8fd4bc3152af52e0891fb65e"
+  },
+  {
+    "path": "public/assets/screens/screen-03.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "ab9860923567e807e7a3cbe1afd8800a0d7f7c5efda64908a68b48b401c3387f"
+  },
+  {
+    "path": "public/assets/screens/screen-05.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "770c618505d04a715d4e537e28fd918543635bee38f5e4f2b7cdc8d62e10061a"
+  },
+  {
+    "path": "public/assets/screens/screen-04.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9c69e8fcb1a5b1c5a62c966572f6a3b475e816089546118c7a42003d113d8d48"
+  },
+  {
+    "path": "public/assets/screens/screen-11.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "931ae19bfea02b9d778392919f04a7834c66b59c65093dee740a4f6ab813e924"
+  },
+  {
+    "path": "public/assets/screens/screen-09.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "94869851a82939658484cc2136fc385a3a0c9f83909e621adee4954ac16ea1ea"
+  },
+  {
+    "path": "public/assets/new-generated/banners/route-banner.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "5ed1af4ced388768aba8178433c8dd7849c1ac000ecf69e2a809b490b01da069"
+  },
+  {
+    "path": "public/assets/new-generated/banners/survey-background.jpg",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "034c392b67c40804a9ac39b2eeebcfa33efc6f2cb7e9fe3438cf5822a9a36341"
+  },
+  {
+    "path": "public/assets/new-generated/banners/demo-banner.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "bf73fa432dda04ad85fa4913d53135ddb37fa1b280fd77b72cbddc94eeaaad2e"
+  },
+  {
+    "path": "public/assets/new-generated/banners/questions-banner.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "f4b1b9dabcb1ddfa977d4478d1f26dff4d0a21bf34446476caca38774ce5fcbd"
+  },
+  {
+    "path": "public/assets/new-generated/banners/hypotheses-banner.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "6fc5c00e50557f4f8969cb4e58520b194299aa0c4e39a68f3b7961d67eee6400"
+  },
+  {
+    "path": "public/assets/new-generated/banners/opportunity-detail-mascot-only.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d0f1f2ba920c594ab83fde34f9f79b21a77881c65e0b10eb51f34be43b076128"
+  },
+  {
+    "path": "public/assets/new-generated/banners/profile-bottom-banner.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "21a61820b19217e030d766f37606a925ec3b823e8386a12c025a5af6f61aaae7"
+  },
+  {
+    "path": "public/assets/new-generated/banners/survey-hero.jpg",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "da019e12bf6b3c2714d952861bfda90384a4f50d425979ab0f3a7196f1882d7e"
+  },
+  {
+    "path": "public/assets/new-generated/banners/profile-top-banner.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9fd288e4c086f743ecc4f8dde32510eb93ebeb2168dbd788a460103279bf190a"
+  },
+  {
+    "path": "public/assets/new-generated/banners/homepage-hero.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "75897a7056d32d7ee6a1e2ed6ebccc639a22a4a5db4464392b569abcba7fcc4d"
+  },
+  {
+    "path": "public/assets/new-generated/banners/profile-cta.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "4535831ea4a162497ecaf63b29c785d1178b6d684940958acdd2f99dc2398195"
+  },
+  {
+    "path": "public/assets/new-generated/banners/homepage-alt.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "740e107803ee9cd78be1490aa5fdae5e7391f3c1790b94845ce8faa8ad266427"
+  },
+  {
+    "path": "public/assets/questions/question_03/q03_answer_05.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "6032eefbf34a651195f2bd5259e61b0b6ecb2bb3c5b1511de8c64a3999545ed5"
+  },
+  {
+    "path": "public/assets/questions/question_03/q03_answer_03.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "2b36a330943e1c1626944c7b58b32e79de82dc785ce4b7255623e71e43ab0d39"
+  },
+  {
+    "path": "public/assets/questions/question_03/q03_answer_04.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "edf71cacac6223cb7a636ae83aa4b1f0eac402c5c26cedd922a8f0e1158511b0"
+  },
+  {
+    "path": "public/assets/questions/question_03/q03_answer_01.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "c92c0313ad713032e3b6b9e3bdfd60912f062cb14148465b0db9eb401009365e"
+  },
+  {
+    "path": "public/assets/questions/question_03/q03_answer_02.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "59316b9ae6bad83a07f2c950cf6b6561f50f176def73e976388eaebe3325c393"
+  },
+  {
+    "path": "public/assets/questions/question_05/q05_answer_02.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "6abda8d1cdd8cc811429c31542a73247bd556dee0d8b1d5be6a8048e345cf9b6"
+  },
+  {
+    "path": "public/assets/questions/question_05/q05_answer_03.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "eb65674a2c8c358e8708361e8d29f107b18b3d67a328a66dbee7bf954ec2e9e6"
+  },
+  {
+    "path": "public/assets/questions/question_05/q05_answer_01.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "c149b46caaa4638f06c08f5d0ec288c1992c500712ec562a2894fef5048c3faf"
+  },
+  {
+    "path": "public/assets/questions/question_02/q02_answer_02.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "6e27d73e54c0fb909a5a4f2e5f87d139d58001be8811b688d909365334b7c7bf"
+  },
+  {
+    "path": "public/assets/questions/question_02/q02_answer_01.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d1b25bf2241e0f1a7140ab8951a56e222b2ba46b44f921397e946c47efc3493c"
+  },
+  {
+    "path": "public/assets/questions/question_02/q02_answer_03.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "c4eab5febd8f34fd24f8b9d109c4544b09273307b6b61753414cc182609c6e04"
+  },
+  {
+    "path": "public/assets/questions/question_02/q02_answer_04.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "087744c09648e8ba3204cc3de0bdb1d3cfd8af2c985298a59d21820cd8706e7f"
+  },
+  {
+    "path": "public/assets/questions/question_06/q06_answer_02.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "f9b0044f69a6510b03a64f7fa793b13d8748fac656cc7f728710faeeec694090"
+  },
+  {
+    "path": "public/assets/questions/question_06/q06_answer_01.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "ec07c3117ead2758bf8213f618e7d0bc5d322a3c2300e702f3659426d2237d4d"
+  },
+  {
+    "path": "public/assets/questions/question_06/q06_answer_04.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "750f3b1a173c7394ce0c171f7981acf6e85161a62a263e34174bef434f12ebcb"
+  },
+  {
+    "path": "public/assets/questions/question_06/q06_answer_03.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "8a95cce40b2e67744d115576c1cce1cefc4661a692ba14684d20b176686eb8f7"
+  },
+  {
+    "path": "public/assets/questions/question_06/q06_answer_05.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "5f44c2b86f11e88048f4b05f8aefcdadfe31a828a85922a5b17cd24b03891960"
+  },
+  {
+    "path": "public/assets/questions/question_01/q01_answer_05.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "7fa2049b10ac120535da3417196b121e53c5f6a70472ee09cab3e430e3ef3325"
+  },
+  {
+    "path": "public/assets/questions/question_01/q01_answer_06.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9aa7b4062b4a6a9ed898ad73086c284ca777b24b54981d6638adf4bc65142f6c"
+  },
+  {
+    "path": "public/assets/questions/question_01/q01_answer_03.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "78fb0463b7579107a2e2bc341fcdb35b966b00a173d68310b5fc66b123468665"
+  },
+  {
+    "path": "public/assets/questions/question_01/q01_answer_04.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d4a06ef1215c85011783274aa24b48111b3f670bc74cbc8f15582e8a68877b58"
+  },
+  {
+    "path": "public/assets/questions/question_01/q01_answer_02.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d230f1a80866851c47e807b5e2adc105cd9ba9d68b8152e76479bcddfeb68a6e"
+  },
+  {
+    "path": "public/assets/questions/question_01/q01_answer_01.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "7219f949c87beaf4a49e3bc3f3f3d114eda8a88b2a83a5db899170411d3be38d"
+  },
+  {
+    "path": "public/assets/questions/question_01/q01_answer_07.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d72e7c2eade592e3f53b86e47d34c7a8d5987cdd439be32dc1acd03024c84cf3"
+  },
+  {
+    "path": "public/assets/questions/question_04/q04_answer_04.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "cdb1cfcf8492b9da10fb1b6a457ba1c89fcc323cdd8b3836c8aa8e3706a918f0"
+  },
+  {
+    "path": "public/assets/questions/question_04/q04_answer_06.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "b5070ecbe9470314e9077d6b0efc7885ffb355a4514aba3476f85277483b2419"
+  },
+  {
+    "path": "public/assets/questions/question_04/q04_answer_05.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "22ed7f5b2c4528c7be55eb3f528c4242ebd9ccc3932f49aac328bce8d50a862c"
+  },
+  {
+    "path": "public/assets/questions/question_04/q04_answer_03.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "78571cd3aa4b5c919492ef90ecd1e4c3b060465814682a204f4edbfecc7215e0"
+  },
+  {
+    "path": "public/assets/questions/question_04/q04_answer_02.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "7c9d8765c608fb58851a2203c93ee649d66c33d4582ca532ea7c486842d29555"
+  },
+  {
+    "path": "public/assets/questions/question_04/q04_answer_01.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "a1db6963f6f2ea74bca49d976364a24d3d5490573019edb4211c10c53fb350d6"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_celebrate.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "7642430b9ae412b9b51c60e09f59eaf8a3421af91e9c8d04b291512f21ba9bd4"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_surprised.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "01adfd654fded6a304dd3f63ade86bce952b73f3fddd5c66e4bc7ff561549543"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_walk.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "c57fbbe3b2d7acbce522f08b64e5aa2ab76f9856be6ed30106253148cac0ec57"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_idea_left.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "7e3e3d69d5cf6bc655e4d23fbe149ef16a2e5af5971730d87f1b9bcc38276138"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_reading.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "489e92744baca5b714065502edfd48d2d9213c7edd152373e239484ef7dd00e4"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_full.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "ae4d649fb580890c9e75c90c761d7670e1b6900446c510622c1723874732b8eb"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_pointing.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "644bc87f768b5e0b73a7d7304d52ed923949494c5bd7e78bb68426039f747d43"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_sit_notebook.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "849430c701ed24bbeb73243d22b2fa8ae5c993467552109e9a853bf7feb48759"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/.gitkeep",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_tablet.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "589e455dfbc1d66bc5f404e5b514b1adaa47d75d147664b1ab6b7f9db165080b"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_greet_left.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "8b3270f65a255112b2dee39e9b8890bca7781ad18f76463ac1ff53d3c7339e20"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_player_earphones_left.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "535f12784eac11fbe97f251cfcabcaecce51faed9f825e0db171f85cfab4abb5"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_thinking.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "a45158ad654af27599b248ae3400f1367ac87a7cf70afc87291ec9a64f71d1b3"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_hug_book.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "e6173a689a5c134e24f809c59691f066571cdc18f98f0a18d012c150764cc7cc"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_map.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "1750f2a597358683b53988070c9d26dd369f74fdd400517664db58f018ccc970"
+  },
+  {
+    "path": "public/assets/mascots/snegurochka/snegurochka_lie_laptop.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "4b00987ba50b75b671f64330f920a9412e9f43bdd4d26ff3c1a93aa4fd7e6a12"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_checklist.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "6b886f4e64d6a8d84baa58b24c8adc81b5236c0aae7f51c2de5b092174519f8b"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_telescope_left.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "01adfd654fded6a304dd3f63ade86bce952b73f3fddd5c66e4bc7ff561549543"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_map.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "855102411791de3b508ba8346dd17fd973f0a96a9f442d81258b35214d5a4bbf"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_wink_left.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "d36dc01cc341229abcef72a919d86207b3ef8168d942d02fff7c0e9b0e1fa5fd"
+  },
+  {
+    "path": "public/assets/mascots/leshii/.gitkeep",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_sit_book.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "a4f6ed1e92b71f35434ba69a27c5379a7d5b1c33ff9ae7dd9960c957ea5ebca2"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_gesture.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "1e567685601ad1f00ba0a75d49b11d4cf67471bcd4b9f338a9eb3e6c260a3954"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_thinking.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "5c3e3d6dc2464637350bcaf48d005b13fc5cecc1e6f3fd59e09065863c5a3b08"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_reading.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "87902658d788b14b516e2c7aec412d9d51dc9c4886f1abdb4befb70691490636"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_jumping_left.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "942126a9677c7c80c350ffa7e58f4a3493c10b0f5f0dd6118836412fe2f30ce4"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_meditate.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "4eac15bff63a12e71af1d4a3651e528496cffbcfb871c8c2bccc8094a999e851"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_camera.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "2862a5b8799c1195e121ca7d70f1a325df4ab8cedcfeb4f07bf252718a6d91ed"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_compass_left.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "3dc239180e2a30b41a9ce8ba3bf109758306d9d81a874394d5d88bda23248baa"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_wave_left.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "53b27aa07111357ee8c6f0a76fdc8d62703afe002a39a94aa9f873d0310198a6"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_hiking_left.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "dcfd27a8c04fb443572d50332ffffdaa973b9a8eb90d77749ec19b758a7f5d2c"
+  },
+  {
+    "path": "public/assets/mascots/leshii/leshii_full.png",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "9946ae2c5c1036e7167e0673d503fe68624535430f1e0d594b2839cc0ab680f7"
+  },
+  {
+    "path": ".github/workflows/backend-ci.yml",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "da2bd74fbfa2a88be39fe2f859d8de242ca1c018cd46f14c7b81004c70adb34c"
+  },
+  {
+    "path": ".github/workflows/backend-regression.yml",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "11c8436e767e4747e70387660169bf3426243dd828e834fb76b9e0a3173a9c4b"
+  },
+  {
+    "path": ".github/workflows/contract-check.yml",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b105ca9af51dedc21fe218550bb19f8ddf3de49463dbef7a65a5ac6c0f3e4dd3"
+  },
+  {
+    "path": ".github/workflows/frontend-ci.yml",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "b914d0fb31397fedec5e1a880fc8915c620dd81ca64c126082d919622c0840c5"
+  },
+  {
+    "path": ".github/workflows/responsive-smoke.yml",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "88659d8c0980c9a435a12036ed9310b1557a5606307f97d6273611dfe88cab9c"
+  },
+  {
+    "path": "backend/app/page.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "0f89b942af0f5a39faf0c05db97496b7c94f1d30bbbe9417e1cf6aa924e0fe62"
+  },
+  {
+    "path": "backend/app/layout.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "a1d73bb52189e1ea6402f3f0e5c247d69f743d7a58cd0bf0046ca85ebdece6c7"
+  },
+  {
+    "path": "backend/scripts/check-catalog-integrity.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "0011c3ea43e0a2e202ff312ceb0d265bda56edde07a804630df3d25e58223dbc"
+  },
+  {
+    "path": "backend/scripts/vector_catalog_audit.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "1e2e6e2243c07aae422c029661e1ed2087545d3038c44bbe30ca4213cd406db0"
+  },
+  {
+    "path": "backend/scripts/migrate.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9f049828c3ae7406be3e4212cad4a6d459cd608de98597c0324540e0d4cc8269"
+  },
+  {
+    "path": "backend/scripts/check-api.ps1",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f63d22aa39ee170147e8466f4cdeb1a5782c2afd924aae05edf36bf2a2a3043f"
+  },
+  {
+    "path": "backend/scripts/import-catalog.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "fcb205bc6541769657478545db0914334ba73ec8e491db86d004837835c19c6f"
+  },
+  {
+    "path": "backend/scripts/e2e-storage.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "e7a9c2ff679ab18f8c1e7ed0ef7c6b4ff85f3e16c652976352b474dafe0602dc"
+  },
+  {
+    "path": "backend/scripts/generation-stand-lib.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3a53c903de77240283a5d595e2d13416a84345a71bb2d0add32824a97d7ab20a"
+  },
+  {
+    "path": "backend/scripts/cleanup-assistant.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b7e89b9cf4608a2d21326d1b6ffb7cae434dc0fb5035af99d2ee0fe026ac0c30"
+  },
+  {
+    "path": "backend/scripts/sync-freeze-professions.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "746180742d2723c6060c0df2f26c898947ee78c655b63645a383308dc85a164b"
+  },
+  {
+    "path": "backend/scripts/cleanup-expired-sessions.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "dc447f545c268b14f73224e65684872defb570a6998945b245e810396470608d"
+  },
+  {
+    "path": "backend/scripts/seed.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "627e085ff0310ba1b0fb914e677dceb329b714d5bb6a7a25521ec5fee6330f78"
+  },
+  {
+    "path": "backend/scripts/generation-stand.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "39ef9b2c5e4ac252ad9aa4fb7bb01e6288c524b59103616d4c9980702cf672e0"
+  },
+  {
+    "path": "backend/scripts/import-hybrid-professions.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7009d019e90aade6b8279c865392837aabfac5bb41972435f0dcf8b4c6884618"
+  },
+  {
+    "path": "backend/scripts/read_catalog_xlsx.py",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f40ffcfa9931a324579ba1e807e21d0c77ef92d4111877396f1e6c723052ef0a"
+  },
+  {
+    "path": "backend/scripts/prepare-clean-stand-db.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "22eadf7f926729f6e0bcfdf977efbf0669439c71cf4312a9fcab2fe7a38b91a6"
+  },
+  {
+    "path": "backend/scripts/audit-v1-references.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c25052e1fa147da27cad15eddfd7d2ca7306df537315028ead93b1bd529e0804"
+  },
+  {
+    "path": "backend/scripts/build-embedding-index.mjs",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "f4f1e2923ad90793e7a2e12d139b5af523fa6f7e517be61a2d0cc5dfcf2dffb2"
+  },
+  {
+    "path": "backend/scripts/sync-prompt-manifest.mjs",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "36bdec2b0a92ed2f1cf2782a600c86e33171871f58c6de738b3de2b848bdbfe1"
+  },
+  {
+    "path": "backend/scripts/seed-mock-students.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "bc5c341054a0044b5df6a2cd60aa35fbb34024c496e1986fbed3444b9f520cad"
+  },
+  {
+    "path": "backend/scripts/audit-excel-v3-vs-graph.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b9b494a4951f7013be7261ad51bc1d3f0f5d511d66cf52c5f2e6dc6bdecddc09"
+  },
+  {
+    "path": "backend/scripts/export-feedback.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f9165395c64d0342a17e60f94487e1973acb193f3ddce41aebedd39897a0aa7b"
+  },
+  {
+    "path": "backend/scripts/run-mock-students.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7e2ede3432532535c3d2fd55bce84f906ef2206a20c77dc9e9ac587aaae88be7"
+  },
+  {
+    "path": "backend/scripts/import-mock-students.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ed03331649b95fe2e728a642afe7a3f463490fd474275eba29fb7b75ef3dabc7"
+  },
+  {
+    "path": "backend/scripts/hybrid-profession-plan.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "84ac2a2d70a8c53f801733236536ab5ca3d113c6b91f6599c4ac9846a5f8a230"
+  },
+  {
+    "path": "backend/scripts/probe-embedding-models.mjs",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "449051dfb4f2f54ef46db5141901311afa3d69810d416ef2eae197d5c0b5f269"
+  },
+  {
+    "path": "backend/scripts/check-live-embeddings.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "c2c6df6d0716df31c63cf4639743f45eda8e911adf193466ccbd7ed30b2f5f39"
+  },
+  {
+    "path": "backend/scripts/sync-hybrid-catalog.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b7ab2c46a303b6a462586025bb2a36666d78cf9c0284f305966082b2a18a58a2"
+  },
+  {
+    "path": "backend/scripts/generation-worker.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "5bf998efd29ea99179edb9950c2cd7e351cc1e2cda150cd995642e1947e4d8c8"
+  },
+  {
+    "path": "backend/scripts/verify-skill-methodology.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "491a7e29eeb21ad8fcd44c1f4a868d013fc16d4b49fa8ef376b6f03571ebb2e2"
+  },
+  {
+    "path": "backend/scripts/ensure-embedding-index.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9f91be0d3c805d477e30c43c664d3f720ae678e64709475443ec251e6c091b6e"
+  },
+  {
+    "path": "backend/scripts/load-env.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "cfa5f045afece2924eb19a9646d9794ceb0a1bcbf72212f5a5720eefa687f831"
+  },
+  {
+    "path": "backend/scripts/check-hybrid-professions.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "4f202f7049b90db8a4a395a823cd4abcbfbb55601c49b548ef7289895228766a"
+  },
+  {
+    "path": "backend/scripts/read-load-probe.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "8c57730fcc0dd08f1969d916ae0ee95cb88139e17c41228921e380e7cdc6c817"
+  },
+  {
+    "path": "backend/scripts/reconcile-profession-ids.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f7de969484a8e382521d7286254245b449f40822bd1e7b0d0f9b1c2e8b93e2b2"
+  },
+  {
+    "path": "backend/scripts/check-semantic-pipeline.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "a9293cb2ddc639790d17dbda13196386804bcfc16961c069e26d090bc74b80da"
+  },
+  {
+    "path": "backend/scripts/catalog-integrity.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7fa7809f9f4eced98c9caf6d8990d89d779b4af60bba7cbc8ee6ad2dcd395633"
+  },
+  {
+    "path": "backend/scripts/start-with-e2e.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "cb7afcf17c16259887f1b2c66fc9b95e121a84b58b80a828708c8e7102013424"
+  },
+  {
+    "path": "backend/scripts/check-semantic-server-e2e.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "2dfed988ee43f212ee65782afd97ffd754f55aa94a21167f6a00af7c3361e8fe"
+  },
+  {
+    "path": "backend/docs/OPERATIONS_READINESS.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "d621c554559b5b0106578156ddf3c163365b7402a9673c55bb083d20f79b434b"
+  },
+  {
+    "path": "backend/docs/API.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "0aaae93ace2486736d5c2b69290eed279a48d5da9e216c214e3e5c3260526414"
+  },
+  {
+    "path": "backend/docs/DEPLOY.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "3793415714575295fcab7efab67f69c120a74706eea9aab9e6ffddb6418a35da"
+  },
+  {
+    "path": "backend/docs/FRONTEND_API_ADDITIONS.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "c6afc6324e8951f4f8d0d2ee0eaad5a11da151dce8c55f116592d12d08e630e3"
+  },
+  {
+    "path": "backend/docs/READONLY_ADMIN_CHECKS.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "94bd1c6861d80330bd47ad85412f685b0dfc7bf955d2795408e43d73858dcad5"
+  },
+  {
+    "path": "backend/docs/MVP_STATUS.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ad8a74fe45873b6f41ffff3735b8e20bade72e0da474999adb9e39118b7589d5"
+  },
+  {
+    "path": "backend/docs/SBER_RELEASE_2026-11-11.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "39a21d3a5301c267a0903052a8d27408682adb92e2bccab0ba94a66a949ea196"
+  },
+  {
+    "path": "backend/docs/semantic-index-coverage.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "18bf7a4dd87dd30dbf97bfcc782d509ddd7aa677e75b82dbbab03cdf8b182563"
+  },
+  {
+    "path": "backend/docs/FRONTEND_HANDOFF.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "f21328922806a111d8feacb18795914a481ec501197f92499c36b2ace538b75e"
+  },
+  {
+    "path": "backend/docs/hypothesis-quality-audit.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "87ca009e07c65e4aa03361f2595300c0fd426f722f4b1dad4409f00cd215267e"
+  },
+  {
+    "path": "backend/docs/BACKEND_AUDIT_DB_SESSIONS_QUEUE.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "44fe90becd464affe5880537e29223c265e2d5ed2b3962a169135248af92371e"
+  },
+  {
+    "path": "backend/docs/ai-how-it-works.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "394efaf60fe66ba98a5ba1ac9dbd96fa8d129c03eec58a9129aff8c49fac1d95"
+  },
+  {
+    "path": "backend/docs/SAFE_CORRECTION_PLAN.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7c8477487c9f1fa8c8544bbeb823f7b832716e1a35e4917c7c81e18738651573"
+  },
+  {
+    "path": "backend/docs/hypothesis-quality-followup.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "6f980ef72228b48ee4cd78aefd47fdce0261656b89eeafb8020f4d31a676864a"
+  },
+  {
+    "path": "backend/docs/BACKEND_HANDOFF.md",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "2f8a55e30c907e62d14683b028d2f93813c51fe9e5f089508c665ce71668c6ce"
+  },
+  {
+    "path": "backend/docs/LOAD_TEST_PLAN.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "43e1351959ceb3d985810c60907955085691c257445c50fb9ef0e697e549ac31"
+  },
+  {
+    "path": "backend/prompts/manifest.json",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "051b4c1c25482a1b2368a5cfc40fa60899608663098485cbd5930679c8c779c9"
+  },
+  {
+    "path": "backend/data/Навигатор ЕКБ v1.xlsx",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "8f57b9561b0848f4642e157ba6219fc5dd4a09e754094846af47c171895e9318"
+  },
+  {
+    "path": "backend/data/industries.registry.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ebc144c3b16e7023cbbbb265b734b6a1799f76bf87691691725ffdf9d99305da"
+  },
+  {
+    "path": "backend/data/Навигатор Екб v3.xlsx",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "0f193715e0b853448e27b8c68efea030b5dd3c10c31612a55de086950de34a0a"
+  },
+  {
+    "path": "backend/data/navigator_full_graph.hybrid_v2.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "1e36dfb93496746fbf6e8ccac0b67b07a050c1839f5bcdb9358af2543f7ae70d"
+  },
+  {
+    "path": "backend/data/questions.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "02ff82ea88c115cb4f3eb4cfb227b047e9eebafbc300bf1d08fe6ef3c4ebe1a6"
+  },
+  {
+    "path": "backend/data/mock_students_data.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "eb46bdee38bab4c0bde24847a98edda5697ead35c6bed19b92e085da115f4f29"
+  },
+  {
+    "path": "backend/data/bilet_questions_master.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "86cc6de7ef9d745101ee3cf434dbb450ad7b3fcd67558c2eb1414704776350e7"
+  },
+  {
+    "path": "backend/data/catalog.normalized.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9bd9fc4a293aa6c95dc2582e0ee376baeb391d524f188fe418a2d1bbcc972f36"
+  },
+  {
+    "path": "backend/data/navigator_full_graph.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "1e36dfb93496746fbf6e8ccac0b67b07a050c1839f5bcdb9358af2543f7ae70d"
+  },
+  {
+    "path": "backend/data/agent_clarification_1-4.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "eb3e692188bc8121ab94993742ee4237d700c4a599fce6c84bf745e1fa9d299b"
+  },
+  {
+    "path": "backend/data/agent_clarification.json",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "fde79fc95d64bd9c8bf22b069079d7e516dbb50965a5c682f07748a25f032bb8"
+  },
+  {
+    "path": "backend/data/catalog.index.json",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "19dfa927f70d84eeb6b042e3d793ea45cb80d6ae6864957c286640b0e620d706"
+  },
+  {
+    "path": "backend/components/ProfessionDetails.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ce024d36b7b5f1a817062d65b35fe48a5118d77c64c091c71ee230f9a25e4f7d"
+  },
+  {
+    "path": "backend/components/RIASECTest.tsx",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "650619613312a2ab4883d53d34886d1e0956da7b2cb7f71df635f8eb3a14f197"
+  },
+  {
+    "path": "backend/tests/integration-stability.test.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "b107733f2fb98f7a648b27b23dd1b3b7b8ae71c3eaa7a31a7b8e057b7a5b0429"
+  },
+  {
+    "path": "backend/tests/generation-job-read.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "2b3b22e627968b7065059c44b13f22cd4805ea2e2d301611ac6ec8bafc25c954"
+  },
+  {
+    "path": "backend/tests/session-security.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "14cd33ed3ce24163746ccd8d228ba272fd95bd458e703946e7607533c86dae5c"
+  },
+  {
+    "path": "backend/tests/freeze-profession-sync.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "86bda150e68ff716423da310fe2e9c47ea88442b751bbe4425b54bef76b61926"
+  },
+  {
+    "path": "backend/tests/request-limits.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3c54be69de8ef5f3f5070c3f60e1c3c1d41ee6a63f0fa029546549c81651ae4f"
+  },
+  {
+    "path": "backend/tests/pm-features.integration.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "70523f74045702b93579d20b9afe522339177da37de609125617d4412275c474"
+  },
+  {
+    "path": "backend/tests/clean-stand.integration.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b9246fa8d192f918fd815668edab76480146d9ed87d30f3c8ab05843e13beec3"
+  },
+  {
+    "path": "backend/tests/education-route.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "03b1ab65649affb6c3ba393b69022581e6a73218fed1008e87c96809dead3591"
+  },
+  {
+    "path": "backend/tests/generation-jobs.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "627f8e068c31f293279ef9020bcdc4b7b9b4b183992d8ad4867d498ffe205c72"
+  },
+  {
+    "path": "backend/tests/mock-students.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "0e0b53bf25e3f759044bc61a6aab3c24254501082b3a298d945153a463dcfc4c"
+  },
+  {
+    "path": "backend/tests/generate-route.test.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "820af659a2b131c78e1d2a34f0aeb2d69af8335bddd9443c83584d0b25e5d77d"
+  },
+  {
+    "path": "backend/tests/account-migration-012.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3d89a92e282cb82059cab7f1b5985a4a75827cfde8fa2f98377b1a490b765fa8"
+  },
+  {
+    "path": "backend/tests/session-ownership-gate.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "8aec787e95c15777550c435a49d2ee007e8b57f614342f8ea6fe4c89f4582b7f"
+  },
+  {
+    "path": "backend/tests/worker-plan.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7f9ee99098b74fcb45bec69962ccca19c089fcada7e771b547da90b9ab937956"
+  },
+  {
+    "path": "backend/tests/register-app-alias.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ec8e0e138e553e5a9b559f9131598becd361c37003505a3cdee9a017d54a0dcd"
+  },
+  {
+    "path": "backend/tests/generation-stand.integration.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "8b457184d3b522b6280c3b0f6ee804641a7873f11439ec550733fb3be7ec516a"
+  },
+  {
+    "path": "backend/tests/llm-timeout-budget.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "18152e0a2cd230e78cb367be5688691b69a0880b7488a79b61bb7fc40081e0be"
+  },
+  {
+    "path": "backend/tests/generation-stand-worker.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "8ecd643304c1be9dbd2a35bd99aeef192ca8a9fe944d2cc1e9ce96018adc78a9"
+  },
+  {
+    "path": "backend/tests/hybrid-profession-plan.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "46988b1ed3573180f5dab025188353f35fc60374e21d8fe56da7f84d1fcd79f7"
+  },
+  {
+    "path": "backend/tests/generation-stand-guard.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "05195446299a5fe7f49e750356f69f12759ec3c8740a553429075b2a64d6e3b4"
+  },
+  {
+    "path": "backend/tests/catalog-rag-contract.test.mjs",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "6dbc9767431522d528feeb92fe2be8030ddd411c6784e38bc6ea1bdf5fb6cd35"
+  },
+  {
+    "path": "backend/tests/ai-cache.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c2b3a618e4b66aeb204077f7d99d6af01ca80610ab50422607167304fb2b2fc5"
+  },
+  {
+    "path": "backend/tests/runtime-catalog.test.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "aad8724698e6b40672e53ad782d6482981099b5a00383d6dc5fe9dfec6d3d669"
+  },
+  {
+    "path": "backend/tests/freeze-embedding.test.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "f77d175817737e125287edb5586fdde9edd715de36f284dad299debc1ab5676c"
+  },
+  {
+    "path": "backend/tests/fallback-outage.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b4650887db2ce8d65f2c34b05e75c56a3f6ec4b1285e55b296ba8c82460db473"
+  },
+  {
+    "path": "backend/tests/rate-limit.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7cb7548e2342625369867a34293072667146d250513a539b8532356366fda76a"
+  },
+  {
+    "path": "backend/tests/recommendation-persistence-contract.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "d9f642a63ebaa0068f378f0f8eedc242ed8e8308cf0f3553fa3eebb0551ec10a"
+  },
+  {
+    "path": "backend/tests/llm-gateway-integration.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "925f966a1ebea7aeadffa93bf61f736cb273c218f4e5f80ef544b0e58b764a8e"
+  },
+  {
+    "path": "backend/tests/gateway-env.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "88cc98d5ea5d1e770e136751add125d1abe7ad96c72d9c017f7b7cf3990fb54f"
+  },
+  {
+    "path": "backend/tests/recommendation-read.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "8863a6ebc0cca820f72382293ec621318dc1adaead563ca90aa2ebad4d5cb208"
+  },
+  {
+    "path": "backend/tests/embedding-query.test.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "1b2d386a58cd9cfec18bb010ff397540b8e0e0838d0e5fd596e0568fa9a8d0d7"
+  },
+  {
+    "path": "backend/tests/catalog-policy.test.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "ae30d7c738c29d9cba5bc236a1e759b92803e84ca4f8c9b9724936573824e1e7"
+  },
+  {
+    "path": "backend/tests/next-server-stub.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "da50ccf8afc01a6eef9af3f4f000ec41a398ce13930ac23bfcff1575240812bf"
+  },
+  {
+    "path": "backend/tests/track-select.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "5c057963688c1e67b11e08e2bd88e67cf58bc6dc242adafab85852e55ea4ded4"
+  },
+  {
+    "path": "backend/tests/mock-student-import.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "fe47abfabe8c044b3a0da12c8caedbe36d5bf8f579c55b0e83d97a27e8008528"
+  },
+  {
+    "path": "backend/tests/resolve-app-alias.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "6843eb7deb13fdd2620f43d9f30ca043f38b40723395acdb3378021853d2beca"
+  },
+  {
+    "path": "backend/tests/sofi-adapter.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9df1772045f659863fa077094ee06de4e5b87acb768a9c730a67397e3fb925ef"
+  },
+  {
+    "path": "backend/tests/hypothesis-ranking.test.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "98ddb10ab99dae7317dac2b6b9e7b968a8e2f6f2263f3a12b63b714307930a83"
+  },
+  {
+    "path": "backend/tests/db-mock.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3c9b636ae61f70a3c0979a33efdcf2b0e0d8c2ca1e7b8588a88531942c0f3e81"
+  },
+  {
+    "path": "backend/tests/security-hooks.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "59124192dbb4057dff468e0b7d46fa6dd65b34382055da44b24370acc6b713b5"
+  },
+  {
+    "path": "backend/tests/account-auth.test.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "f9c70c4c55daaa87bad1a91380dcbf715b594970615c6e34cb75a3ab4c124c3f"
+  },
+  {
+    "path": "backend/tests/sofi-fallback-cache.test.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "9aec2603675288f08d011634d769a727e696edb58ea4c673250bf54f82f26fd8"
+  },
+  {
+    "path": "backend/tests/retrieval-mode.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "409c6c513f65ff88edd5822de8a7026f671312c5050e806de52c2f078cbb977d"
+  },
+  {
+    "path": "backend/tests/retrieval-only-api-contract.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3bb41397606d5d03b64b4b41b153e17ca133cbde17e6e4d6e2692140d4872f5a"
+  },
+  {
+    "path": "backend/tests/freeze-profession-sync.integration.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "69f2e3e815f0323b22632875b622943823eca281ceda2249a7cd025adbda9363"
+  },
+  {
+    "path": "backend/tests/sofi-runtime-stub.mjs",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "d72916f0018391a0d94657a528b7ebbf71c21e1aa4916a1cae6b44fba1ce3fd3"
+  },
+  {
+    "path": "backend/tests/email-delivery.test.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "7cb1a7aa9ff46876275902814f8917936d81a61913a21c500e83cc49ad42c290"
+  },
+  {
+    "path": "backend/tests/schemas.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "10624df05ddf03b23778ca54733afea152478d667093e63b9e9d7cf65cbd329b"
+  },
+  {
+    "path": "backend/tests/freeze-semantic-coverage.test.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "d524df527f701191275277cbbc9f2e021d9a5570b1bea5b2a80fee0836af52d6"
+  },
+  {
+    "path": "backend/tests/session-proof.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b57d96e54bbd122ff67b72b6ccccae23515761a7bf63297737413bb132999387"
+  },
+  {
+    "path": "backend/tests/ai-followup.test.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "68bf20a9e0d6d95eea2c845b8a0be474cc5fdf251967bf0b513dd6d1150673a1"
+  },
+  {
+    "path": "backend/tests/generation-worker.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "e485997d4086aedf20d695a25bff2eb64eecad9d23bfe9ab80b00472768976e8"
+  },
+  {
+    "path": "backend/tests/main-integration-contracts.test.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "9d719dbbf02ba9ab96be9159ffb98af5908667ae7f57fd1b5c7b6cff4f8f67d6"
+  },
+  {
+    "path": "backend/tests/activity-links.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b763f02bd0eb4cdaf97aecf7ffeb5d70c0817c4c5b84fa1c1e0e22ce6d50d72f"
+  },
+  {
+    "path": "backend/tests/backend-readiness.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "84d21a77bf00519c677a1bf8879ce016a8764f05fc14463ac668089072769d18"
+  },
+  {
+    "path": "backend/tests/private-api-gates.test.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "67053317a591baf04dc4df41ae3c925d548a995769abe2409d788c5faf99f124"
+  },
+  {
+    "path": "backend/config/age_policy.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "80cdee1be8b70a3e3e263918fff86f4a1598da93bae8f56f7ce58bd9cf297279"
+  },
+  {
+    "path": "backend/config/catalog.fields.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7dddd13e410f97cb409a90a06596b582b71f813c41dbc8d42b203faed9d739cc"
+  },
+  {
+    "path": "backend/config/llm.config.json",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "a39c14b83e8a419d2e7ef3179641e26d04e05bc00ced0458f8219f5902cab05b"
+  },
+  {
+    "path": "backend/config/riasec_labels.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "fe8d79e0251fde325e3079130b8bf9121cf018c89fe7e0ab7c0195a411ee6274"
+  },
+  {
+    "path": "backend/config/validation_patterns.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "906c73270b18b7b374c632c09190904a5dec6c0007b1a6c99aa2c51555dba27e"
+  },
+  {
+    "path": "backend/config/questionnaire_by_grade.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "da0a2f8bf10a8778d8e710561420d96bfffdd87789a5273b26f3271accc85515"
+  },
+  {
+    "path": "backend/config/confidence_rules.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "e9c9e223c0da965554acab4e067b2ac3b7178e33f6bf0f1652a81f3894e90b19"
+  },
+  {
+    "path": "backend/config/rag.config.json",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "a350f901c3fd7542d82324d85081b6757cd87a2fcdebc2a688de0eabd7f72626"
+  },
+  {
+    "path": "backend/migrations/008_education_routes.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "6543f4751af8ddf067bc340680089d1a56a7fb5c2f60c2ba057b4bd4dc16e0c5"
+  },
+  {
+    "path": "backend/migrations/005_hybrid_professions.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ac0b6bc27566b47b671feba5d476b97685187d632c7ae4a46d88c57eebdb2430"
+  },
+  {
+    "path": "backend/migrations/003_clarifications_and_pathways.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "5958617072437effb11978a5a0a698d749437f71d1e033228703558ce7a2199f"
+  },
+  {
+    "path": "backend/migrations/004_sofi_ai.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "78ac88b6ab556495e1cac27a71e2f94468f7ac50d01be7eeb9d8043e523dc265"
+  },
+  {
+    "path": "backend/migrations/007_generation_jobs.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "65f250cf1f9938434f40373d34c75b0ca7e9d049245fba9ce90c8dac86add688"
+  },
+  {
+    "path": "backend/migrations/013_pm_features.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3dde693dbad42e2615e24cd0166326132d11b58048b535a36cf42eeaf3ae21e6"
+  },
+  {
+    "path": "backend/migrations/011_reflection_journey.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "5c49ce839e96074ab409e7f8f998d2079a46489873bc664b9d637f3ea91a586a"
+  },
+  {
+    "path": "backend/migrations/006_hybrid_catalog.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f9c1bbc569a97d10cdd3a481910c9e64a26c45660afddd5421fd1b51a5197c77"
+  },
+  {
+    "path": "backend/migrations/010_request_budgets.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "d27111b2896c4f76a1eef59bfe022f089240c3c271a701ca048b707a1d7c6fb5"
+  },
+  {
+    "path": "backend/migrations/001_initial_schema.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "8f32291051dad3b5d8832a46f2dc7e4c48ce4c34cd7b1bd8ec9173e55a09208f"
+  },
+  {
+    "path": "backend/migrations/012_account_auth.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ba13650da2e71b4fc71dd920d8141ac0347053d2cf53a08bf43e14253a12b787"
+  },
+  {
+    "path": "backend/migrations/009_session_lifetime.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b45dc35534ef6f4315984f2756c28deda0a47f0c737d929f38a382a16fc586ae"
+  },
+  {
+    "path": "backend/migrations/002_catalog_extension.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b0218eb08305c1c2f50c2fde0d1b115d0bf89fa947bf312e2e9345c3ddd67107"
+  },
+  {
+    "path": "backend/lib/mock-students.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "df5f42279c4cd8884fece079fd3fdaffc30109bdb8e5903d8df188f8138a6fa6"
+  },
+  {
+    "path": "backend/lib/legacy-ai.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b16382a34ee67c50cfa44eede111d62a18de36a6a3c1a12482b526e7bd3fa7fa"
+  },
+  {
+    "path": "backend/lib/catalog-integrity.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3db300934adfa6ffd3efbaae49eaf29a945873580635f28b7025989416491249"
+  },
+  {
+    "path": "backend/lib/pathways.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "66491e372b33c8544e8af03a1a78c8ecf6db6d68faaaa5eb9c9b83cff2dd7ed9"
+  },
+  {
+    "path": "backend/lib/db.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "5e15429cea04d54b06183bddeafd76db29d5c6546d8d1a1dc4bcaee7b0fd0279"
+  },
+  {
+    "path": "backend/lib/rate-limit.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "e588d29fdf36805fc894885e56758c898a1be820765c272689e40e2f279c665c"
+  },
+  {
+    "path": "backend/lib/schemas.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "28673e09776557e7aaec89b31f1659d13c98c9e85132e7bb7d3d19fed23c7957"
+  },
+  {
+    "path": "backend/lib/read-json-body.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "4f08740dab24488400c52f9a299e282cd75ab2c6fca22ab167caa3874ff183e7"
+  },
+  {
+    "path": "backend/lib/observe.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "04fd1affe7ef4d929f6e907c35e586e74dbc0f4ced6069a8cc338a0ff983d93d"
+  },
+  {
+    "path": "backend/lib/recommendation-view.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7306cf2b1f552b8d858b935508bc259e00a952cc3799fa5245834c29edb7342e"
+  },
+  {
+    "path": "backend/lib/session.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "0f7ce398cf7273e031a858a63fde5a80bb7088571e410710d4398be5a35ce991"
+  },
+  {
+    "path": "backend/lib/assistant-policy.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b1fe85276e3554f0bcc98fdd6f2395504f6d003b9501c775752f51576452f22e"
+  },
+  {
+    "path": "backend/lib/sofi-generate.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "12f8469e4d6ac0ff388d55beb2fe4dee728c1e752b4182d343e23e4a79c1c8fc"
+  },
+  {
+    "path": "backend/lib/sofi-pipeline.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "644ca2bcccd8e04e60a748ad8e1fbec3980ee335d6b787f83f40321a2e2340fb"
+  },
+  {
+    "path": "backend/lib/runtime-catalog.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "290ffffd752170da2c9e88a7528e803290346a5491f5b09aee5465ddc280f579"
+  },
+  {
+    "path": "backend/lib/generation-jobs.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7667cf542750b9218f4775f90b8616daab7e59cc599ccaf440df51adc90073f0"
+  },
+  {
+    "path": "backend/lib/http.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f2ef6e609e8b4666d6f7eb539753419619ebb23c6fb6fa714b9a5c995ed20de3"
+  },
+  {
+    "path": "backend/lib/session-cleanup.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c0d34fd5ace93f253a5d012626d649885c8b4d2d9c784f097e57d7fe0a8173e3"
+  },
+  {
+    "path": "backend/lib/catalog-data.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "21a52fe585533ae2cd15451b7effbbbbeb52b091fa3d50e48c29df5accf08664"
+  },
+  {
+    "path": "backend/lib/limited-pipeline.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "d97eee96564c45c1af48e5d7d09402fbf8f13496004b5cc7ede4ee1e89be2017"
+  },
+  {
+    "path": "backend/lib/assistant-api.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3327767fdfc30e1899330e30247035e451616d025f86850dc2fb5539d43de480"
+  },
+  {
+    "path": "backend/lib/session-lifetime.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "552424619108d36441f543fb131882defc63205a292314e499cc2f4bfb498976"
+  },
+  {
+    "path": "backend/lib/feedback-schema.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "23292f2d3ce467dca7040914f52e28ec4e65c8ae69cf7370fa4be4222407436e"
+  },
+  {
+    "path": "backend/lib/session-proof.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "687832e5207838358114858aaf855531e88df9047c19f4c490e8dd6706c96260"
+  },
+  {
+    "path": "backend/lib/clarification.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "52ac8cd12721127462f063905035aa13789940d3a5ac6f4cbe8c74a0c91db240"
+  },
+  {
+    "path": "backend/lib/mock-student-import.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "1f6944e0fb37710188caaf174f0477f3144b123e3659447f1cfad15746d700a0"
+  },
+  {
+    "path": "backend/lib/generation-worker.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ea97a850145d59494fc4d547830c18649f041e59599d6bd9cf1876e225fa2805"
+  },
+  {
+    "path": "backend/lib/route-pdf.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c074267388284617f44061def6fb4ddd9a1dfea5c8c49220dd6e1eb3e5243e4d"
+  },
+  {
+    "path": "backend/lib/track-select.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "6fd476484d3dc1524ec3ba50b0b7d3e199bbf67ec3477fd78ccee14c132d93b9"
+  },
+  {
+    "path": "backend/lib/sofi-adapter.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "ebb5e195947bc06630f408de17692d74900064a6ef5ed036253d7e7c0e2cb41c"
+  },
+  {
+    "path": "backend/lib/request-limits.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "3c387db4f79621894cf6183ed93365897a00b774c7a9a79ea22960ec2edc2f79"
+  },
+  {
+    "path": "backend/lib/freeze-profession-sync.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c8bd789f1f973904e6602983c7b9dd238d2093e0ea12a45958295b9dcc6085cf"
+  },
+  {
+    "path": "backend/lib/reflection-plan.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "4c3a99b841dae920624799a5d4c7be6d0063d5b9452b65289c08b71a9dd06605"
+  },
+  {
+    "path": "backend/lib/education-route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "fe2b8818186f0561c16eea9f2a6fcd565bed4cd4d10329bf7a62eb28739cab79"
+  },
+  {
+    "path": "backend/lib/abuse-guard.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ed0828b6927434a837c3a6ced2c9cae2eeff14a8db81bf06a75a1f8d28fa2251"
+  },
+  {
+    "path": "backend/app/api/health/route.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "165a08dbe1e19a0be9e8065491287a0d8ef455c33739c81e4a41c955f07a5e1d"
+  },
+  {
+    "path": "backend/app/api/professions/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "e403dccdd11e10ec11f54feb518f6df00fe3ed31f70f9f06639082c30b66dc3b"
+  },
+  {
+    "path": "backend/app/api/recommendations/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "401e013a75d3d730cd3e69f71b08be8901dbb5512deee7c1db7b143fca99e998"
+  },
+  {
+    "path": "backend/app/api/reflection/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "961c92be3dfab2c24d4ab52d74574f9baddeeecd65659011b9879eee809212a9"
+  },
+  {
+    "path": "backend/app/api/feedback/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "024b727e47c3647f91e430d70d9c7a0bd4157157775086698fa56fb278c566f7"
+  },
+  {
+    "path": "backend/app/api/trials/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c074ced5b79dae58a12c57cfcaeee7c151334804794672b989622f2bf2a08c40"
+  },
+  {
+    "path": "backend/app/api/account/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "0a62e30baa8ada70688948ad17ee3ae795e88c1de85fd49a776560f33363d484"
+  },
+  {
+    "path": "backend/app/api/education-route/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "891082686ad5e3ea9b514c384d73bb6968b41adb018d2cee9e5c1c9460cc0a02"
+  },
+  {
+    "path": "backend/app/api/session/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "bf7f9eff99064925001290e63da71a7410f5bd453e2acc804b85666651673fe4"
+  },
+  {
+    "path": "backend/app/api/auth/link-session/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f000ec7b08fc88edff68f49874d23d4f1980d6b174431c46f8dc05872d5c40a0"
+  },
+  {
+    "path": "backend/app/api/auth/login/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "43b9cb736725984484c138f56d4b857e68fd5cda12c4f9e18cc7147832d5822e"
+  },
+  {
+    "path": "backend/app/api/auth/me/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "f0ccb4d27f2e442a3a630de576db6b4ceaf3962bcdfc3a15581d2a2868b1a3db"
+  },
+  {
+    "path": "backend/app/api/auth/register/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "a252aac97e1d86607ed9d60c255418948415a7965debf416613f499f1d418812"
+  },
+  {
+    "path": "backend/app/api/auth/logout/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "09ab1debf96ea1d1a37a1a7d4ac3f4d81360423354f8da40c1e78c1d29711273"
+  },
+  {
+    "path": "backend/app/api/auth/verify/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "9312404f6e6145df5370ed565a2bc7d2910baaf02d612d45201e88a071f97e71"
+  },
+  {
+    "path": "backend/app/api/auth/password/forgot/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7b50f9a5c8912692fe3925e98d568575e9b4d7a2a53cd5a537921c78f56844c1"
+  },
+  {
+    "path": "backend/app/api/auth/password/reset/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7481b3a8be4abd55377496f8e6a10d1ff53d314f173ef8d0d0c8354c2cb30b79"
+  },
+  {
+    "path": "backend/app/api/auth/verification/resend/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "0800b0f12b7d9c4815d366865e3ab23264a5932298cc31741fe0f245d900a6e3"
+  },
+  {
+    "path": "backend/app/api/professions/[id]/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "5cd9d2faa69d98225867c44fa376f4e76db3b2ab2e85e066441cbd5de33f65d6"
+  },
+  {
+    "path": "backend/app/api/recommendations/generate/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "07215f8109974a097dddb238f4219fe31e00afb80a410c2a417d7ae5d3ef8fd6"
+  },
+  {
+    "path": "backend/app/api/recommendations/jobs/[requestId]/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c9a06b36de6bf1d1907d5123af8712917a008b9c17780bdf0376d812a63f1f11"
+  },
+  {
+    "path": "backend/app/api/demo/students/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b411fb12c1f03075351501f8565114c30774653c93dda16cbcf47dcf5e0ab8e5"
+  },
+  {
+    "path": "backend/app/api/track/select/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "795b9dac4ddddfa8295a246a373cfe0798c4b237da4e676cd61e696fa5d5f3d5"
+  },
+  {
+    "path": "backend/app/api/route/export/pdf/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "532e5f354d48b3e41363353a5dc005df8559f4188603cd75ef823dd54325b3d8"
+  },
+  {
+    "path": "backend/app/api/clarification/submit/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "4214b9941ef0f9114ca24a32407d6d531fac198f5dfd23e7d157112238be8af8"
+  },
+  {
+    "path": "backend/app/api/clarification/questions/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "c1216a981f2ac45a244489955788ce44a1d845e09829c8a6b464170b83395056"
+  },
+  {
+    "path": "backend/app/api/diagnostic/submit/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "125638c36edd2b8b088dafbee38f559048a7e05ccb7f6ad66a8844974b9468ba"
+  },
+  {
+    "path": "backend/app/api/diagnostic/questions/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "5c8d30a661b71a950ebec90a62e5ec77c0f8ffa90f42f919a6975882dc6725c2"
+  },
+  {
+    "path": "backend/app/api/diagnostic/latest/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "11645dfd9e7f0ec48a19ec420da789c73912c2f1a09a18602986036cd3701289"
+  },
+  {
+    "path": "backend/app/api/profession-assistant/conversations/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "5a8345d27abb7c90cafd256f452afa3a3a9fde37d09327512bd9453d82d53dd2"
+  },
+  {
+    "path": "backend/app/api/profession-assistant/message/route.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "434463cd95eaf6bb542254c45fb66d367fc55b84e0a73b987ff76b5ddf39ab8c"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/audit.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "c5a0490163208d20d1abf99c66b0d3a739c1a3d5ffff22cf433aa61cf2e03505"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/explanation-consistency.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "fd28e3f32af269aeb4226ddba8bbc424af010b3b127f16805a2ec5c6ea0da3ef"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/mixed-profile-check.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "3892e56eb065eff6a42d3b6afed5775ab245ef7684d16a7702faa74b8814fc47"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/fault-matrix.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "8ae693c4fefd1c08224c9fa245b327a33c24a28450a8872682a0330da8504f49"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/archive-results.py",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "f90fedb47576b7db7ab921ab446335efa363901080bb21055616579b2385332e"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/compare.py",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "9acc276ae9fcddbf5dce933d65722200709321b33c7be2faf4a24f63e5976828"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/fault-proxy.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "cc591ee0bec4b1cc4496f91ddb592ab81312918f02fc8792a9f6cf6173d05f19"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/controls.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "b214457ea11e0007093f0f8bb7cf3a43c05837b265e9e540e177c6d2c37456a8"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/fault-case.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "278c0b9d6e2b5b39e88d65bb242ea7ad016854c94330dd821e4534295de1bdbb"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/pairs.py",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "2f7a59a10f6be62e097c007c97ca3be17ef6948b389478009e5a2ccac93a1db1"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/report.py",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "04caac8f8f2c7b28a42dcd2c08c28ab08691a2ba1c3c1781a0dfc65fe8ab253f"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/sensitivity-report.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "3d0c975d1082fdb97ed0af96dcf25cc864648503cabdd6cc4b4ad6c9f2c16802"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/analyze.py",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "987cceb8d82aecd7048187f2c619436f0006d433ff7d600d7b4bb1fc09d366a1"
+  },
+  {
+    "path": "backend/scripts/hypothesis-audit/instruct-report.mjs",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "64964a3113cb1037da718995f00acfb3ced5a64966d6f0e029eca50202ada76e"
+  },
+  {
+    "path": "backend/docs/ai-02/ranking-metrics.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "86ed2abbe6773c5fc71fbb3d491a4269571d61b4f690a504140f961b2e417427"
+  },
+  {
+    "path": "backend/docs/ai-02/legacy-mapping.json",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "b73bbcbcd48f73cd72cc5cc3ad3a0df3942b23bc01f256f323af8d8fbcfcff46"
+  },
+  {
+    "path": "backend/docs/ai-02/age-group-metrics.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "9ecf23e2af529b59b1b4380a79e062313c8a0aa7e9417c8b08c5f219a55df39a"
+  },
+  {
+    "path": "backend/docs/ai-02/explanation-metrics.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "a2218022f701927dddb7636fe8cd751de6c48fa170280c08c2493358a6375cda"
+  },
+  {
+    "path": "backend/docs/ai-02/ablation-results.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "8db5e81ad67c11c9174e43d496f40acfd7ca12bdef727ad50356da87e4f5e00f"
+  },
+  {
+    "path": "backend/docs/ai-02/explanation-examples.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "d2f8efa5289f0cc684e5ed4cb721ffe5f47a1ad9496bbad2fbe0f3e996dcded4"
+  },
+  {
+    "path": "backend/docs/ai-02/industry-frequency.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "2d1a51c532aa4306c53f79e30d741b942318f6da92abe0c49b17f5928814a50c"
+  },
+  {
+    "path": "backend/docs/ai-02/catalog-comparison.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "c222bc49faad091390eb5f405e052f0250abddc91266533f78b85fdb5407e58a"
+  },
+  {
+    "path": "backend/docs/ai-02/experiment-manifest.json",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "2a38fb5c203f7d583f18591129fb0dc8843f3de3d7e05fd69fa4f5eb1d399680"
+  },
+  {
+    "path": "backend/docs/ai-02/experiment-records.json.gz",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "44bcc49384e04870bddaea47bce875ca26f32b7ce933131a961f38181ac3542f"
+  },
+  {
+    "path": "backend/docs/ai-02/profession-frequency.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "c4189e44084fc0b65206d2d770d028d4f10a7ebe3c358e464dd19babc35c2a31"
+  },
+  {
+    "path": "backend/docs/ai-02/explanation-review.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "f53fff5a1ba6b4bc68d152426fbac0b66a6edf195e5f349e3465ebec41c8d6a6"
+  },
+  {
+    "path": "backend/docs/ai-02/sensitivity-results.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "3cc266c7a8b99c7a7f13e734c2bc6ceaa212b63fc6e00129cbdf852d38e7b98d"
+  },
+  {
+    "path": "backend/docs/ai-02/followup/manifest.json",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "2b94bd29110a10fc63ccdacb23890416fc878de6fcd0af6cbf412c739195d762"
+  },
+  {
+    "path": "backend/docs/ai-02/followup/semantic-llm.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "e2d37c8bc16c9bb15ea6db6499e43c225021822de1abbf3deae47a7a7a7efc3f"
+  },
+  {
+    "path": "backend/docs/ai-02/followup/experiment-records.json.gz",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "c8010e139afdf743bee2b223282034b94a52e83073ce3d8f99678d14097b9021"
+  },
+  {
+    "path": "backend/docs/ai-02/followup/lexical-controls.csv",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "68607aee8c780c74624ae38c33ed74c34aa7d2c153171be02b772a2aec53c334"
+  },
+  {
+    "path": "backend/prompts/nav-5-8/1.0.3.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "a4259c57f011f072be278d2f96cdfa876f4b9e5478a6e5e056c53bc579ef989b"
+  },
+  {
+    "path": "backend/prompts/nav-5-8/1.0.5.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "7b3e44211c79f75c9a88bfd874b0f4b6771b1384becfb58d2fb9981c20fc8d45"
+  },
+  {
+    "path": "backend/prompts/nav-5-8/1.0.2.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "12108d49612a1b89b785c6ed4400e7e7c8299f9871cef2586962e414130300e9"
+  },
+  {
+    "path": "backend/prompts/common/1.0.3.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "9a59c85815904ad51729699aef8fd1a39c907ff2a0ae4a56d001506403bac198"
+  },
+  {
+    "path": "backend/prompts/common/1.0.2.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "214fca8f911ddb86d40766cf50ce2603ce2f8a59ce8b836d673529f2d46466ec"
+  },
+  {
+    "path": "backend/prompts/nav-9-11/1.0.3.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "11e10d4e7804ea956e13095b9d3229e2b9852b1389a78e766c90d04e5627b47d"
+  },
+  {
+    "path": "backend/prompts/nav-9-11/1.0.5.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "01b45ae6184d74e2047b3f94f08c74ede189487be3361429ee715994cdc62cdf"
+  },
+  {
+    "path": "backend/prompts/nav-9-11/1.0.2.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "24dba188b61900dff1c5c2684500c894ff6956ce5f2ed6008329ea24e662148e"
+  },
+  {
+    "path": "backend/prompts/nav-1-4/1.0.12.md",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "ac800e473eecb7f9874aeafd8e7961bf234758c7807542cf1f067f927ede3c81"
+  },
+  {
+    "path": "backend/prompts/nav-1-4/1.0.2.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "61bc7fabdeb9c2471f73c2735704866956429ce61541d2bd94a6db6ab9f4836d"
+  },
+  {
+    "path": "backend/prompts/nav-1-4/1.0.11.md",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "11fefe70912c0b232f452430d4cee0f84c154f813516fe2d8012f56546b75fdf"
+  },
+  {
+    "path": "backend/data/source/navigator_master.xlsx",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "87b35b4ddfdbd41595f8fa0fbc94a86366b563c5044adc93f66ac897264d81a3"
+  },
+  {
+    "path": "backend/data/fonts/DejaVuSans.ttf",
+    "status": "identical",
+    "decision": "unchanged",
+    "sha256_integrated": "1219b626444ca197e98efa93e796ac37721b93ed3821e0228d9d12d2bb67b1db"
+  },
+  {
+    "path": "backend/data/fonts/LICENSE.txt",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "63d3ba759d12804c5b31a9d5940d855c1820d1f5999e6b0872eb1c7ff045fbc9"
+  },
+  {
+    "path": "backend/data/export/navigator.json",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "49e07af39589bcda54697d10362b734cad19e435b32f50b259185bfed2495750"
+  },
+  {
+    "path": "backend/audit-results/semantic/live-embedding-check.json",
+    "status": "archive_only",
+    "decision": "preserve_main",
+    "sha256_integrated": null
+  },
+  {
+    "path": "backend/tests/sql/generation-stand-checks.sql",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "b3dded7c0c64c9c97cb9d618b8c10edcccbe144724ff146aea82c9b693188962"
+  },
+  {
+    "path": "backend/lib/ai/profile-schema.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "772e375450527954b40b802ac62a81f72a71bf68edc502f98434bd81094f0c83"
+  },
+  {
+    "path": "backend/lib/ai/municipality.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "a9a6a89ad85b2c50e76fcf097621386c82433db5a36e8683da0f6b02da17fd9b"
+  },
+  {
+    "path": "backend/lib/ai/validate.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "71bd449718e854c6d2bf30a92643ccd72782629f0abe244b9d4283cbe5082733"
+  },
+  {
+    "path": "backend/lib/ai/output-json-schema.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "132ba0e4e9cead74578eb6f6fb447743fced2632ea8210862afbea9f30459400"
+  },
+  {
+    "path": "backend/lib/ai/schemas.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "d843ec359104573e0dc03bc3f2cafcde69a5043844acb01f70d8e10fdc3307e1"
+  },
+  {
+    "path": "backend/lib/ai/retrieval-mode.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "fe100b80ae4e28e4719fe151554d04b27e253f66d1f551d7d46580146b207b08"
+  },
+  {
+    "path": "backend/lib/ai/api-contract.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "31fa5e610f80b385d3921ce17d15879b84ea2008bcb20813cdce266947828257"
+  },
+  {
+    "path": "backend/lib/ai/presentation.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "ee223a15878c7175ae00ac7e1235c9b3d72291645dc51459cf57ced2c37e6fd7"
+  },
+  {
+    "path": "backend/lib/ai/retrieval.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "5c92684067547e412fe89f443b0631a7191d82720f0cb044c7ea282658f4af44"
+  },
+  {
+    "path": "backend/lib/ai/lexical-index.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "9d3eae88ed059a66f00f1937143f3630a47350366034c083aec10fd865248f5c"
+  },
+  {
+    "path": "backend/lib/ai/prompts.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "fc8389784e25a498ed14d4b2d843e171fdf716c48391a1efa919912c18d3a607"
+  },
+  {
+    "path": "backend/lib/ai/catalog.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "e7e829bdfbdfffcbf438fb257fb07a9470185958ea44917c536bf5f1220ac9cd"
+  },
+  {
+    "path": "backend/lib/ai/age.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "b34b469dda54eb7e3091780610d09168b354c5fa7bf2253862f7df8ce27eb247"
+  },
+  {
+    "path": "backend/lib/ai/embedding-response.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "3b1f05f2e59f885f26a91741f1a528efe032d4bca38e8ef8a7e78d5071931a48"
+  },
+  {
+    "path": "backend/lib/ai/freeze-embedding.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "51eb1279f2153a9cb529c41878734dabbb9a6e268339955e470c8e9587202dde"
+  },
+  {
+    "path": "backend/lib/ai/confidence.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "46463abc9474ef376dffe61cfb714167387d398301216893f0d50ad109badca9"
+  },
+  {
+    "path": "backend/lib/ai/gateway-env.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "2338fa299de804a9d6976ccdd6c551fea09b36cd616470122296478273932998"
+  },
+  {
+    "path": "backend/lib/ai/generate.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "29c66fab605ca77d9c8962ce22f902feb5537ae8c58171b4db368fcd89368171"
+  },
+  {
+    "path": "backend/lib/ai/runtime-guards.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "5be81290cee1456ade3b6b801a0bfe2740cd7003bbf6d59696370189f4d5ace7"
+  },
+  {
+    "path": "backend/lib/ai/fallback.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "e082f82f8ce01c4d599d32d0c52e9a75bbc4ab60f30dd25dd415abd6c0ba339d"
+  },
+  {
+    "path": "backend/lib/ai/postprocess.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "e6212a840ddb8bc957d05cfbdf21df02039075a74ee3d2c62d39accba8098665"
+  },
+  {
+    "path": "backend/lib/ai/index-contract.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "63997898078c9621ccbb21f8c80fb958be3f5d9ec3f66660d9bf298e0088a5c8"
+  },
+  {
+    "path": "backend/lib/ai/cache.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "d73fee278ccb0ce8da0f89524c0406577366d6d995a7f250bb39aa4e5f833316"
+  },
+  {
+    "path": "backend/lib/ai/soft-sanitize.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "6e2d681f060b418ce7642d00dd2ab8d4eccb348c9e588408708ef11598e7d37a"
+  },
+  {
+    "path": "backend/lib/ai/signals.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "8751f1a303c9d3bb5149ab5d8a5015f934e2bdca59e1839d69b78bb39f454a82"
+  },
+  {
+    "path": "backend/lib/ai/embedding-query.ts",
+    "status": "archive_only",
+    "decision": "integrate_ai",
+    "sha256_integrated": "e67c6d082e2f182cfb6c3f64e68b98756e50ac35d083baae0e5011e632f4573a"
+  },
+  {
+    "path": "backend/lib/ai/dossier.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "02cb2bdab51183df236c19e384c6512ecadee69c0a7527e1376ff433d64d96dd"
+  },
+  {
+    "path": "backend/lib/ai/elementary.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "3499c56851e4bb1cf4d8a037841fe21d52e1e103464ea9cde78d2759d7fa4764"
+  },
+  {
+    "path": "backend/lib/auth/account-api.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "485dc8951e0e471c775c3bf3713f5f4fc3813b652cadbd366d8bbc21ddea1e6f"
+  },
+  {
+    "path": "backend/lib/auth/require-account.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "7d10a07078d658a79c2c7a6637a39bb3b96ef7d8cd9d12aa5e6165983b8e37f1"
+  },
+  {
+    "path": "backend/lib/auth/email-delivery.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "de40d76f108ffe7a05ce03c87b4f032aa929c0ac018e8fa970699122a057f516"
+  },
+  {
+    "path": "backend/lib/auth/account-store-pg.ts",
+    "status": "different",
+    "decision": "preserve_main",
+    "sha256_integrated": "1f9b37509be433ad3d90b2feffdbc17c047eb45e21b205cdca2b97f93021ca14"
+  },
+  {
+    "path": "backend/lib/ai/llm/client.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "581017772ad232f0addc270ac776cbf831615b566168bc82be76d5115d3fc57d"
+  },
+  {
+    "path": "backend/lib/ai/llm/timeout-budget.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "94bc8354a4dce4cd26804ba9c87464f289dc94fd331b7513ee2859382632fcdb"
+  },
+  {
+    "path": "backend/lib/ai/llm/openaiCompatible.ts",
+    "status": "different",
+    "decision": "integrate_ai",
+    "sha256_integrated": "05dc955bb45d9a50967fd5b13dbb7677b511ccb069ff5e3a9f43dc1ba33e78bd"
+  },
+  {
+    "path": "backend/lib/ai/llm/circuitBreaker.ts",
+    "status": "line_endings_only",
+    "decision": "unchanged",
+    "sha256_integrated": "26aa89e00f5977bbe81bd006b19dfa6956106cb671fbba80efdad53b420f7df3"
+  }
+]

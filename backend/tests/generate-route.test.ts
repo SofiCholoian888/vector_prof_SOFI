@@ -9,7 +9,9 @@ import {
   type GenerateDeps,
 } from "../lib/sofi-generate.ts";
 import type { SofiModuleResult } from "../lib/sofi-adapter.ts";
+import { runSofiPipeline, type SofiPipelineInput } from "../lib/sofi-pipeline.ts";
 import type { SofiPipelineInput } from "../lib/sofi-pipeline.ts";
+import { getClarificationQuestions } from "../lib/catalog-data.ts";
 
 const SESSION_A = "11111111-1111-4111-8111-111111111111";
 const SESSION_B = "22222222-2222-4222-8222-222222222222";
@@ -33,6 +35,7 @@ type SessionFixture = {
   grade: number | null;
   municipality?: string | null;
   diagnostic?: Array<Record<string, unknown>>;
+  attempts?: Record<string, Array<Record<string, unknown>>>;
   clarifications?: Array<Record<string, unknown>>;
 };
 
@@ -51,6 +54,12 @@ function createHarness(sessions: Record<string, SessionFixture>, options: { empt
     const sessionId = String(params[0] ?? "");
     const session = sessions[sessionId];
     if (sql.includes("FROM diagnostics")) {
+      if (params.length === 2) {
+        assert.match(sql, /d\.session_id = \$1/);
+        assert.match(sql, /d\.id = \$2/);
+        const answers = session?.attempts?.[String(params[1])];
+        return answers ? result([{id: String(params[1]), answers}]) : result([]);
+      }
       if (!session?.diagnostic) return result([]);
       return result([{ id: `diagnostic-${sessionId}`, answers: session.diagnostic }]);
     }
@@ -145,7 +154,7 @@ function createHarness(sessions: Record<string, SessionFixture>, options: { empt
 function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
   const grade = input.prepared.student.school_grade;
   const tier = input.prepared.tier;
-  if (grade === 3) {
+  if (grade <= 5) {
     return {
       status: "ok",
       summary: "Есть интерес к энергии.",
@@ -165,7 +174,7 @@ function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
       generation: {
         mode: "llm",
         tier,
-        promptVersion: "nav-1-4@1.0.2",
+        promptVersion: "nav-1-5@1.0.0",
         catalogVersion: "hybrid_v2",
         configVersion: "age-1",
         attempts: 1,
@@ -195,7 +204,7 @@ function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
       },
     };
   }
-  if (grade === 7) {
+  if (grade === 6 || grade === 7) {
     return {
       status: "ok",
       summary: "Интерес к алгоритмам.",
@@ -215,7 +224,7 @@ function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
       generation: {
         mode: "llm",
         tier,
-        promptVersion: "nav-5-8@1.0.2",
+        promptVersion: "nav-6-8@1.0.0",
         catalogVersion: "hybrid_v2",
         configVersion: "age-1",
         attempts: 1,
@@ -273,7 +282,7 @@ function pipelineResult(input: SofiPipelineInput): SofiModuleResult {
     generation: {
       mode: "llm",
       tier,
-      promptVersion: "nav-5-8@1.0.2",
+      promptVersion: "nav-6-8@1.0.0",
       catalogVersion: "hybrid_v2",
       configVersion: "age-1",
       attempts: 1,
@@ -304,7 +313,7 @@ test("missing school grade returns 409 and does not call the model", async () =>
   assert.equal(harness.inserts.length, 0);
 });
 
-test("grades 1-4 save interest tags without professions or colleges", async () => {
+test("grades 1–5 save interest tags without professions or colleges", async () => {
   const harness = createHarness({
     [SESSION_A]: {
       grade: 3,
@@ -329,9 +338,7 @@ test("grades 1-4 save interest tags without professions or colleges", async () =
     why: "Тебе интересны машины и свет.",
   }]);
   const options = outcome.body.nextStepOptions as Array<{ available: boolean; title?: string }>;
-  assert.equal(options.length, 3);
-  assert.equal(options.every((item) => item.available === false), true);
-  assert.equal(options.some((item) => item.title), false);
+  assert.deepEqual(options, []);
   assert.equal(
     harness.calls.some((call) => call.sql.includes("FROM education_programs")),
     false
@@ -345,7 +352,7 @@ test("grades 1-4 save interest tags without professions or colleges", async () =
   assert.equal(harness.pipelineInput()?.prepared.normalizedAnswers[0]?.original, false);
 });
 
-test("grades 5-8 map prof_004 to the energy engineer and keep original answers", async () => {
+test("grades 6–8 map prof_004 to the energy engineer and keep original answers", async () => {
   const custom = { values: ["data", "Другое"], customText: "свой текст" };
   const harness = createHarness({
     [SESSION_A]: {
@@ -423,17 +430,17 @@ test("grades 9-11 keep unmapped hypotheses in payload and ignore string trial id
   assert.equal(options.find((item) => item.type === "college")?.available, true);
 });
 
-test("grades 3, 7 and 10 save and reread age-specific nextStepOptions", async () => {
+test("grades 5, 6 and 10 save and reread age-specific nextStepOptions", async () => {
   const cases = [
     {
-      grade: 3,
+      grade: 5,
       expectProgramsQuery: false,
       expectHypotheses: 0,
       expectTrials: 0,
       collegeAvailable: false,
     },
     {
-      grade: 7,
+      grade: 6,
       expectProgramsQuery: false,
       expectHypotheses: 1,
       expectTrials: 1,
@@ -478,7 +485,7 @@ test("grades 3, 7 and 10 save and reread age-specific nextStepOptions", async ()
       item.expectTrials,
       `grade ${item.grade} trials`
     );
-    if (item.grade === 7) {
+    if (item.grade === 6) {
       const hypotheses = outcome.body.hypotheses as Array<{ professionId: string }>;
       assert.equal(hypotheses[0]?.professionId, ENERGY_ID);
       assert.deepEqual(outcome.body.interestTags, [{
@@ -495,9 +502,9 @@ test("grades 3, 7 and 10 save and reread age-specific nextStepOptions", async ()
       title?: string;
       id?: string;
     }>;
-    assert.deepEqual(options.map((option) => option.type), ["club", "college", "online_course"]);
+    assert.deepEqual(options.map((option) => option.type), item.collegeAvailable ? ["club", "college", "online_course"] : []);
     const college = options.find((option) => option.type === "college");
-    assert.equal(college?.available, item.collegeAvailable, `grade ${item.grade} college`);
+    assert.equal(college?.available ?? false, item.collegeAvailable, `grade ${item.grade} college`);
     if (!item.collegeAvailable) {
       assert.equal(options.every((option) => option.available === false && !option.title && !option.id), true);
       assert.equal(JSON.stringify(options).includes("Колледж"), false);
@@ -771,4 +778,99 @@ test("an empty professions table uses freeze ids and does not return 503", async
   assert.equal(hypotheses.length, 1);
   assert.equal(hypotheses[0].professionId, "prof_004");
   assert.equal(JSON.stringify(outcome.body).includes(ENERGY_ID), false);
+});
+
+test("an individual LLM explanation survives postprocess, API mapping and persistence", async () => {
+  const why = "Если тебе интересно разбирать механизмы, попробуй разобраться, как движение передаётся между деталями машины.";
+  const harness = createHarness({ [SESSION_A]: { grade:8, municipality:"Екатеринбург",
+    diagnostic:[{questionId:"future_direction", answer:"Инженер-механик, проектировать механизмы и чертежи"},
+      {questionId:"tasks", answer:"Ремонтировать станки и проверять работу оборудования"}] } },
+    { emptyProfessions:true });
+  harness.deps.pipeline = (input) => runSofiPipeline(input, { client:{
+    async chat(messages) {
+      const context = JSON.parse(messages[1].content);
+      const candidate = context.candidates.find((item: { profession_id: string }) => item.profession_id === "prof_001");
+      assert.ok(candidate?.evidence_refs?.length);
+      return { latencyMs:1, text:JSON.stringify({
+        schema_version:"1.0.0", status:"ok", summary:"Тебе интересно разбираться в устройстве машин и проверять свои идеи на практике.",
+        industries:[], next_step:"Рассмотри схему простого механизма.", warnings:[],
+        hypotheses:[{ profession_id:candidate.profession_id, industry_id:candidate.industry_id,
+          why, evidence_refs:[candidate.evidence_refs[0]], activity_links:[], match_strength:"moderate",
+          what_to_try:"Проследи движение деталей на чертеже.", trial_ids:[] }],
+      }) };
+    },
+  } });
+  const outcome = await executeGenerate({sessionId:SESSION_A, body:{}, deps:harness.deps});
+  assert.equal(outcome.ok, true);
+  if (!outcome.ok) return;
+  const hypotheses = outcome.body.hypotheses as Array<{ reason: string }>;
+  assert.equal(hypotheses[0]?.reason, why);
+  assert.ok(harness.inserts.flat().some((value) => JSON.stringify(value)?.includes(why)));
+});
+
+test("elementary mapping preserves valid LLM wording for supported directions", async () => {
+  const { prepareSofiInput } = await import("../lib/sofi-adapter.ts");
+  const prepared = prepareSofiInput({
+    profile:{ schoolGrade:3, municipality:"Екатеринбург" },
+    diagnosticAnswers:[
+      { questionId:"elementary_q2_free_time", answer:"Ухаживать за животными" },
+      { questionId:"elementary_q4_curious", answer:"О животных и природе" },
+    ],
+  });
+  const why = "Тебе может понравиться наблюдать за животными в природе.";
+  const result = await runSofiPipeline({ prepared, professions:[] }, { client:{
+    async chat() {
+      return { latencyMs:1, text:JSON.stringify({
+        schema_version:"1.0.0", status:"ok", summary:"Тебе интересно узнавать о животных.",
+        interest_tags:[{ industry_id:"ind_015", tag:"Животные", why, evidence_refs:["A1"] }],
+        activity_ids:[], next_step:"Поделись своим наблюдением со взрослым.", warnings:[],
+      }) };
+    },
+  } });
+  assert.equal(result.generation?.mode, "llm");
+  assert.deepEqual(result.hypotheses, []);
+  assert.ok(result.interest_tags?.some((item) => (item as { why: string }).why === why));
+});
+
+test("diagnostic plus six stored clarifications still generate", async () => {
+  const questions = getClarificationQuestions();
+  assert.equal(questions.length >= 6, true);
+  const clarifications = questions.slice(0, 6).map((question) => ({
+    questionId: question.question_id,
+    answer: question.options[0]?.value ?? "no_constraints",
+  }));
+  const harness = createHarness({
+    [SESSION_A]: {
+      grade: 10,
+      municipality: "Екатеринбург",
+      diagnostic: [{ questionId: "q1", answer: "техника", questionnaire: "Билет в будущее (10 класс)" }],
+      clarifications,
+    },
+  });
+  const outcome = await executeGenerate({ sessionId: SESSION_A, body: {}, deps: harness.deps });
+  assert.equal(outcome.ok, true);
+  if (!outcome.ok) return;
+  assert.equal(outcome.status, 201);
+  const input = harness.pipelineInput();
+  assert.equal((input?.prepared.normalizedAnswers.length ?? 0) >= 1, true);
+});
+
+
+test("explicit diagnostic attempt is selected only inside its owning session", async () => {
+  const first = "11111111-aaaa-4111-8111-111111111111";
+  const foreign = "22222222-bbbb-4222-8222-222222222222";
+  const harness = createHarness({
+    [SESSION_A]: {grade:7, diagnostic:[{questionId:"future_direction",answer:"newer attempt"}], attempts:{
+      [first]:[{questionId:"future_direction",answer:"older attempt"}],
+    }},
+    [SESSION_B]: {grade:9, attempts:{[foreign]:[{questionId:"future_direction",answer:"foreign"}]}},
+  });
+  const denied = await executeGenerate({sessionId:SESSION_A, body:{diagnosticId:foreign}, deps:harness.deps});
+  assert.equal(denied.ok,false);
+  if (!denied.ok) assert.equal(denied.status,409);
+  assert.equal(harness.pipelineCalls(),0);
+  const own = await executeGenerate({sessionId:SESSION_A,body:{diagnosticId:first},deps:harness.deps});
+  assert.equal(own.ok,true);
+  assert.equal(harness.pipelineCalls(),1);
+  assert.ok(harness.calls.some(call=>call.sql.includes("FROM clarifications") && call.params[0]===SESSION_A && call.params[1]===first));
 });

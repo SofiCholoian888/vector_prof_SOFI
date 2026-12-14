@@ -1,0 +1,52 @@
+name: OOD joint isolated stand
+on:
+  pull_request:
+    paths:
+      - 'backend/tests/ood-joint-stand.integration.test.ts'
+      - '.github/workflows/ood-joint-stand.yml'
+      - 'backend/lib/assistant-*.ts'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  joint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: vector_prof_clean_20261125
+          POSTGRES_USER: generation_stand
+          POSTGRES_PASSWORD: generation_stand_local_only
+        ports:
+          - '55432:5432'
+        options: >-
+          --health-cmd "pg_isready -U generation_stand -d vector_prof_clean_20261125"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      GENERATION_STAND: isolated
+      GENERATION_STAND_DATABASE_URL: postgresql://generation_stand:generation_stand_local_only@127.0.0.1:55432/vector_prof_clean_20261125
+      ASSISTANT_OOD_URL: http://127.0.0.1:8090/classify
+      ASSISTANT_OOD_TOKEN: isolated-stand-ood-token-not-a-secret
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci --prefix backend
+      - run: python -m pip install -r ml/ood/research/requirements.txt
+      - name: Run real local classifier and joint workload
+        run: |
+          python ml/ood/research/serve.py --artifact ml/ood/research/mixed/results --host 127.0.0.1 --port 8090 >/tmp/ood-stand.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8090/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8090/health
+          cd backend
+          node --experimental-strip-types --import ./tests/register-app-alias.mjs --test tests/ood-joint-stand.integration.test.ts

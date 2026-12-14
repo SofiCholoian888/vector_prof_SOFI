@@ -1,0 +1,14 @@
+{
+  "accepted": true,
+  "catalogVersion": "data_freeze_1_json_v1",
+  "indexVersion": "data_freeze_1_json_v1",
+  "model": "EmbeddingsGigaR",
+  "dimensions": 2560,
+  "catalogProfessions": 152,
+  "overlappingProfessionIds": 152,
+  "missingProfessionIds": [],
+  "extraProfessionIds": [],
+  "expectedChunks": 168,
+  "indexEntries": 168,
+  "problems": []
+}

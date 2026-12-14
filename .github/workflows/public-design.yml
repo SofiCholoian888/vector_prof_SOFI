@@ -1,0 +1,31 @@
+name: Public design baseline
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'tests/public-design-smoke.mjs'
+      - '.github/workflows/public-design.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-design:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: node tests/public-design-smoke.mjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: public-design-baseline
+          path: test-results/public-design
+          if-no-files-found: warn

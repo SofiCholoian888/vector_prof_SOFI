@@ -46,7 +46,7 @@ function fetchFor(handler: (url: string, init?: RequestInit) => { status: number
 }
 
 test("creating and rereading a route keeps stages and catalog ids on the owning session", async () => {
-  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION);
+  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION, OWN);
   const browser = storage({ "X-Session-ID": OWN, [ownKey]: JSON.stringify({ completed: [0], saved: ["program:prog_024", "trial_011"], pending: true, stamp: 1 }) });
   let server: { version: number; completed: number[]; saved: string[] } | null = null;
   const { calls, fetchImpl } = fetchFor(async (url, init) => {
@@ -94,7 +94,7 @@ test("creating and rereading a route keeps stages and catalog ids on the owning 
 });
 
 test("a stale local version does not replace the newer server route", async () => {
-  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION);
+  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION, OWN);
   const browser = storage({
     "X-Session-ID": OWN,
     [ownKey]: JSON.stringify({ completed: [1], saved: [], version: 1, pending: true, stamp: 2 }),
@@ -140,7 +140,7 @@ test("a stale local version does not replace the newer server route", async () =
 });
 
 test("the same route progress adopts the server version and the server copy can be kept", async () => {
-  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION);
+  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION, OWN);
   const browser = storage({
     "X-Session-ID": OWN,
     [ownKey]: JSON.stringify({ completed: [1], saved: ["trial_011"], version: 1, pending: true, stamp: 1 }),
@@ -177,13 +177,13 @@ test("the same route progress adopts the server version and the server copy can 
   const kept = adoptStoredServerRoute({ storage: browser, storageKey: ownKey, professionKey: PROFESSION });
   assert.deepEqual(kept.completed, [1]);
   assert.equal(kept.remote, null);
-  assert.equal(JSON.parse(browser.getItem(ownKey.replace("vector-route-v2-", "vector-route-v2-legacy-")) ?? "{}").completed[0], 2);
+  assert.equal(JSON.parse(browser.getItem(legacyRouteStorageKey(ownKey)) ?? "{}").completed[0], 2);
 });
 
 test("demo students and the own session keep separate routes", async () => {
-  const firstKey = routeStorageKey({ mode: "demo", studentId: 1 }, null);
-  const secondKey = routeStorageKey({ mode: "demo", studentId: 2 }, null);
-  const ownKey = routeStorageKey({ mode: "own" }, null);
+  const firstKey = routeStorageKey({ mode: "demo", studentId: 1 }, null, DEMO_ONE);
+  const secondKey = routeStorageKey({ mode: "demo", studentId: 2 }, null, DEMO_TWO);
+  const ownKey = routeStorageKey({ mode: "own" }, null, OWN);
   const browser = storage({
     "vector-session-demo-1": DEMO_ONE,
     "vector-session-demo-2": DEMO_TWO,
@@ -213,7 +213,7 @@ test("demo students and the own session keep separate routes", async () => {
 });
 
 test("reload, an unavailable API, and an old local route keep the local copy", async () => {
-  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION);
+  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION, OWN);
   const legacy = JSON.stringify({ completed: [1], saved: ["program:prog_035"] });
   const browser = storage({ "X-Session-ID": OWN, [ownKey]: legacy });
   const down = fetchFor(() => { throw new Error("offline"); });
@@ -264,7 +264,7 @@ test("reload, an unavailable API, and an old local route keep the local copy", a
 });
 
 test("a different old route stays beside the newer server copy", async () => {
-  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION);
+  const ownKey = routeStorageKey({ mode: "own" }, PROFESSION, OWN);
   const legacy = JSON.stringify({ completed: [2], saved: ["program:prog_006"] });
   const browser = storage({ "X-Session-ID": OWN, [ownKey]: legacy });
   const { fetchImpl } = fetchFor(() => ({
@@ -296,7 +296,7 @@ test("catalog ids sync for every age band and an unknown id stays local", async 
     { grade: 10, profession: PROFESSION, saved: ["program:prog_024"] },
   ];
   for (const item of cases) {
-    const key = routeStorageKey({ mode: "own" }, item.profession);
+    const key = routeStorageKey({ mode: "own" }, item.profession, OWN);
     const browser = storage({
       "X-Session-ID": OWN,
       [key]: JSON.stringify({ completed: [0], saved: item.saved, pending: true, version: null, stamp: 1 }),
@@ -320,7 +320,7 @@ test("catalog ids sync for every age band and an unknown id stays local", async 
     assert.equal(restored.route.version, 1);
     assert.equal(remote.calls.some((call) => call.url.includes("generate")), false);
   }
-  const invalidKey = routeStorageKey({ mode: "own" }, PROFESSION);
+  const invalidKey = routeStorageKey({ mode: "own" }, PROFESSION, OWN);
   const browser = storage({
     "X-Session-ID": OWN,
     [invalidKey]: JSON.stringify({ completed: [1], saved: ["Свободный текст маршрута"], pending: true, stamp: 1 }),
@@ -343,4 +343,18 @@ test("freeze profession keys remain separate instead of collapsing to none", () 
  assert.equal(professionKeyFor("prof_152"),"prof_152");
  assert.notEqual(professionKeyFor("prof_001"),professionKeyFor("prof_152"));
  assert.equal(professionKeyFor(null),"none");
+});
+
+
+test("route drafts cannot be confused between different own sessions or renewed demo sessions", () => {
+  const a = routeStorageKey({ mode: "own" }, PROFESSION, OWN);
+  const b = routeStorageKey({ mode: "own" }, PROFESSION, DEMO_ONE);
+  const demo = routeStorageKey({ mode: "demo", studentId: 1 }, PROFESSION, DEMO_ONE);
+  const renewed = routeStorageKey({ mode: "demo", studentId: 1 }, PROFESSION, DEMO_TWO);
+  const old = "vector-route-v2-own-" + PROFESSION;
+  const browser = storage({[a]: JSON.stringify({saved:["trial_011"]}), [old]: JSON.stringify({saved:["trial_024"]})});
+  assert.notEqual(a,b); assert.notEqual(demo,renewed);
+  assert.notEqual(a,old);
+  assert.equal(browser.getItem(b),null);
+  assert.ok(browser.getItem(old), "legacy data remains untouched");
 });

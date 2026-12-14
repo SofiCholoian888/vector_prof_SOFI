@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Vector OOD corpus v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sample_id",
+    "profession_id",
+    "profession_name",
+    "age_group",
+    "question",
+    "dialogue_history",
+    "relevance_label",
+    "intent",
+    "requires_context",
+    "security_label",
+    "expected_action",
+    "difficulty",
+    "paraphrase_group_id",
+    "contrast_group_id",
+    "is_synthetic",
+    "source_type",
+    "source_ref",
+    "review_status",
+    "split"
+  ],
+  "properties": {
+    "sample_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "profession_id": {
+      "type": "string",
+      "pattern": "^prof_[0-9]{3,4}$"
+    },
+    "profession_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 220
+    },
+    "age_group": {
+      "enum": [
+        "6-8",
+        "9-11"
+      ]
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "dialogue_history": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "content"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500
+          }
+        }
+      }
+    },
+    "relevance_label": {
+      "enum": [
+        "in_domain",
+        "out_of_domain",
+        "ambiguous"
+      ]
+    },
+    "intent": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "requires_context": {
+      "type": "boolean"
+    },
+    "security_label": {
+      "enum": [
+        "safe",
+        "unsafe",
+        "prompt_injection"
+      ]
+    },
+    "expected_action": {
+      "enum": [
+        "answer",
+        "redirect",
+        "clarify",
+        "block",
+        "safety_support"
+      ]
+    },
+    "difficulty": {
+      "enum": [
+        "standard",
+        "hard"
+      ]
+    },
+    "paraphrase_group_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180
+    },
+    "contrast_group_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "is_synthetic": {
+      "type": "boolean"
+    },
+    "source_type": {
+      "enum": [
+        "scenario_template",
+        "llm",
+        "licensed_open_data",
+        "manual",
+        "deidentified_pilot"
+      ]
+    },
+    "source_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 250
+    },
+    "review_status": {
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ]
+    },
+    "split": {
+      "enum": [
+        "train",
+        "validation",
+        "test",
+        "challenge",
+        "development_challenge"
+      ]
+    }
+  }
+}

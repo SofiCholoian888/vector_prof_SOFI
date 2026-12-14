@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-30",
+  "baseCommit": "e5adb9a2518e403ecc411474ba2aac6fa7169f72",
+  "contract": {
+    "id": "urn:vector:bvb:import:review-v2:2026-11-27",
+    "status": "draft"
+  },
+  "prompt": "bvb-interpretation@1.0.2",
+  "chatModel": "GigaChat-3-Lightning",
+  "embeddingModel": "EmbeddingsGigaR",
+  "inputFixture": "tests/fixtures/bvb/golden-imports.json",
+  "live": true,
+  "semanticVariants": [
+    "B5"
+  ],
+  "semanticTrials": 12,
+  "ablationMode": "lexical + retrieval_only",
+  "ablationTrials": 54,
+  "sha256": {
+    "data/contracts/bvb-import-review-v2.json": "8c7d1ad37f28d947d8bc4ef165a83686f2ee01452ff8656d6b7cd570ff63abb3",
+    "prompts/bvb-interpretation/1.0.2.md": "f0b07c58fe6ab0a3d2fab989377a5dfc4d886b4a54a5a551c30357bb443b8203",
+    "tests/fixtures/bvb/golden-imports.json": "3be48dc098c4b88f3fdc2593d516390f74773315bd5fccf4e14a1d5505eda0e8",
+    "tests/fixtures/bvb/profiles.ts": "562a4f91a941281521b24c240b201d9c48e54c3487a0d35f20b0eb74bf42cbfb",
+    "data/catalog.index.json": "19dfa927f70d84eeb6b042e3d793ea45cb80d6ae6864957c286640b0e620d706"
+  }
+}

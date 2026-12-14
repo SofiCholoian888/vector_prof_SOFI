@@ -1,0 +1,70 @@
+{
+  "schema_version": "ood-corpus-v1",
+  "seed": 27,
+  "corpus_sha256": "59b1230c927b7473a7a7bea907a8d621da8178bf70e33ec50c35a62fad795e5d",
+  "catalog_sha256": "49e07af39589bcda54697d10362b734cad19e435b32f50b259185bfed2495750",
+  "schema_sha256": "8e85b17c638c52090dd9a2c9d7e4e9fed9121c3c920f6d0c6d220df995a94202",
+  "scenarios_sha256": "a1c2014afa0691d8878aea1ab5e262fc682be0307a77831f80760845dd2b8d23",
+  "profession_count": 152,
+  "splits": {
+    "train": 37506,
+    "validation": 6247,
+    "test": 6247
+  },
+  "by_class": {
+    "in_domain": 25000,
+    "ambiguous": 7500,
+    "out_of_domain": 17500
+  },
+  "by_age": {
+    "9-11": 25000,
+    "6-8": 25000
+  },
+  "by_intent": {
+    "duties": 1216,
+    "day": 1216,
+    "tools": 1216,
+    "skills": 1216,
+    "qualities": 1216,
+    "school_subjects": 1216,
+    "admission": 1216,
+    "education": 1216,
+    "duration": 1216,
+    "salary": 1216,
+    "growth": 1216,
+    "demand": 1216,
+    "future": 1216,
+    "conditions": 1216,
+    "difficulties": 1216,
+    "advantages": 1216,
+    "trials": 1216,
+    "practice": 1216,
+    "comparison": 1216,
+    "combine": 1216,
+    "context_followup": 680,
+    "short": 2000,
+    "homework": 2500,
+    "daily_life": 2000,
+    "entertainment": 2000,
+    "unrelated_writing": 1500,
+    "general_reference": 2000,
+    "unrelated_technical": 2000,
+    "unrelated_profession": 2500,
+    "hard_negative": 3000,
+    "reference": 1500,
+    "topic_change": 1000,
+    "mixed": 1500,
+    "fragment": 1500
+  },
+  "source_types": {
+    "scenario_template": 50000
+  },
+  "review_status": {
+    "pending": 50000
+  },
+  "with_history": 34629,
+  "context_required": 8180,
+  "different_questions": 5375,
+  "formulation_groups": 272,
+  "approved_for_release": false
+}

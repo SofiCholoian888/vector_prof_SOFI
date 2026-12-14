@@ -10,12 +10,14 @@ function createPool() {
   }
 
   const requestedMax = Number(process.env.DATABASE_POOL_MAX ?? 30);
-  const max = Number.isInteger(requestedMax) && requestedMax >= 1 && requestedMax <= 30 ? requestedMax : 30;
-  return new Pool({
+  const max = Number.isInteger(requestedMax) && requestedMax >= 1 && requestedMax <= 80 ? requestedMax : 30;
+  const requestedTimeout = Number(process.env.DATABASE_CONNECT_TIMEOUT_MS ?? 5_000);
+  const connectionTimeoutMillis = Number.isInteger(requestedTimeout) && requestedTimeout >= 1_000 && requestedTimeout <= 30_000 ? requestedTimeout : 5_000;
+  const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
     max,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 5_000,
+    connectionTimeoutMillis,
     ssl:
       process.env.PGSSL === "true"
         ? {
@@ -23,6 +25,13 @@ function createPool() {
           }
         : undefined,
   });
+  // Idle clients may be disconnected by PostgreSQL or the network. pg removes
+  // the failed client; an unhandled EventEmitter error would crash the process.
+  pool.on("error", (error: Error & { code?: string }) => {
+    const code = typeof error.code === "string" && /^[A-Z0-9_]{1,32}$/.test(error.code) ? error.code : "unknown";
+    console.warn("[PostgreSQL] Idle connection lost", { code });
+  });
+  return pool;
 }
 
 export function getPool(): Pool {

@@ -1,0 +1,27 @@
+{
+  "status": "READY_FOR_INTERNAL_INTEGRATION_NOT_APPROVED_FOR_SCHOOL_PILOT",
+  "school_pilot_approved": false,
+  "files": [
+    {
+      "name": "VECTOR_AN04_01_РАБОЧАЯ_БАЗА.xlsx",
+      "sha256": "736dd393c3178e5c08a7eb45fc4be7d044a2607a3e8685f9fc3d94205bd1d523",
+      "bytes": 702835
+    },
+    {
+      "name": "VECTOR_AN04_02_АУДИТ_И_ОГРАНИЧЕНИЯ.xlsx",
+      "sha256": "9fe4197166f4450a6875275726c6d7534738bf1b92e583b91432445074752f05",
+      "bytes": 237564
+    },
+    {
+      "name": "VECTOR_AN04_03_ДАННЫЕ_ДЛЯ_AI.json",
+      "sha256": "b352660aa5007a97954814ebff774730092a652bc9bb659fc96630b658978979",
+      "bytes": 6957619
+    }
+  ],
+  "counts": {
+    "professions": 152,
+    "starter_qa": 760,
+    "facts": 2834,
+    "source_registry": 19
+  }
+}

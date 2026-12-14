@@ -1,0 +1,28 @@
+name: Corporate gateway URL contract
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Scan tracked text files for obsolete corporate URL
+        shell: bash
+        run: |
+          set +e
+          git grep -I -l -i -E 'litellmru[.]ds-hub-cf[.]ru/+v1'
+          result=$?
+          set -e
+          test "$result" -eq 1
+      - name: Test root endpoint routing without external credentials
+        run: node --experimental-strip-types --test backend/tests/gateway-env.test.ts backend/tests/fault-proxy.test.mjs
+      - name: Check Python benchmark syntax
+        run: python3 -m py_compile ml/ood/research/gateway_benchmark.py

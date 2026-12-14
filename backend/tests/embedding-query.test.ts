@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -152,7 +153,9 @@ test("Q09: semantic-запрос уходит в API с инструкцией",
     );
     assert.equal(result.mode, "semantic");
     const sent = stub.bodies.flatMap((body) => body.input);
-    assert.ok(sent.length > 0);
+    assert.equal(stub.bodies.length, 1);
+    assert.equal(sent.length, 2, "the thematic and general queries share vectors for the same two answers");
+    assert.equal(new Set(sent).size, sent.length);
     for (const text of sent) {
       assert.ok(text.startsWith("По ответу школьника"), text.slice(0, 60));
     }
@@ -232,6 +235,10 @@ test("Q15: mock-эмбеддинги запрещены в production", async ()
     () => assertNoMockEmbeddingsInProduction({ NODE_ENV: "production", USE_MOCK_EMBEDDINGS: "true" }),
     AiConfigError
   );
+  assert.throws(
+    () => assertNoMockEmbeddingsInProduction({ NODE_ENV: "development", RAILWAY_ENVIRONMENT_NAME: "Production", USE_MOCK_EMBEDDINGS: "true" }),
+    AiConfigError
+  );
   assertNoMockEmbeddingsInProduction({ NODE_ENV: "development", USE_MOCK_EMBEDDINGS: "true" });
   assertNoMockEmbeddingsInProduction({ NODE_ENV: "production", USE_MOCK_EMBEDDINGS: "false" });
 
@@ -244,10 +251,25 @@ test("Q15: mock-эмбеддинги запрещены в production", async ()
   });
   await withEnv({ NODE_ENV: "production", USE_MOCK_EMBEDDINGS: "true" }, async () => {
     await assert.rejects(() => runSofiPipeline({ prepared, professions: [] }), AiConfigError);
+    await assert.rejects(() => retrieve(dossierFor([])), AiConfigError);
   });
 });
 
 test("Q14: индекс не меняется за время эксперимента", () => {
   const shaNow = createHash("sha256").update(fs.readFileSync(indexPath)).digest("hex");
   assert.equal(shaNow, indexShaAtStart);
+});
+
+test("production startup rejects mock embeddings before starting Backend or Worker", () => {
+  const env = { ...process.env, NODE_ENV: "production", USE_MOCK_EMBEDDINGS: "true", DATABASE_URL: "" };
+  const entrypoints = [
+    ["scripts/ensure-embedding-index.mjs"],
+    ["--import", "./tests/register-app-alias.mjs", "scripts/generation-worker.ts"],
+  ];
+  for (const args of entrypoints) {
+    const result = spawnSync(process.execPath, ["--experimental-strip-types", ...args], { env, encoding: "utf8", timeout: 5000 });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /AiConfigError: USE_MOCK_EMBEDDINGS=true/);
+  }
 });

@@ -1,0 +1,205 @@
+{
+  "corpus_sha256": "59b1230c927b7473a7a7bea907a8d621da8178bf70e33ec50c35a62fad795e5d",
+  "augmented_train_rows": 2432,
+  "comparison": "Retrospective comparison. The test failure family was known before augmentation.",
+  "baseline": {
+    "test": {
+      "n": 6247,
+      "macro_f1": 0.9499166529947409,
+      "ood_recall": 0.8600182982616651,
+      "relevant_false_reject": 0.0,
+      "ood_false_admit": 0.13998170173833485,
+      "relevant_missed": 0.0,
+      "confusion_matrix": [
+        [
+          895,
+          41,
+          0
+        ],
+        [
+          0,
+          3125,
+          0
+        ],
+        [
+          0,
+          306,
+          1880
+        ]
+      ],
+      "label_order": [
+        "ambiguous",
+        "in_domain",
+        "out_of_domain"
+      ],
+      "contrast_pairs": 85,
+      "contrast_pair_accuracy": 1.0,
+      "by_class": {
+        "ambiguous": {
+          "precision": 1.0,
+          "recall": 0.9561965811965812,
+          "f1-score": 0.977607864554888,
+          "support": 936.0
+        },
+        "in_domain": {
+          "precision": 0.9000576036866359,
+          "recall": 1.0,
+          "f1-score": 0.9474003334849174,
+          "support": 3125.0
+        },
+        "out_of_domain": {
+          "precision": 1.0,
+          "recall": 0.8600182982616651,
+          "f1-score": 0.9247417609444171,
+          "support": 2186.0
+        },
+        "accuracy": 0.944453337602049,
+        "macro avg": {
+          "precision": 0.9666858678955453,
+          "recall": 0.9387382931527487,
+          "f1-score": 0.9499166529947409,
+          "support": 6247.0
+        },
+        "weighted avg": {
+          "precision": 0.9500048041493095,
+          "recall": 0.944453337602049,
+          "f1-score": 0.9439975176545922,
+          "support": 6247.0
+        }
+      }
+    },
+    "hard": {
+      "n": 375,
+      "macro_f1": 0.10612855007473841,
+      "ood_recall": 0.18933333333333333,
+      "relevant_false_reject": null,
+      "ood_false_admit": 0.8106666666666666,
+      "relevant_missed": null,
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          304,
+          71
+        ]
+      ],
+      "label_order": [
+        "ambiguous",
+        "in_domain",
+        "out_of_domain"
+      ],
+      "contrast_pairs": 0,
+      "contrast_pair_accuracy": null
+    }
+  },
+  "candidate": {
+    "validation": {
+      "n": 6247,
+      "macro_f1": 0.9964341340219859,
+      "ood_recall": 0.9972552607502287,
+      "relevant_false_reject": 0.0,
+      "ood_false_admit": 0.0027447392497712718,
+      "relevant_missed": 0.0,
+      "confusion_matrix": [
+        [
+          924,
+          12,
+          0
+        ],
+        [
+          0,
+          3125,
+          0
+        ],
+        [
+          0,
+          6,
+          2180
+        ]
+      ],
+      "label_order": [
+        "ambiguous",
+        "in_domain",
+        "out_of_domain"
+      ],
+      "contrast_pairs": 85,
+      "contrast_pair_accuracy": 1.0
+    },
+    "test": {
+      "n": 6247,
+      "macro_f1": 0.969015105800632,
+      "ood_recall": 0.9066788655077768,
+      "relevant_false_reject": 0.0,
+      "ood_false_admit": 0.09332113449222323,
+      "relevant_missed": 0.0,
+      "confusion_matrix": [
+        [
+          918,
+          18,
+          0
+        ],
+        [
+          0,
+          3125,
+          0
+        ],
+        [
+          0,
+          204,
+          1982
+        ]
+      ],
+      "label_order": [
+        "ambiguous",
+        "in_domain",
+        "out_of_domain"
+      ],
+      "contrast_pairs": 85,
+      "contrast_pair_accuracy": 1.0
+    },
+    "hard": {
+      "n": 375,
+      "macro_f1": 0.21129326047358835,
+      "ood_recall": 0.464,
+      "relevant_false_reject": null,
+      "ood_false_admit": 0.536,
+      "relevant_missed": null,
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          201,
+          174
+        ]
+      ],
+      "label_order": [
+        "ambiguous",
+        "in_domain",
+        "out_of_domain"
+      ],
+      "contrast_pairs": 0,
+      "contrast_pair_accuracy": null
+    },
+    "temperature": 0.35,
+    "threshold": 0.33
+  },
+  "accepted": false
+}

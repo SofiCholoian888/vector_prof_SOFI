@@ -176,8 +176,8 @@ test("public skill ids become catalog names", () => {
 });
 
 test("education programs stay limited to grades 9-11", () => {
-  assert.equal(programsVisibleForTier("1-4"), false);
-  assert.equal(programsVisibleForTier("5-8"), false);
+  assert.equal(programsVisibleForTier("1-5"), false);
+  assert.equal(programsVisibleForTier("6-8"), false);
   assert.equal(programsVisibleForTier("9-11"), true);
 });
 

@@ -1,0 +1,32 @@
+profile,variant,grade,input_hash,expected,retrieval_top1_old,retrieval_top1_new,retrieval_top20_jaccard,displayed_ids_old,displayed_ids_new
+mock-1,base,2,dd82fd75c524e5e02af48d22cbc0b1ca5d4ec93ba8ef85f63a4c4da6fe832282,,prof_130,prof_130,0.8181818181818182,,
+mock-2,base,4,6f0852ebfc6575dd840bd4c7d57d7a2e3962ebb39f12137beb969f0ce8c5bc04,,prof_011,prof_011,1.0,,
+mock-3,base,6,05d71ee25d6f1426f86206c530532b8af074e28e211acb8587c948b80dc19811,,prof_130,prof_130,1.0,prof_130 prof_128 prof_153 prof_129 prof_136,prof_130 prof_128 prof_153 prof_129 prof_136
+mock-4,base,6,256b232062b070646334472cbcf80448abd07e36bde32799701afe0b954112bd,,prof_011,prof_011,1.0,prof_011 prof_006 prof_138 prof_072 prof_007,prof_011 prof_006 prof_138 prof_072 prof_007
+mock-5,base,7,0ebc4ec5c6c3779a2bccfda64b33b3762e2b0e2d6be6482c5e5b03b27c3c1434,,prof_105,prof_105,1.0,prof_105 prof_062 prof_064 prof_151 prof_142,prof_105 prof_062 prof_064 prof_151 prof_142
+mock-6,base,7,99a5117d0cc13fee42d1d032bfb7b5e9b3e018178a81093b234dbaf789c84906,,prof_041,prof_041,1.0,prof_041 prof_001 prof_011 prof_068 prof_004,prof_041 prof_001 prof_011 prof_068 prof_004
+mock-7,base,8,c32e40cadad0f42bf58f12e6f5e164d587f8dc34f3570b9eb31c6ce798b446e2,,prof_128,prof_128,1.0,prof_128 prof_018 prof_143 prof_133 prof_129,prof_128 prof_018 prof_143 prof_133 prof_129
+mock-8,base,8,0ff6cd9b22649313407c266de852ec12c6bffacab58ac91032988c09c59bfe84,,prof_151,prof_151,0.9047619047619048,prof_151 prof_061 prof_150 prof_106 prof_062,prof_151 prof_061 prof_150 prof_106 prof_062
+mock-9,base,9,859729cb1c2dcb4759409f38f119c89eceb124d9cb7c6be7edaebad9149d7d84,,prof_011,prof_011,1.0,prof_011 prof_006 prof_001 prof_041 prof_072,prof_011 prof_006 prof_001 prof_041 prof_002
+mock-10,base,9,7c823251c4ba0d585cef30f6b9d54d86a84f9a1931026c0c1809ddfbd69e59b3,,prof_023,prof_023,1.0,prof_023 prof_025 prof_092 prof_152 prof_006,prof_023 prof_025 prof_092 prof_152 prof_006
+mock-11,base,9,51a02d5bb4953b9679e808adffb6ffe3d2c93b18b2d1d6b5f494151ce1f2cd15,,prof_128,prof_128,1.0,,
+mock-12,base,10,f2c71b75d672c918ff60c1a6bff4183136a8ad91131f865d54430ad92c1984d2,,prof_105,prof_105,0.9047619047619048,prof_105 prof_062 prof_142 prof_055 prof_086,prof_105 prof_062 prof_142 prof_055 prof_086
+mock-13,base,10,10034736e5ea063ac34b6d9bf353ce4018cb368ca9b4f0849404b5600525eca1,,prof_130,prof_130,0.9047619047619048,prof_130 prof_001 prof_002 prof_041 prof_011,prof_130 prof_001 prof_002 prof_011 prof_041
+mock-14,base,11,20d550279941c24f223cee3cb97ec30868bc79cc43548a08606f8c41f90a3085,,prof_133,prof_133,1.0,prof_133 prof_152 prof_017 prof_131 prof_130,prof_133 prof_152 prof_017 prof_131 prof_130
+mock-15,base,11,525a4d7c6008a19e85ee1b472122beaec4788adaa3d43e1d5326fe70e67dc573,,prof_011,prof_011,1.0,prof_011 prof_001 prof_002 prof_072 prof_041,prof_011 prof_001 prof_002 prof_072 prof_041
+probe-ind_001,base,9,484cfadfd028a56e2fec0b3144ab06e6a223a5e920ffbbfd3682adafa50f23cc,ind_001,prof_002,prof_002,1.0,,
+probe-ind_002,base,9,68771ae5f6bc4715b9d661d2d5f3822c1c9221b55902eeb488724ae9e2fbc2f5,ind_002,prof_032,prof_032,1.0,,
+probe-ind_003,base,9,bea04e74f2f12689d0f8b947549ea7fd03383afb498b70646aa6b15dcef5381e,ind_003,prof_006,prof_006,1.0,,
+probe-ind_004,base,9,61e99cb8a7755916be0de1c60c3c25bc600a7c4d27317779e127b312ea7082a1,ind_004,prof_012,prof_012,1.0,,
+probe-ind_005,base,9,10f0e5952fc7fb45faec0de58194529d02f1d3a184dce0d868d5f55e1a364240,ind_005,prof_018,prof_018,1.0,,prof_126
+probe-ind_006,base,9,c6c7bb1f1e873f545d66c68cb8126672178b473d3fe8c9db296556d530f69f16,ind_006,prof_078,prof_078,1.0,,
+probe-ind_007,base,9,cf428d3fe6c5a55d5a9655c29a06e453494c8549de290b0fc1b4cc144f840b8b,ind_007,prof_091,prof_091,1.0,,
+probe-ind_008,base,9,2842dfeb7448f6fe7b6d0c7552760051614a07899df8093d165e57e769fcd443,ind_008,prof_040,prof_040,1.0,,
+probe-ind_009,base,9,ae195b4ea1b12fddf80fe17865ed0c5d3f67b1a75c48dab17749d0021867cfe0,ind_009,prof_116,prof_116,1.0,,
+probe-ind_010,base,9,af134ae20015f6c05693fb9f8e79addb6244b1bf3f9d821934231f815508edae,ind_010,prof_024,prof_024,1.0,prof_023,
+probe-ind_011,base,9,011721905d983cbab1c059221a552b3d0f9a28870923cd2e2c42c5c46a476247,ind_011,prof_023,prof_023,1.0,,
+probe-ind_012,base,9,0d5c92a13345c65607eb2ee4951c7b75e669d37369906e09850fd1936975ee7e,ind_012,prof_021,prof_021,1.0,prof_109,prof_109
+probe-ind_013,base,9,a3f32c9dabc335306fa224bc5b67f381dde4833902637837ff1c2e8040e01143,ind_013,prof_133,prof_133,1.0,,
+probe-ind_014,base,9,c4b32411fd82276e63e2b106b6114f4fff865f161119b0ef5bf0d8f04531fc36,ind_014,prof_049,prof_049,0.9047619047619048,,
+probe-ind_015,base,9,2d429c5beac18664d66a1518d32470e41d0a69b9b50fbd8b0a38072bf1ce0c13,ind_015,prof_150,prof_150,1.0,,
+probe-ind_016,base,9,b7ddd1c593337e1384427e9e3ef0ed6e0bc65d468cc957cda3bd190678cc84a0,ind_016,prof_151,prof_151,1.0,,

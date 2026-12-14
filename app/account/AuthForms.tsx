@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useEffect, useId, useRef, useState } from "react";
+import { imageSize } from "@/lib/image-sizes";
 import {
   PASSWORD_MIN,
   accountErrorMessage,
   forgotPassword,
   isAccountApiError,
   isEmail,
+  confirmLoginCode,
   login,
   register,
+  requestLoginCode,
   resendVerification,
   resetPassword,
   validatePassword,
@@ -17,6 +21,11 @@ import {
 } from "@/lib/auth-api";
 
 export type AuthMode = "login" | "register" | "forgot";
+const authTabs: { id: AuthMode; label: string }[] = [
+  { id: "login", label: "Вход" },
+  { id: "register", label: "Регистрация" },
+  { id: "forgot", label: "Забыл пароль" },
+];
 
 type Props = {
   initialMode?: AuthMode;
@@ -84,16 +93,19 @@ export function AuthPanel({
   onClose,
   onOpenVerify,
 }: Props) {
+  const panelId = useId();
+  const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [blocked, setBlocked] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [forgotStep, setForgotStep] = useState<"request" | "reset">("request");
   const [resetCode, setResetCode] = useState("");
+  const [loginCode, setLoginCode] = useState("");
+  const [loginByCode, setLoginByCode] = useState(false);
 
   useEffect(() => {
     setMode(initialMode);
@@ -109,9 +121,11 @@ export function AuthPanel({
     setMode(next);
     setError("");
     setNotice("");
-    setBlocked(false);
     setPassword("");
+    setShowPassword(false);
     setResetCode("");
+    setLoginCode("");
+    setLoginByCode(false);
     setForgotStep("request");
   }
 
@@ -138,10 +152,44 @@ export function AuthPanel({
       const result = await login({ email, password });
       onAuthenticated(result.user);
     } catch (caught) {
-      const apiError = isAccountApiError(caught) ? caught : null;
-      if (apiError?.code === "registration_not_configured" || apiError?.code === "feature_disabled") {
-        setBlocked(true);
-      }
+      setError(accountErrorMessage(caught, "Не удалось войти. Попробуй ещё раз позже."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitLoginCodeRequest() {
+    if (busy) return;
+    setError("");
+    setNotice("");
+    if (!isEmail(email)) {
+      setError("Введи email в формате name@example.ru.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await requestLoginCode({ email });
+      setLoginByCode(true);
+      setNotice("Если код отправлен, он придёт на почту. Проверь также папку «Спам».");
+    } catch (caught) {
+      setError(accountErrorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitLoginCode() {
+    if (busy) return;
+    setError("");
+    if (!isEmail(email) || !loginCode.trim()) {
+      setError("Введи email и код из письма.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await confirmLoginCode({ email, code: loginCode });
+      onAuthenticated(result.user);
+    } catch (caught) {
       setError(accountErrorMessage(caught));
     } finally {
       setBusy(false);
@@ -167,14 +215,9 @@ export function AuthPanel({
       onRegistered?.(email);
       // The backend answers registration with an account-existence-neutral
       // message, so nothing here may claim that a new account was created.
-      setNotice(
-        "Запрос принят. Если регистрация сейчас включена на сервере, на этот адрес придёт код подтверждения — проверь входящие и папку «Спам»."
-      );
+      setNotice("Проверь почту. Для подтверждения понадобится код из письма.");
     } catch (caught) {
-      if (isAccountApiError(caught) && (caught.code === "registration_not_configured" || caught.code === "feature_disabled")) {
-        setBlocked(true);
-      }
-      setError(accountErrorMessage(caught));
+      setError(accountErrorMessage(caught, "Не удалось создать аккаунт. Попробуй ещё раз позже."));
     } finally {
       setBusy(false);
     }
@@ -223,7 +266,7 @@ export function AuthPanel({
     setBusy(true);
     try {
       await resetPassword({ email, code: resetCode, password });
-      setNotice("Пароль изменён, прежние сессии на других устройствах завершены. Теперь войди с новым паролем.");
+      setNotice("Пароль изменён. Войди с новым паролем.");
       setPassword("");
       setResetCode("");
       setForgotStep("request");
@@ -237,9 +280,9 @@ export function AuthPanel({
 
   return (
     <section className="account-auth" aria-labelledby="account-auth-title">
-      <div className="account-auth-art" aria-hidden="true">
-        <img src="/assets/mascots/snegurochka/snegurochka_lie_laptop.png" alt="" />
-        <img src="/assets/mascots/leshii/leshii_wave_left.png" alt="" />
+      <div className="account-auth-art">
+        <div className="account-art-pair" aria-hidden="true"><Image src="/assets/mascots/snegurochka/snegurochka_lie_laptop.png" alt="" {...imageSize("/assets/mascots/snegurochka/snegurochka_lie_laptop.png")} sizes="215px" />
+        <Image src="/assets/mascots/leshii/leshii_wave_left.png" alt="" {...imageSize("/assets/mascots/leshii/leshii_wave_left.png")} sizes="215px" /></div>
       </div>
       <div className="account-auth-body">
         {onClose && (
@@ -247,49 +290,39 @@ export function AuthPanel({
             ✕
           </button>
         )}
-        <span className="eyebrow">ЛИЧНЫЙ КАБИНЕТ · ВЕКТОР</span>
         <h1 id="account-auth-title">
           {mode === "login" ? "Вход в аккаунт" : mode === "register" ? "Создать аккаунт" : "Восстановление доступа"}
         </h1>
-        <p className="account-auth-lead">
-          {mode === "login"
-            ? "Войди, чтобы вернуться к своим диагностикам, рекомендациям и маршруту с любого устройства."
-            : mode === "register"
-              ? "Аккаунт сохраняет результаты диагностики. Без входа анонимная сессия живёт 7 дней."
-              : "Пришлём одноразовый код на почту. Он действует ограниченное время."}
-        </p>
-
         {reason && mode === "login" && <div className="account-hint">{reason}</div>}
 
-        <div className="account-tabs" role="tablist" aria-label="Способ входа">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "login"}
-            className={mode === "login" ? "active" : ""}
-            onClick={() => switchMode("login")}
-          >
-            Вход
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "register"}
-            className={mode === "register" ? "active" : ""}
-            onClick={() => switchMode("register")}
-          >
-            Регистрация
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "forgot"}
-            className={mode === "forgot" ? "active" : ""}
-            onClick={() => switchMode("forgot")}
-          >
-            Забыл пароль
-          </button>
+        <div className="account-tabs" role="tablist" aria-label="Способ входа" onKeyDown={event => {
+          const current = authTabs.findIndex(tab => tab.id === mode);
+          const next = event.key === "ArrowLeft" ? (current + authTabs.length - 1) % authTabs.length
+            : event.key === "ArrowRight" ? (current + 1) % authTabs.length
+            : event.key === "Home" ? 0 : event.key === "End" ? authTabs.length - 1 : -1;
+          if (next < 0) return;
+          event.preventDefault();
+          switchMode(authTabs[next].id);
+          tabButtons.current[next]?.focus();
+        }}>
+          {authTabs.map(({ id, label }, index) => (
+            <button
+              key={id}
+              ref={node => { tabButtons.current[index] = node; }}
+              id={`${panelId}-${id}`}
+              type="button"
+              role="tab"
+              aria-controls={panelId}
+              aria-selected={mode === id}
+              tabIndex={mode === id ? 0 : -1}
+              className={mode === id ? "active" : ""}
+              onClick={() => switchMode(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
+        <div role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${mode}`}>
 
         {mode === "login" && (
           <form onSubmit={submitLogin} noValidate>
@@ -304,8 +337,8 @@ export function AuthPanel({
               inputMode="email"
               disabled={busy}
             />
-            <label className="account-field" htmlFor="account-login-password">
-              <span>Пароль</span>
+            <div className="account-field">
+              <label htmlFor="account-login-password">Пароль</label>
               <span className="account-field-row">
                 <input
                   id="account-login-password"
@@ -313,7 +346,7 @@ export function AuthPanel({
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="current-password"
-                  placeholder={`Не короче ${PASSWORD_MIN} символов`}
+                  placeholder="Введи пароль"
                   disabled={busy}
                   required
                 />
@@ -326,7 +359,7 @@ export function AuthPanel({
                   {showPassword ? "Скрыть" : "Показать"}
                 </button>
               </span>
-            </label>
+            </div>
             <div className="account-auth-actions">
               <button type="submit" className="pill primary" disabled={busy}>
                 {busy ? "Проверяем…" : "Войти"}
@@ -334,7 +367,28 @@ export function AuthPanel({
               <button type="button" className="account-link-quiet" onClick={() => switchMode("forgot")}>
                 Забыл пароль
               </button>
+              <button type="button" className="account-link-quiet" onClick={submitLoginCodeRequest} disabled={busy}>
+                Получить код на почту
+              </button>
             </div>
+            {loginByCode && (
+              <div className="account-auth-actions">
+                <Field
+                  id="account-login-code"
+                  label="Код из письма"
+                  type="text"
+                  value={loginCode}
+                  onChange={setLoginCode}
+                  autoComplete="one-time-code"
+                  placeholder="6 цифр"
+                  inputMode="numeric"
+                  disabled={busy}
+                />
+                <button type="button" className="pill primary" onClick={submitLoginCode} disabled={busy}>
+                  {busy ? "Проверяем…" : "Войти по коду"}
+                </button>
+              </div>
+            )}
           </form>
         )}
 
@@ -350,10 +404,9 @@ export function AuthPanel({
               placeholder="student@example.ru"
               inputMode="email"
               disabled={busy}
-              hint="На этот адрес придёт код подтверждения."
             />
-            <label className="account-field" htmlFor="account-register-password">
-              <span>Пароль</span>
+            <div className="account-field">
+              <label htmlFor="account-register-password">Пароль</label>
               <span className="account-field-row">
                 <input
                   id="account-register-password"
@@ -361,7 +414,7 @@ export function AuthPanel({
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="new-password"
-                  placeholder={`${PASSWORD_MIN}–128 символов`}
+                  aria-describedby="account-register-password-help"
                   disabled={busy}
                   required
                 />
@@ -374,13 +427,12 @@ export function AuthPanel({
                   {showPassword ? "Скрыть" : "Показать"}
                 </button>
               </span>
-              <small className={password && passwordProblem ? "account-field-warning" : undefined}>
-                {password && passwordProblem ? passwordProblem : `От ${PASSWORD_MIN} до 128 символов. Не используй пароль от других сервисов.`}
-              </small>
-            </label>
+              <small id="account-register-password-help">От 10 символов. Не используй пароль от других сервисов</small>
+            </div>
             <p className="account-legal">
               Регистрируясь, ты соглашаешься с правилами обработки данных. Если тебе меньше 14 лет, попроси взрослого помочь.
             </p>
+            {error && <p className="account-error" role="alert">{error}</p>}
             <div className="account-auth-actions">
               <button type="submit" className="pill primary" disabled={busy}>
                 {busy ? "Создаём…" : "Зарегистрироваться"}
@@ -401,7 +453,6 @@ export function AuthPanel({
               placeholder="student@example.ru"
               inputMode="email"
               disabled={busy}
-              hint="Ответ не раскрывает, есть ли такой аккаунт."
             />
             {forgotStep === "request" ? (
               <div className="account-auth-actions">
@@ -461,17 +512,12 @@ export function AuthPanel({
             </button>
           </div>
         )}
-        {error && (
+        {error && mode !== "register" && (
           <p className="account-error" role="alert">
             {error}
           </p>
         )}
-        {blocked && (
-          <p className="account-hint">
-            Это ограничение на стороне сервера, а не ошибка формы. Пока настройки не включены, продолжить можно только
-            существующим аккаунтом.
-          </p>
-        )}
+        </div>
       </div>
     </section>
   );
@@ -530,7 +576,7 @@ export function CodePanel({
         onDone({ email });
       } else {
         await resetPassword({ email, code, password });
-        setNotice("Пароль изменён. Все прежние сессии на других устройствах завершены — войди заново.");
+        setNotice("Пароль изменён. Войди с новым паролем.");
         onDone({ email });
       }
     } catch (caught) {
@@ -565,8 +611,8 @@ export function CodePanel({
   return (
     <section className="account-auth" aria-labelledby="account-code-title">
       <div className="account-auth-art" aria-hidden="true">
-        <img src="/assets/mascots/snegurochka/snegurochka_tablet.png" alt="" />
-        <img src="/assets/mascots/leshii/leshii_reading.png" alt="" />
+        <Image src="/assets/mascots/snegurochka/snegurochka_tablet.png" alt="" {...imageSize("/assets/mascots/snegurochka/snegurochka_tablet.png")} sizes="215px" />
+        <Image src="/assets/mascots/leshii/leshii_reading.png" alt="" {...imageSize("/assets/mascots/leshii/leshii_reading.png")} sizes="215px" />
       </div>
       <div className="account-auth-body">
         <button type="button" className="account-link-quiet account-back" onClick={onBack}>

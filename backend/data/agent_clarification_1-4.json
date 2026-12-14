@@ -145,23 +145,51 @@
       "options": [
         {
           "value": "free_only",
-          "label": "Занятия должны быть бесплатными"
+          "label": "Занятия должны быть бесплатными",
+          "exclusive_with": [
+            "can_pay",
+            "no_constraints"
+          ]
         },
         {
           "value": "can_pay",
-          "label": "Родители готовы платить за интересные платные кружки"
+          "label": "Родители готовы платить за интересные платные кружки",
+          "exclusive_with": [
+            "free_only",
+            "no_constraints"
+          ]
         },
         {
           "value": "time_limit",
-          "label": "У меня и так много уроков, хочется заниматься немного (1–2 раза в неделю)"
+          "label": "У меня и так много уроков, хочется заниматься немного (1–2 раза в неделю)",
+          "exclusive_with": [
+            "no_constraints"
+          ]
         },
         {
           "value": "location",
-          "label": "Важно, чтобы кружок был рядом с домом или школой"
+          "label": "Важно, чтобы кружок был рядом с домом или школой",
+          "exclusive_with": [
+            "no_constraints"
+          ]
         },
         {
           "value": "needs_helper",
-          "label": "Мне нужна помощь мамы или папы, чтобы записаться или добраться"
+          "label": "Мне нужна помощь мамы или папы, чтобы записаться или добраться",
+          "exclusive_with": [
+            "no_constraints"
+          ]
+        },
+        {
+          "value": "no_constraints",
+          "label": "Мне всё подходит",
+          "exclusive_with": [
+            "free_only",
+            "can_pay",
+            "time_limit",
+            "location",
+            "needs_helper"
+          ]
         }
       ]
     }

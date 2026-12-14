@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { generateDemoWithBackend, generationScreenFromResume, resumeStoredGeneration } from "../lib/demo-backend.ts";
+import { generateDemoWithBackend, generationErrorMessage, generationScreenFromResume, resumeStoredGeneration } from "../lib/demo-backend.ts";
 import { presentGeneration } from "../lib/generation-result.ts";
 import { openGenerationRequest, readGenerationRequest, requestStorageKey } from "../lib/session-store.ts";
 
 const OWN = "11111111-1111-4111-8111-111111111111";
 const DEMO = "22222222-2222-4222-8222-222222222222";
+const DIAGNOSTIC = "66666666-6666-4666-8666-666666666666";
+
+function savedDiagnostic() {
+  return Response.json({ diagnosticId: DIAGNOSTIC }, { status: 201 });
+}
 
 function storage(initial: Array<[string, string]> = []) {
   const values = new Map(initial);
@@ -28,6 +33,16 @@ function install(store: ReturnType<typeof storage>) {
 
 const six = ["1", "2", "3", "4", "5", "6"].map((value, index) => ({ questionId: `c${index}`, answer: [value] }));
 
+test("generation failures expose actionable copy without transport diagnostics", () => {
+  const internal = new Error("PostgreSQL connection failed");
+  assert.equal(generationErrorMessage(internal), "Не удалось собрать рекомендации. Попробуй ещё раз.");
+  assert.equal(generationErrorMessage(Object.assign(internal, { status: 410 })), "Срок действия сессии истёк. Начни диагностику заново.");
+  assert.equal(generationErrorMessage(Object.assign(internal, { status: 429 })), "Сейчас слишком много запросов. Подожди минуту и повтори.");
+  assert.deepEqual(presentGeneration(500, { error: internal.message }, true), {
+    ok: false, message: "Не удалось собрать рекомендации. Попробуй ещё раз.",
+  });
+});
+
 test("request ids stay separate for each demo student and the own session", () => {
   const store = storage();
   const own = openGenerationRequest({ mode: "own" }, store, () => OWN);
@@ -47,12 +62,14 @@ test("the idempotency key is stored before the first POST and 202 does not look 
   let polls = 0;
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return new Response(JSON.stringify({ diagnosticId: OWN }), { status: 201 });
     const path = String(url);
     calls.push(path);
     if (path.endsWith("/api/track/select")) {
       assert.equal(store.values.has("vector-generation-request-own"), true);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
+    if (path.endsWith("/api/diagnostic/submit")) return savedDiagnostic();
     if (path.endsWith("/api/recommendations/generate")) {
       const stored = JSON.parse(String(store.values.get("vector-generation-request-own")));
       return new Response(JSON.stringify({ requestId: stored.requestId, jobStatus: "running", status: "in_progress", retryAfterMs: 1 }), { status: 202 });
@@ -212,6 +229,7 @@ test("polling timeout and an HTML 502 keep the same request id", async () => {
   const restore = install(store);
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return savedDiagnostic();
     if (String(url).endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({ requestId: "ignored", jobStatus: "running", status: "in_progress", retryAfterMs: 1 }), { status: 202 });
     }
@@ -234,6 +252,7 @@ test("polling timeout and an HTML 502 keep the same request id", async () => {
     const timedOut = readGenerationRequest({ mode: "own" }, store);
     assert.equal(timedOut?.state, "open");
     globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return new Response(JSON.stringify({ diagnosticId: OWN }), { status: 201 });
       if (String(url).endsWith("/api/recommendations/generate") || String(url).includes("/api/recommendations/jobs/")) return new Response("<html>bad gateway</html>", { status: 502 });
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     };
@@ -261,8 +280,10 @@ test("a missing diagnostic does not settle the request or start another generati
   const previous = globalThis.fetch;
   const calls: string[] = [];
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return new Response(JSON.stringify({ diagnosticId: OWN }), { status: 201 });
     const path = String(url);
     calls.push(path);
+    if (path.endsWith("/api/diagnostic/submit")) return savedDiagnostic();
     if (path.endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({
         error: "Complete the diagnostic before generating recommendations",
@@ -293,6 +314,7 @@ test("a confirmed failed job can be retried with a new request id", async () => 
   const restore = install(store);
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/diagnostic/submit")) return savedDiagnostic();
     if (String(url).endsWith("/api/recommendations/generate")) {
       return new Response(JSON.stringify({ error: "AI service request failed", details: { jobStatus: "failed", errorCode: "pipeline_failed" } }), { status: 502 });
     }
@@ -368,6 +390,34 @@ test("a missing generation schema does not look like a finished recommendation",
   assert.equal(calls.some((path) => path.endsWith("/api/recommendations/generate")), false);
 });
 
+test("a lexical fallback is visible even when the model succeeded, including after restore", async () => {
+  const stored = storage([["X-Session-ID", OWN]]);
+  const recommendation = {
+    recommendationId: "saved",
+    generation: { mode: "llm", retrievalMode: "lexical" },
+    warnings: ["embedding_unavailable_lexical_fallback"],
+  };
+  const presented = presentGeneration(201, recommendation, true);
+  assert.ok(presented.ok && !presented.pending);
+  assert.equal(presented.fallback, false);
+  assert.match(presented.notice ?? "", /поиск по тексту ответов/);
+  assert.doesNotMatch(presented.notice ?? "", /ответ модели сейчас не использован/);
+  const restored = await resumeStoredGeneration({ mode: "own" }, {
+    storage: stored,
+    fetchImpl: async () => Response.json({ recommendation }),
+  });
+  assert.ok(restored && "result" in restored);
+  assert.equal(restored.notice, presented.notice);
+
+  const withoutFallbackWarning = presentGeneration(201, { ...recommendation, warnings: [] }, true);
+  assert.ok(withoutFallbackWarning.ok && !withoutFallbackWarning.pending);
+  assert.equal(withoutFallbackWarning.notice, null);
+  const both = presentGeneration(201, { ...recommendation, generation: { mode: "retrieval_only", retrievalMode: "lexical" } }, true);
+  assert.ok(both.ok && !both.pending);
+  assert.match(both.notice ?? "", /поиск по тексту ответов/);
+  assert.match(both.notice ?? "", /ответ модели сейчас не использован/);
+});
+
 test("retrying an open generation restores it without submitting another diagnostic", async () => {
   const requestId = '77777777-7777-4777-8777-777777777777';
   const store = storage([['X-Session-ID', OWN], ['vector-generation-request-own', JSON.stringify({requestId,state:'open'})]]);
@@ -380,4 +430,30 @@ test("retrying an open generation restores it without submitting another diagnos
     assert.ok(calls.every(url=>url.includes('/jobs/')));
     assert.equal(readGenerationRequest({mode:'own'},store)?.state,'settled');
   } finally { restore(); }
+});
+
+
+test("a saved catalog-only recommendation restores its actual notice without generating again",async()=>{
+ const store=storage([["X-Session-ID",OWN]]);
+ const calls:string[]=[];
+ const restored=await resumeStoredGeneration({mode:"own"},{storage:store,fetchImpl:async(url,init)=>{
+  calls.push(String(url));assert.notEqual(init?.method,"POST");
+  return Response.json({recommendation:{summary:"Сохранено",generation:{mode:"retrieval_only"}}});
+ }});
+ assert.ok(restored&&"result" in restored);
+ assert.match(restored.notice??"",/ответ модели сейчас не использован/);
+ assert.equal(calls.length,1);
+});
+
+test("insufficient evidence explains the next step and empty senior results never reopen", () => {
+  for (const [errorCode, reason] of [["low_signal", /мало ответов/], ["no_match", /не нашлось/]] as const) {
+    const screen = presentGeneration(502, { details: { jobStatus: "failed", errorCode } }, true);
+    assert.equal(screen.ok, false);
+    if (!screen.ok) assert.match(screen.message, reason);
+  }
+  for (const tier of ["6-8", "9-11"]) {
+    assert.equal(presentGeneration(201, { generation: { tier }, hypotheses: [] }, true).ok, false);
+  }
+  assert.equal(presentGeneration(201, { generation: { tier: "1-5" }, hypotheses: [] }, true).ok, true);
+  assert.equal(generationScreenFromResume({ result: { hypotheses: [] }, notice: null }, true).view, null);
 });

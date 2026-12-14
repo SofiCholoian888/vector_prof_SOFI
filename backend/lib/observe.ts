@@ -1,15 +1,49 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 const SENSITIVE_KEY = /answer|comment|prompt|secret|token|password|authorization|cookie|api[-_]?key|proof|snapshot|body|input|dossier|text/i;
 const SECRET_VALUE = /bearer\s+[a-z0-9._~+/-]+=*/i;
 
 export type LogFields = Record<string, unknown>;
 
 const metrics = new Map<string, number>();
-
-export function countMetric(name: string): void {
-  if (!/^[a-z0-9_.:-]{1,64}$/i.test(name)) return;
-  metrics.set(name, (metrics.get(name) ?? 0) + 1);
+const assistantScope=new AsyncLocalStorage<Map<string,number>>();
+function addMetric(name:string,value:number,maximum=false) {
+ if(!Number.isFinite(value)||value<0)return;
+ metrics.set(name,maximum?Math.max(metrics.get(name)??0,value):(metrics.get(name)??0)+value);
+ const current=assistantScope.getStore();
+ if(current && name.startsWith("assistant."))current.set(name,maximum?Math.max(current.get(name)??0,value):(current.get(name)??0)+value);
+}
+export async function collectAssistantMetrics<T>(run:()=>Promise<T>) {
+ const local=new Map<string,number>();
+ const result=await assistantScope.run(local,run);
+ return {result,metrics:Object.fromEntries(local)};
+}
+export function recordAssistantCost(value:unknown) {
+ if(typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=100){addMetric("assistant.gateway.reported_cost_usd",value);countMetric("assistant.gateway.cost_reported");}
+ else countMetric("assistant.gateway.cost_unreported");
 }
 
+export function recordAssistantUsage(usage:unknown) {
+ const u=usage&&typeof usage==="object"?usage as Record<string,unknown>:{};
+ let valid=false;
+ for(const k of ["prompt_tokens","completion_tokens","total_tokens"]){
+  const n=u[k];
+  if(typeof n==="number"&&Number.isSafeInteger(n)&&n>=0&&n<=1000000){addMetric("assistant.gateway."+k,n);valid=true;}
+ }
+ countMetric(valid?"assistant.gateway.usage_reported":"assistant.gateway.usage_unreported");
+}
+export function countMetric(name: string): void {
+  if (!/^[a-z0-9_.:-]{1,64}$/i.test(name)) return;
+  addMetric(name,1);
+}
+
+// Fixed buckets; no per-user, per-question or unbounded model-version labels.
+export function observeDuration(name:string,ms:number):void {
+ if(!/^assistant\.(ood|guard|generation|total)$/.test(name)||!Number.isFinite(ms)||ms<0)return;
+ countMetric(name+".duration.count");
+ addMetric(name+".duration.sum_ms",ms);
+ addMetric(name+".duration.max_ms",ms,true);
+ for(const bound of [5,10,25,50,100,200,500,1000,2500,5000,10000,30000,60000])if(ms<=bound)countMetric(name+".le_"+bound);
+}
 export function readMetrics(): Record<string, number> {
   return Object.fromEntries(metrics);
 }

@@ -33,6 +33,11 @@ function prefer(primary: string | undefined, fallback: string | undefined): stri
 
 export function normalizeGatewayBase(baseUrl: string): string {
   let base = baseUrl.trim().replace(/\/+$/, "");
+  // The corporate LiteLLM exposes root routes, unlike generic OpenAI gateways.
+  const corporateBase = "https://litellmru.ds-hub-cf.ru";
+  if (base === corporateBase || (base.startsWith(corporateBase + "/") && /^(?:\/v1)+$/.test(base.slice(corporateBase.length)))) {
+    return corporateBase;
+  }
   while (base.endsWith("/v1/v1")) {
     base = base.slice(0, -3);
   }

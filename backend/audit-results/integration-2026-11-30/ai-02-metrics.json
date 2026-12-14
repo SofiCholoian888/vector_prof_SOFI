@@ -1,0 +1,358 @@
+{
+  "ai-02-15-live": {
+    "profiles": 15,
+    "retrieval": {
+      "semantic": 15
+    },
+    "generation": {
+      "retrieval_only": 3,
+      "llm": 12
+    },
+    "with_five_from_llm": 7,
+    "latency_ms": {
+      "p50": 5975,
+      "p95": 9767,
+      "max": 9767
+    },
+    "unique_professions": 32,
+    "top1_counts": {
+      "prof_128": 3,
+      "prof_011": 4,
+      "prof_064": 1,
+      "prof_151": 1,
+      "prof_023": 1,
+      "prof_105": 1,
+      "prof_001": 1,
+      "prof_133": 1
+    },
+    "slot_counts": {
+      "prof_128": 3,
+      "prof_153": 1,
+      "prof_136": 1,
+      "prof_021": 1,
+      "prof_011": 5,
+      "prof_006": 4,
+      "prof_138": 1,
+      "prof_072": 4,
+      "prof_064": 1,
+      "prof_151": 2,
+      "prof_142": 2,
+      "prof_143": 2,
+      "prof_129": 2,
+      "prof_017": 2,
+      "prof_092": 2,
+      "prof_150": 1,
+      "prof_106": 1,
+      "prof_001": 3,
+      "prof_010": 2,
+      "prof_023": 1,
+      "prof_025": 1,
+      "prof_152": 2,
+      "prof_146": 1,
+      "prof_130": 2,
+      "prof_105": 1,
+      "prof_062": 1,
+      "prof_055": 1,
+      "prof_086": 2,
+      "prof_002": 1,
+      "prof_068": 1,
+      "prof_133": 1,
+      "prof_131": 1
+    },
+    "duplicate_profiles": 0
+  },
+  "ai-02-prompt-canary": {
+    "profiles": 3,
+    "retrieval": {
+      "lexical": 1,
+      "semantic": 2
+    },
+    "generation": {
+      "retrieval_only": 2,
+      "llm": 1
+    },
+    "with_five_from_llm": 1,
+    "latency_ms": {
+      "p50": 4792,
+      "p95": 39060,
+      "max": 39060
+    },
+    "unique_professions": 5,
+    "top1_counts": {
+      "prof_105": 1
+    },
+    "slot_counts": {
+      "prof_105": 1,
+      "prof_062": 1,
+      "prof_026": 1,
+      "prof_065": 1,
+      "prof_143": 1
+    },
+    "duplicate_profiles": 0
+  },
+  "ai-02-shortlist-12": {
+    "profiles": 6,
+    "retrieval": {
+      "semantic": 6
+    },
+    "generation": {
+      "llm": 6
+    },
+    "with_five_from_llm": 5,
+    "latency_ms": {
+      "p50": 4169,
+      "p95": 4403,
+      "max": 4403
+    },
+    "unique_professions": 22,
+    "top1_counts": {
+      "prof_130": 1,
+      "prof_011": 1,
+      "prof_105": 1,
+      "prof_041": 1,
+      "prof_128": 1,
+      "prof_151": 1
+    },
+    "slot_counts": {
+      "prof_130": 2,
+      "prof_153": 1,
+      "prof_136": 1,
+      "prof_011": 2,
+      "prof_006": 1,
+      "prof_138": 1,
+      "prof_072": 3,
+      "prof_068": 1,
+      "prof_105": 1,
+      "prof_062": 2,
+      "prof_151": 2,
+      "prof_142": 1,
+      "prof_041": 1,
+      "prof_001": 1,
+      "prof_002": 1,
+      "prof_128": 1,
+      "prof_143": 1,
+      "prof_133": 1,
+      "prof_129": 1,
+      "prof_017": 1,
+      "prof_106": 1,
+      "prof_055": 1
+    },
+    "duplicate_profiles": 0
+  },
+  "ai-02-replication-12": {
+    "profiles": 15,
+    "retrieval": {
+      "semantic": 15
+    },
+    "generation": {
+      "retrieval_only": 2,
+      "llm": 13
+    },
+    "with_five_from_llm": 7,
+    "latency_ms": {
+      "p50": 5879,
+      "p95": 8502,
+      "max": 8502
+    },
+    "unique_professions": 32,
+    "top1_counts": {
+      "prof_130": 2,
+      "prof_011": 4,
+      "prof_064": 1,
+      "prof_128": 2,
+      "prof_151": 1,
+      "prof_023": 1,
+      "prof_105": 1,
+      "prof_133": 1
+    },
+    "slot_counts": {
+      "prof_130": 4,
+      "prof_153": 1,
+      "prof_136": 2,
+      "prof_011": 5,
+      "prof_006": 4,
+      "prof_072": 4,
+      "prof_071": 2,
+      "prof_064": 1,
+      "prof_151": 2,
+      "prof_107": 1,
+      "prof_068": 2,
+      "prof_128": 2,
+      "prof_018": 2,
+      "prof_143": 3,
+      "prof_133": 2,
+      "prof_129": 1,
+      "prof_150": 1,
+      "prof_010": 2,
+      "prof_023": 1,
+      "prof_025": 1,
+      "prof_092": 1,
+      "prof_152": 2,
+      "prof_146": 1,
+      "prof_105": 1,
+      "prof_062": 1,
+      "prof_142": 1,
+      "prof_065": 1,
+      "prof_002": 1,
+      "prof_041": 1,
+      "prof_017": 1,
+      "prof_131": 1,
+      "prof_149": 1
+    },
+    "duplicate_profiles": 0
+  },
+  "ai-02-final-live": {
+    "profiles": 15,
+    "retrieval": {
+      "semantic": 15
+    },
+    "generation": {
+      "llm": 14,
+      "retrieval_only": 1
+    },
+    "with_five_from_llm": 9,
+    "latency_ms": {
+      "p50": 5635,
+      "p95": 6956,
+      "max": 6956
+    },
+    "unique_professions": 34,
+    "top1_counts": {
+      "prof_130": 2,
+      "prof_011": 3,
+      "prof_062": 1,
+      "prof_041": 1,
+      "prof_128": 2,
+      "prof_151": 1,
+      "prof_023": 1,
+      "prof_105": 1,
+      "prof_133": 1
+    },
+    "slot_counts": {
+      "prof_130": 3,
+      "prof_128": 3,
+      "prof_153": 2,
+      "prof_136": 1,
+      "prof_021": 1,
+      "prof_011": 5,
+      "prof_006": 4,
+      "prof_072": 3,
+      "prof_062": 2,
+      "prof_064": 1,
+      "prof_151": 2,
+      "prof_142": 1,
+      "prof_107": 1,
+      "prof_041": 3,
+      "prof_068": 2,
+      "prof_143": 3,
+      "prof_133": 2,
+      "prof_129": 1,
+      "prof_017": 1,
+      "prof_150": 1,
+      "prof_071": 1,
+      "prof_010": 1,
+      "prof_023": 1,
+      "prof_025": 1,
+      "prof_092": 1,
+      "prof_152": 2,
+      "prof_018": 1,
+      "prof_146": 1,
+      "prof_105": 1,
+      "prof_026": 1,
+      "prof_065": 1,
+      "prof_002": 1,
+      "prof_131": 1,
+      "prof_149": 1
+    },
+    "duplicate_profiles": 0
+  },
+  "initial_middle": {
+    "profiles": 6,
+    "retrieval": {
+      "semantic": 6
+    },
+    "generation": {
+      "llm": 6
+    },
+    "with_five_from_llm": 1,
+    "latency_ms": {
+      "p50": 5541,
+      "p95": 7300,
+      "max": 7300
+    },
+    "unique_professions": 17,
+    "top1_counts": {
+      "prof_128": 2,
+      "prof_011": 2,
+      "prof_064": 1,
+      "prof_151": 1
+    },
+    "slot_counts": {
+      "prof_128": 2,
+      "prof_153": 1,
+      "prof_136": 1,
+      "prof_021": 1,
+      "prof_011": 2,
+      "prof_006": 1,
+      "prof_138": 1,
+      "prof_072": 2,
+      "prof_064": 1,
+      "prof_151": 2,
+      "prof_142": 1,
+      "prof_143": 1,
+      "prof_129": 1,
+      "prof_017": 1,
+      "prof_092": 1,
+      "prof_150": 1,
+      "prof_106": 1
+    },
+    "duplicate_profiles": 0
+  },
+  "final_middle": {
+    "profiles": 6,
+    "retrieval": {
+      "semantic": 6
+    },
+    "generation": {
+      "llm": 6
+    },
+    "with_five_from_llm": 3,
+    "latency_ms": {
+      "p50": 5635,
+      "p95": 6956,
+      "max": 6956
+    },
+    "unique_professions": 20,
+    "top1_counts": {
+      "prof_130": 1,
+      "prof_011": 1,
+      "prof_062": 1,
+      "prof_041": 1,
+      "prof_128": 1,
+      "prof_151": 1
+    },
+    "slot_counts": {
+      "prof_130": 1,
+      "prof_128": 2,
+      "prof_153": 1,
+      "prof_136": 1,
+      "prof_021": 1,
+      "prof_011": 2,
+      "prof_006": 1,
+      "prof_072": 2,
+      "prof_062": 1,
+      "prof_064": 1,
+      "prof_151": 2,
+      "prof_142": 1,
+      "prof_107": 1,
+      "prof_041": 1,
+      "prof_068": 1,
+      "prof_143": 1,
+      "prof_133": 1,
+      "prof_129": 1,
+      "prof_017": 1,
+      "prof_150": 1
+    },
+    "duplicate_profiles": 0
+  }
+}

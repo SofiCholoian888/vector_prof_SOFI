@@ -169,27 +169,49 @@
           "value": "free_only",
           "label": "Готов(а) учиться и ходить только на бесплатные мероприятия",
           "exclusive_with": [
-            "can_pay"
+            "can_pay",
+            "no_constraints"
           ]
         },
         {
           "value": "can_pay",
           "label": "Могу платить за дополнительные курсы и кружки",
           "exclusive_with": [
-            "free_only"
+            "free_only",
+            "no_constraints"
           ]
         },
         {
           "value": "time_limit",
-          "label": "У меня мало свободного времени (максимум 2-3 часа в неделю)"
+          "label": "У меня мало свободного времени (максимум 2-3 часа в неделю)",
+          "exclusive_with": [
+            "no_constraints"
+          ]
         },
         {
           "value": "location",
-          "label": "Мне важно, чтобы место было недалеко от дома"
+          "label": "Мне важно, чтобы место было недалеко от дома",
+          "exclusive_with": [
+            "no_constraints"
+          ]
         },
         {
           "value": "needs_helper",
-          "label": "Мне нужна помощь взрослого, чтобы куда-то добраться или записаться"
+          "label": "Мне нужна помощь взрослого, чтобы куда-то добраться или записаться",
+          "exclusive_with": [
+            "no_constraints"
+          ]
+        },
+        {
+          "value": "no_constraints",
+          "label": "Нет ограничений",
+          "exclusive_with": [
+            "free_only",
+            "can_pay",
+            "time_limit",
+            "location",
+            "needs_helper"
+          ]
         }
       ]
     }

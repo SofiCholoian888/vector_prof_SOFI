@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-29",
+  "baseCommit": "dda173a8cf3bd3df6e8f5d7dce331f4171e59a46",
+  "contract": {
+    "id": "urn:vector:bvb:import:review-v2:2026-11-27",
+    "status": "draft"
+  },
+  "prompt": "bvb-interpretation@1.0.0",
+  "chatModel": "GigaChat-3-Lightning",
+  "embeddingModel": "EmbeddingsGigaR",
+  "inputFixture": "tests/fixtures/bvb/golden-imports.json",
+  "live": true,
+  "ablationMode": "lexical + retrieval_only",
+  "ablationTrials": 54,
+  "sha256": {
+    "data/contracts/bvb-import-review-v2.json": "8c7d1ad37f28d947d8bc4ef165a83686f2ee01452ff8656d6b7cd570ff63abb3",
+    "prompts/bvb-interpretation/1.0.0.md": "66d2aeaa34d2575113ac5cda9ae3299f25cfa539ecbc7f877513cb14a7a04f38",
+    "tests/fixtures/bvb/golden-imports.json": "3be48dc098c4b88f3fdc2593d516390f74773315bd5fccf4e14a1d5505eda0e8",
+    "tests/fixtures/bvb/profiles.ts": "562a4f91a941281521b24c240b201d9c48e54c3487a0d35f20b0eb74bf42cbfb",
+    "data/catalog.index.json": "19dfa927f70d84eeb6b042e3d793ea45cb80d6ae6864957c286640b0e620d706"
+  }
+}
