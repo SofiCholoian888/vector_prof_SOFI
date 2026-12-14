@@ -8,6 +8,8 @@ import { consumeLimit, CapacityError } from "./request-limits";
 import { logEvent, countMetric, observeDuration, collectAssistantMetrics } from "./observe";
 import { persistAssistantMetrics } from "./assistant-monitor";
 import { recoverExpiredAssistantLeases } from "./assistant-lease-recovery";
+import { readAssistantRetentionDays } from "./assistant-retention";
+import { assistantAccessAllowed, assistantAccessBlock } from "./assistant-access";
 import { safetyConcern, SAFETY_SUPPORT } from "./assistant-safety";
 import { loadRuntimeCatalog } from "./runtime-catalog";
 import { OpenAICompatibleClient } from "./ai/llm/openaiCompatible";
@@ -47,7 +49,10 @@ async function assistantPostCore(request:NextRequest) {
   if (auth && "error" in auth) return auth.error;
   const accountId=auth?.accountId ?? null;
   if (!accountId && !request.headers.get('x-session-id')) return jsonError("not_authenticated",401);
-  if (process.env.ASSISTANT_ENABLED !== "true") return jsonError("assistant_not_enabled",503);
+  const accessBlock = process.env.ASSISTANT_ENABLED !== "true" ? "feature_disabled" : assistantAccessBlock(accountId);
+  if (accessBlock) { logEvent("assistant_access_blocked", {reason:accessBlock,operation:"message"}); return jsonError("assistant_not_enabled",503); }
+  const retention = readAssistantRetentionDays(process.env.ASSISTANT_RETENTION_DAYS);
+  if (retention === null) { logEvent("assistant_access_blocked",{reason:"retention_not_configured",operation:"message"}); return jsonError("assistant_policy_not_configured",503); }
   if (!accountId && !ownsAnonymousSession(body.session_id,request.cookies.get(sessionProofCookieName(body.session_id))?.value)) return jsonError("not_authenticated",401);
   if (!accountId && request.headers.get('x-session-id')!==body.session_id) return jsonError("session_mismatch",403);
   const proofOwned=ownsAnonymousSession(body.session_id,request.cookies.get(sessionProofCookieName(body.session_id))?.value);
@@ -72,10 +77,12 @@ async function assistantPostCore(request:NextRequest) {
    if (!found.rowCount && body.conversation_id) return jsonError("conversation_not_found",404);
    const collision = await query("SELECT id FROM assistant_conversations WHERE id=$1",[conversationId]);
    if(collision.rowCount && !found.rowCount) return jsonError("conversation_not_found",404);
-   const previous = await query("SELECT question,answer,sources,status FROM assistant_messages WHERE conversation_id=$1 AND request_id=$2",[conversationId,body.request_id]);
+   const previous = await query("SELECT question,answer,sources,status,created_at > now()-($3::int*interval '1 day') AS retained FROM assistant_messages WHERE conversation_id=$1 AND request_id=$2",[conversationId,body.request_id,retention]);
    if (previous.rowCount) {
-    if (previous.rows[0].question !== body.question) return jsonError("request_id_conflict",409);
-    return NextResponse.json({conversation_id:conversationId,...previous.rows[0],source_type:sourceType(previous.rows[0].sources),replayed:true});
+    const {retained, ...saved}=previous.rows[0];
+    if (!retained) return jsonError("conversation_expired",410);
+    if (saved.question !== body.question) return jsonError("request_id_conflict",409);
+    return NextResponse.json({conversation_id:conversationId,...saved,source_type:sourceType(saved.sources),replayed:true});
    }
   }
   await consumeLimit(query,`assistant:minute:${ownerKey}`,60,6);
@@ -83,8 +90,6 @@ async function assistantPostCore(request:NextRequest) {
   if(!accountId) await consumeLimit(query,"assistant:anonymous:global",60,600);
   const daily = positiveSetting(process.env,"ASSISTANT_DAILY_LIMIT",60,60);
   const concurrent = positiveSetting(process.env,"ASSISTANT_MAX_CONCURRENT",5,20);
-  const retention = positiveSetting(process.env,"ASSISTANT_RETENTION_DAYS",30,365);
-  if (!process.env.ASSISTANT_RETENTION_DAYS) return jsonError("assistant_policy_not_configured",503);
   const client=await pool.connect();
   try {
    await client.query("BEGIN");
@@ -95,11 +100,13 @@ async function assistantPostCore(request:NextRequest) {
     await client.query("ROLLBACK");
     return jsonError("conversation_not_found",404);
    }
-   const replay=await client.query('SELECT question,answer,sources,status FROM assistant_messages WHERE conversation_id=$1 AND request_id=$2',[conversationId,body.request_id]);
+   const replay=await client.query("SELECT question,answer,sources,status,created_at > now()-($3::int*interval '1 day') AS retained FROM assistant_messages WHERE conversation_id=$1 AND request_id=$2",[conversationId,body.request_id,retention]);
    if(replay.rowCount) {
     await client.query('COMMIT');
-    if(replay.rows[0].question!==body.question)return jsonError('request_id_conflict',409);
-    return NextResponse.json({conversation_id:conversationId,...replay.rows[0],source_type:sourceType(replay.rows[0].sources),replayed:true});
+    const {retained,...saved}=replay.rows[0];
+    if(!retained)return jsonError('conversation_expired',410);
+    if(saved.question!==body.question)return jsonError('request_id_conflict',409);
+    return NextResponse.json({conversation_id:conversationId,...saved,source_type:sourceType(saved.sources),replayed:true});
    }
    const recovered=await recoverExpiredAssistantLeases((sql,args)=>client.query(sql,args));
    if(recovered.refunded||recovered.legacy)logEvent("assistant_lease_recovery",recovered);
@@ -191,7 +198,8 @@ async function assistantPostCore(request:NextRequest) {
 
 async function assistantQuota(request:NextRequest,accountId:string|null,sessionId:string|null,requested:string) {
  if(!sessionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId))return jsonError("session_not_found",404);
- if(process.env.ASSISTANT_ENABLED!=="true" || !process.env.ASSISTANT_RETENTION_DAYS)return jsonError("assistant_policy_not_configured",503);
+ const accessBlock=process.env.ASSISTANT_ENABLED!=="true"?"feature_disabled":assistantAccessBlock(accountId)??(readAssistantRetentionDays(process.env.ASSISTANT_RETENTION_DAYS)===null?"retention_not_configured":null);
+ if(accessBlock){logEvent("assistant_access_blocked",{reason:accessBlock,operation:"quota"});return jsonError("assistant_policy_not_configured",503);}
  const proof=ownsAnonymousSession(sessionId,request.cookies.get(sessionProofCookieName(sessionId))?.value);
  const owned=await query(`SELECT p.school_grade FROM sessions s JOIN profiles p ON p.session_id=s.id
    WHERE s.id=$1 AND (s.account_id=$2::uuid OR (s.account_id IS NULL AND $3)) AND (s.account_id IS NOT NULL OR s.expires_at IS NULL OR s.expires_at>now())`,[sessionId,accountId,proof]);
@@ -243,9 +251,12 @@ export async function assistantHistory(request:NextRequest, remove=false) {
    const result=await query(`DELETE FROM assistant_conversations WHERE id=$1 AND ${ownerSql} RETURNING id`,[id,accountId,sessionId]);
    return result.rowCount?new NextResponse(null,{status:204}):jsonError('conversation_not_found',404);
   }
-  if(!id) return NextResponse.json({data:(await query('SELECT id,profession_id,created_at,updated_at FROM assistant_conversations WHERE account_id IS NOT DISTINCT FROM $1::uuid AND ($1::uuid IS NOT NULL OR session_id=$2) ORDER BY updated_at DESC LIMIT 50',[accountId,sessionId])).rows});
+  if(process.env.ASSISTANT_ACCESS_SCOPE==='demo' && !assistantAccessAllowed(accountId))return jsonError('assistant_not_enabled',503);
+  const retention=readAssistantRetentionDays(process.env.ASSISTANT_RETENTION_DAYS);
+  if(retention===null)return jsonError('assistant_policy_not_configured',503);
+  if(!id) return NextResponse.json({data:(await query("SELECT id,profession_id,created_at,updated_at FROM assistant_conversations WHERE account_id IS NOT DISTINCT FROM $1::uuid AND ($1::uuid IS NOT NULL OR session_id=$2) AND updated_at > now()-($3::int*interval '1 day') ORDER BY updated_at DESC LIMIT 50",[accountId,sessionId,retention])).rows});
   const found=await query(`SELECT id FROM assistant_conversations WHERE id=$1 AND ${ownerSql}`,[id,accountId,sessionId]);
   if(!found.rowCount)return jsonError('conversation_not_found',404);
-  return NextResponse.json({data:(await query('SELECT id,question,answer,sources,status,created_at FROM assistant_messages WHERE conversation_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100',[id])).rows.reverse()});
+  return NextResponse.json({data:(await query("SELECT id,question,answer,sources,status,created_at FROM assistant_messages WHERE conversation_id=$1 AND created_at > now()-($2::int*interval '1 day') ORDER BY created_at DESC,id DESC LIMIT 100",[id,retention])).rows.reverse()});
  }catch(error){return handleError(error);}
 }

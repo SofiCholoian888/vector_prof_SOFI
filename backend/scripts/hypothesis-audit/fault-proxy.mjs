@@ -12,8 +12,9 @@
 //   chat_500        — 500 на /chat/completions, эмбеддинги проходят
 //   chat_rate_limit — 429 на /chat/completions
 import http from "node:http";
+import { normalizeGatewayBase } from "../../lib/ai/gateway-env.ts";
 
-const target = process.env.PROXY_TARGET ?? "https://litellmru.ds-hub-cf.ru/v1";
+const target = process.env.PROXY_TARGET ?? "https://litellmru.ds-hub-cf.ru";
 const mode = process.env.PROXY_MODE ?? "pass";
 const WRONG_DIMENSIONS = 128;
 
@@ -21,10 +22,10 @@ function json(response, status, body) {
   response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
 }
 
-async function forward(request, response, path) {
+async function forward(request, response, path, upstreamBase) {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
-  const upstream = await fetch(`${target}${path}`, {
+  const upstream = await fetch(`${upstreamBase}${path}`, {
     method: request.method,
     headers: { authorization: request.headers.authorization ?? "", "content-type": "application/json" },
     body: chunks.length ? Buffer.concat(chunks) : undefined,
@@ -37,11 +38,11 @@ async function forward(request, response, path) {
 }
 
 export async function startFaultProxy({ mode: proxyMode = mode, target: proxyTarget = target } = {}) {
-  process.env.PROXY_TARGET = proxyTarget;
+  const upstreamBase = normalizeGatewayBase(proxyTarget);
   const log = [];
 
   const server = http.createServer(async (request, response) => {
-    const path = (request.url ?? "").replace(/^\/v1/, "");
+    const path = (request.url ?? "").replace(/^\/v1(?=\/|$)/, "");
     const isEmbedding = path.endsWith("/embeddings");
     const isChat = path.endsWith("/chat/completions");
     const entry = { mode: proxyMode, path, at: Date.now() };
@@ -88,7 +89,7 @@ export async function startFaultProxy({ mode: proxyMode = mode, target: proxyTar
         entry.status = 429;
         return json(response, 429, { error: { message: "proxy: rate limited" } });
       }
-      entry.status = await forward(request, response, path);
+      entry.status = await forward(request, response, path, upstreamBase);
     } catch (error) {
       entry.status = "error";
       entry.error = error instanceof Error ? error.name : "unknown";
@@ -101,7 +102,7 @@ export async function startFaultProxy({ mode: proxyMode = mode, target: proxyTar
   const port = typeof address === "object" && address ? address.port : 0;
   server.unref();
   return {
-    baseUrl: `http://127.0.0.1:${port}/v1`,
+    baseUrl: `http://127.0.0.1:${port}`,
     log,
     close: () =>
       new Promise((resolve) => {

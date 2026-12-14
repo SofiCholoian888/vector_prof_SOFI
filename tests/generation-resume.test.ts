@@ -431,3 +431,29 @@ test("retrying an open generation restores it without submitting another diagnos
     assert.equal(readGenerationRequest({mode:'own'},store)?.state,'settled');
   } finally { restore(); }
 });
+
+
+test("a saved catalog-only recommendation restores its actual notice without generating again",async()=>{
+ const store=storage([["X-Session-ID",OWN]]);
+ const calls:string[]=[];
+ const restored=await resumeStoredGeneration({mode:"own"},{storage:store,fetchImpl:async(url,init)=>{
+  calls.push(String(url));assert.notEqual(init?.method,"POST");
+  return Response.json({recommendation:{summary:"Сохранено",generation:{mode:"retrieval_only"}}});
+ }});
+ assert.ok(restored&&"result" in restored);
+ assert.match(restored.notice??"",/ответ модели сейчас не использован/);
+ assert.equal(calls.length,1);
+});
+
+test("insufficient evidence explains the next step and empty senior results never reopen", () => {
+  for (const [errorCode, reason] of [["low_signal", /мало ответов/], ["no_match", /не нашлось/]] as const) {
+    const screen = presentGeneration(502, { details: { jobStatus: "failed", errorCode } }, true);
+    assert.equal(screen.ok, false);
+    if (!screen.ok) assert.match(screen.message, reason);
+  }
+  for (const tier of ["6-8", "9-11"]) {
+    assert.equal(presentGeneration(201, { generation: { tier }, hypotheses: [] }, true).ok, false);
+  }
+  assert.equal(presentGeneration(201, { generation: { tier: "1-5" }, hypotheses: [] }, true).ok, true);
+  assert.equal(generationScreenFromResume({ result: { hypotheses: [] }, notice: null }, true).view, null);
+});

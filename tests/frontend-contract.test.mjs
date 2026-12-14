@@ -27,9 +27,10 @@ test("own route retains grade-specific baseline diagnosis",()=>{
 test("same-origin API proxy remains configured",()=>{
  assert.match(config,/source: "\/api\/:path\*"/);
 });
-test("the unified overview uses one session key across professions",()=>{
- assert.match(page,/<UnifiedRouteOverview key=\{routeSessionId\} sessionId=\{routeSessionId\}/);
- assert.match(page,/routeStorageKey\(routeScope, selectedProfessionId, routeSessionId\)/);
+test("the shared route uses the freeze profession key parser and opens with no profession in grades 1–5",()=>{
+ assert.match(page,/const routeDirection=showsProfessions\(grade\)\?selectedProfessionId:null/);
+ assert.match(page,/const routeProfession=professionKeyFor\(routeDirection\)/);
+ assert.match(page,/routeStorageKey\(routeScope, routeDirection, routeSessionId\)/);
 });
 
 test("hypothesis cards display the saved reason and the profile separates raw answers", () => {

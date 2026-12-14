@@ -74,6 +74,9 @@ export function generationScreenFromResume(
     result: null, error: "", notice: "", view: "bvbReview", bvbRetryImportId: restored.bvbRetryImportId,
     ...(restored.bvbReview === true ? {} : { preliminaryBvbResult: restored.bvbReview }),
   };
+  if (gradeShowsProfessions && Array.isArray(restored.result.hypotheses) && !restored.result.hypotheses.length) {
+    return { result: null, error: "В этом результате нет рекомендаций. Уточни ответы и повтори подбор.", notice: "", view: null };
+  }
   return {
     result: restored.result,
     error: "",
@@ -125,6 +128,9 @@ async function request<T>(path: string, session: string, body: unknown): Promise
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (path === "/api/track/select" && response.status === 429) {
+      throw new GenerationRequestError("Сейчас много учеников начинают диагностику. Повтори попытку через минуту.");
+    }
     const error = new Error(payload.error || `Ошибка сервера ${response.status}`) as Error & { status?: number };
     error.status = response.status;
     throw error;

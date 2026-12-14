@@ -3,8 +3,17 @@ import test from "node:test";
 
 import { acceptsSavedId, persistEducationRoute } from "../lib/education-route.ts";
 import { fetchSelfGuidedSteps, selfGuidedStepsPath } from "../lib/self-guided-steps.ts";
+import { normalizeSelfGuidedStep, selfGuidedSupported } from "../lib/self-guided-view.ts";
 
 const OWN = "11111111-1111-4111-8111-111111111111";
+
+test("a missing age-specific instruction cannot become a saveable self-guided card", () => {
+  const record={step_id:"step_001",title:"Собери цепь",grade_5_8_task:"Соедини лампу и источник."};
+  assert.equal(normalizeSelfGuidedStep({...record,grade_band:"9-11"}),null);
+  assert.equal(normalizeSelfGuidedStep({...record,grade_band:"5-8"})?.task,record.grade_5_8_task);
+  assert.equal(normalizeSelfGuidedStep({step_id:"step_002",title:"Без инструкции",task:" "}),null);
+  assert.equal(selfGuidedSupported(5),false);
+});
 
 test("the route client accepts a self-guided step id and the catalog URL carries the grade", async () => {
   assert.equal(acceptsSavedId("step_001"), true);

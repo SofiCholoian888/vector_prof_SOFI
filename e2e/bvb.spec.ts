@@ -12,7 +12,7 @@ for (const grade of [6,7,8,9,10,11]) {
       if(r.method()==="POST"&&u.pathname==="/api/diagnostics/import")uploads++;
     });
     await page.goto("/");
-    await page.locator("main > .hero").getByRole("button",{name:"Начать исследование →"}).click();
+    await page.locator("main > .hero").getByRole("button",{name:"Начать маршрут →"}).click();
     await page.getByRole("button",{name:/Загрузить PDF/}).click();
     await page.locator("#import-grade").selectOption(String(grade));
     await page.locator("#import-file").setInputFiles(path.join("public","assets","pdf_bvb","BVB_grade_"+grade+"_sample_redacted.pdf"));

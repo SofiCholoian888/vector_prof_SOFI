@@ -5,7 +5,7 @@
   gap: var(--vx-space);
   align-items: center;
   border-radius: var(--vx-radius);
-  background: #e8f4f0;
+  background: var(--vx-brand-panel);
   padding: 20px var(--vx-space);
 }
 .demo-banner h1 { font-size: clamp(1.65rem, 3.2vw, 2.85rem); line-height: 1.12; letter-spacing: -.04em; margin: 0 0 8px; }
@@ -88,7 +88,7 @@
   padding: var(--vx-space);
   border: 1px solid var(--vx-line);
   border-radius: var(--vx-radius);
-  background: #e8f4f0;
+  background: var(--vx-brand-panel);
 }
 .vector-analysis-screen h1 { margin: 0 0 var(--vx-space-2); font-size: var(--vx-type-title); line-height: var(--vx-line-heading); }
 .vector-analysis-screen p { margin: 0 0 var(--vx-space-4); color: var(--vx-muted); font-size: var(--vx-type-body); }
@@ -125,3 +125,6 @@
 
 .clarification-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .clarification-load-error img { width: 76px; height: auto; }
+
+.demo-quiz-screen { background: var(--vx-brand-panel); }
+.demo-card, .illustrated-option, .diagnostic-options .option { box-shadow: var(--vx-shadow); }

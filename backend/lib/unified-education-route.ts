@@ -7,15 +7,28 @@ export type UnifiedRouteItem = {
   key: string;
   kind: "program" | "trial" | "step" | "unknown";
   id: string;
-  sources: { professionKey: string; savedId: string; version: number }[];
+  sources: { routeId?: string; professionKey: string; savedId: string; version: number }[];
 };
 
-export const READ_UNIFIED_ROUTE_SQL = `SELECT id, profession_key, completed, saved_ids, version, updated_at
-FROM education_routes
-WHERE session_id = $1
-ORDER BY profession_key`;
+type RouteQuery = (sql: string, params: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
 
-function identity(savedId: string): Pick<UnifiedRouteItem, "key" | "kind" | "id"> {
+export const READ_UNIFIED_WITH_PROGRESS_SQL = `SELECT
+  route.id, route.profession_key, route.completed, route.version, route.updated_at,
+  array_agg(selection.saved_id ORDER BY selection.position) AS saved_ids,
+  profile.school_grade, plan.progress AS education_route_progress
+FROM sessions viewer
+JOIN personal_routes membership ON membership.session_id = viewer.id
+JOIN personal_route_plans plan ON plan.id = membership.plan_id
+  AND plan.account_id IS NOT DISTINCT FROM viewer.account_id
+JOIN personal_routes member ON member.plan_id = plan.id
+JOIN personal_route_selections selection ON selection.session_id = member.session_id
+JOIN education_routes route ON route.id = selection.source_route_id
+LEFT JOIN profiles profile ON profile.session_id = viewer.id
+WHERE viewer.id = $1 AND viewer.account_id IS NOT DISTINCT FROM $2::uuid
+GROUP BY route.id, profile.school_grade, plan.progress
+ORDER BY route.profession_key, route.id`;
+
+export function unifiedItemIdentity(savedId: string): Pick<UnifiedRouteItem, "key" | "kind" | "id"> {
   const raw = savedId.toLowerCase();
   if (raw.startsWith("program:") || /^prog_\d{3,4}$/.test(raw)) {
     const id = raw.replace(/^program:/, "");
@@ -34,10 +47,15 @@ export function projectUnifiedRoute(rows: Record<string, unknown>[]): UnifiedRou
     const route = mapEducationRoute(row);
     if (!route) throw new Error("Invalid stored education route");
     for (const savedId of route.saved) {
-      const item = identity(savedId);
-      const current = items.get(item.key) ?? {...item,sources:[]};
-      if (!current.sources.some(source => source.professionKey === route.professionKey && source.savedId === savedId)) {
-        current.sources.push({professionKey:route.professionKey,savedId,version:route.version});
+      const item = unifiedItemIdentity(savedId);
+      const current: UnifiedRouteItem = items.get(item.key) ?? { ...item, sources: [] };
+      if (!current.sources.some(source => source.routeId === route.route_id && source.professionKey === route.professionKey && source.savedId === savedId)) {
+        current.sources.push({
+          ...(route.route_id ? { routeId: route.route_id } : {}),
+          professionKey: route.professionKey,
+          savedId,
+          version: route.version,
+        });
       }
       items.set(item.key,current);
     }
@@ -45,8 +63,8 @@ export function projectUnifiedRoute(rows: Record<string, unknown>[]): UnifiedRou
   return [...items.values()];
 }
 
-export async function readUnifiedRoute(query: (sql:string,params:unknown[])=>Promise<{rows:Record<string,unknown>[]}>, sessionId: string) {
-  const rows = await query(READ_UNIFIED_ROUTE_SQL,[sessionId]);
+export async function readUnifiedRoute(query: RouteQuery, sessionId: string, accountId: string | null = null) {
+  const rows = await query(READ_UNIFIED_WITH_PROGRESS_SQL, [sessionId, accountId]);
   return projectUnifiedRoute(rows.rows);
 }
 
@@ -56,6 +74,15 @@ export async function readUnifiedRoute(query: (sql:string,params:unknown[])=>Pro
 export function decorateUnifiedRoute(items: UnifiedRouteItem[], grade: number | null, catalog = loadRuntimeCatalog().catalog) {
   return items.map(item => {
     let title: string | null = null;
+    if (grade !== null && Number.isInteger(grade) && grade >= 1 && grade <= 5 && item.kind === "trial" &&
+        item.sources.some(source => source.professionKey === "none")) {
+      const trial = catalog.trials.find(record => record.trial_id === item.id);
+      const age = grade + 6;
+      if (trial && trial.availability_status !== "прошло" &&
+          (trial.age_min == null || age >= trial.age_min) && (trial.age_max == null || age <= trial.age_max)) {
+        return {...item, title: trial.title, sourceUrl: trial.source_url};
+      }
+    }
     if (grade !== null && Number.isInteger(grade) && grade >= 6 && grade <= 11) {
       if (item.kind === "program") {
         const program = catalog.education_programs.find(p => p.program_id === item.id);
@@ -74,85 +101,98 @@ export function decorateUnifiedRoute(items: UnifiedRouteItem[], grade: number | 
 const unifiedSourceSnapshotSchema = z.object({
   key: z.string().regex(/^(?:program|trial|step|unknown):[a-z0-9_-]{1,80}$/),
   sources: z.array(z.object({
+    routeId: z.string().uuid().optional(),
     professionKey: professionKeySchema,
     savedId: z.string().min(1).max(100),
     version: z.number().int().positive(),
-  }).strict()).min(1).max(320).refine(sources => new Set(sources.map(s => JSON.stringify([s.professionKey,s.savedId]))).size === sources.length),
+  }).strict()).min(1).max(2000).refine(sources => new Set(sources.map(s => JSON.stringify([s.routeId ?? s.professionKey, s.savedId]))).size === sources.length),
 }).strict();
 export const removeUnifiedItemSchema = unifiedSourceSnapshotSchema;
 export const progressSchema = z.object({status:z.enum(["planned","in_progress","done","skipped"]),reflection:z.enum(["useful","unsure","not_useful"]).nullable()}).strict();
 export const updateUnifiedProgressSchema = unifiedSourceSnapshotSchema.extend({progress:progressSchema}).strict();
 export type UnifiedProgress = z.infer<typeof progressSchema> & {completedAt:string|null;updatedAt:string|null};
 
-/** Lock the existing session rows in deterministic order, compare EVERY source
- * and its version, then remove all matching aliases in one atomic statement.
- * A stale per-profession PUT will subsequently fail its existing version check.
- * A concurrent insert of a new source may be ordered after this removal.
- */
-const LOCK_UNIFIED_SOURCES_SQL = `WITH locked AS MATERIALIZED (
-  SELECT id, profession_key, saved_ids, version FROM education_routes
-  WHERE session_id = $1 ORDER BY profession_key FOR UPDATE
+// Recheck ownership under lock so an anonymous request admitted just before
+// a session is claimed cannot operate on its new account's plan.
+const LOCK_UNIFIED_SOURCES_SQL = `WITH viewer AS MATERIALIZED (
+  SELECT id, account_id FROM sessions
+  WHERE id = $1 AND account_id IS NOT DISTINCT FROM $4::uuid
+  FOR UPDATE
+), scope AS MATERIALIZED (
+  SELECT plan.id FROM viewer
+  JOIN personal_routes membership ON membership.session_id = viewer.id
+  JOIN personal_route_plans plan ON plan.id = membership.plan_id
+    AND plan.account_id IS NOT DISTINCT FROM viewer.account_id
+  FOR UPDATE OF plan
+), locked AS MATERIALIZED (
+  SELECT route.id, route.session_id, route.profession_key, route.saved_ids, route.version
+  FROM scope
+  JOIN personal_routes member ON member.plan_id = scope.id
+  JOIN education_routes route ON route.session_id = member.session_id
+  WHERE EXISTS (SELECT 1 FROM unnest(route.saved_ids) AS item(saved_id)
+    WHERE personal_route_item_key(item.saved_id) = $2)
+  ORDER BY route.id FOR UPDATE OF route
 ), actual AS (
-  SELECT l.profession_key, s.saved_id, l.version
-  FROM locked l CROSS JOIN LATERAL unnest(l.saved_ids) AS s(saved_id)
-  WHERE CASE
-    WHEN lower(s.saved_id) ~ '^prog_[0-9]{3,4}$' THEN 'program:' || lower(s.saved_id)
-    WHEN lower(s.saved_id) LIKE 'program:%' THEN lower(s.saved_id)
-    WHEN lower(s.saved_id) ~ '^trial_[0-9]{3,4}$' THEN 'trial:' || lower(s.saved_id)
-    WHEN left(lower(s.saved_id),5) = 'step_' THEN 'step:' || lower(s.saved_id)
-    ELSE 'unknown:' || lower(s.saved_id)
-  END = $2
+  SELECT l.id AS route_id, l.profession_key, item.saved_id, l.version
+  FROM locked l CROSS JOIN LATERAL unnest(l.saved_ids) AS item(saved_id)
+  WHERE personal_route_item_key(item.saved_id) = $2
 ), expected AS (
-  SELECT "professionKey" AS profession_key, "savedId" AS saved_id, version
-  FROM jsonb_to_recordset($3::jsonb) AS e("professionKey" text,"savedId" text,version int)
+  SELECT COALESCE(e."routeId", legacy.id), e."professionKey", e."savedId", e.version
+  FROM jsonb_to_recordset($3::jsonb) AS e("routeId" uuid, "professionKey" text, "savedId" text, version int)
+  LEFT JOIN locked legacy ON e."routeId" IS NULL AND legacy.session_id = $1 AND legacy.profession_key = e."professionKey"
 ), difference AS (
   (SELECT * FROM actual EXCEPT SELECT * FROM expected)
   UNION ALL
   (SELECT * FROM expected EXCEPT SELECT * FROM actual)
- )`;
+)`;
+
+const MIRROR_VIEWER_PROGRESS_SQL = `mirror AS (
+  UPDATE sessions viewer SET education_route_progress = progress.items
+  FROM progress WHERE viewer.id = $1
+  RETURNING viewer.id
+)`;
 
 export const REMOVE_UNIFIED_ITEM_SQL = `${LOCK_UNIFIED_SOURCES_SQL}, updated AS (
   UPDATE education_routes r SET
     saved_ids = ARRAY(SELECT s.saved_id FROM unnest(l.saved_ids) WITH ORDINALITY AS s(saved_id,ord)
-      WHERE NOT EXISTS (SELECT 1 FROM actual a WHERE a.profession_key=l.profession_key AND a.saved_id=s.saved_id)
+      WHERE NOT EXISTS (SELECT 1 FROM actual a WHERE a.route_id=l.id AND a.saved_id=s.saved_id)
       ORDER BY s.ord),
     version = r.version + 1, updated_at = now()
   FROM locked l
-  WHERE r.id=l.id AND EXISTS (SELECT 1 FROM actual a WHERE a.profession_key=l.profession_key)
+  WHERE r.id=l.id AND EXISTS (SELECT 1 FROM actual a WHERE a.route_id=l.id)
     AND NOT EXISTS (SELECT 1 FROM difference)
   RETURNING r.id
-)
- , cleared AS (
-  UPDATE sessions s SET education_route_progress = s.education_route_progress - $2::text
-  WHERE s.id=$1 AND EXISTS (SELECT 1 FROM updated)
-  RETURNING s.id
-)
-SELECT COUNT(*)::int AS changed FROM updated`;
+), progress AS (
+  UPDATE personal_route_plans plan SET progress = plan.progress - $2::text
+  FROM scope WHERE plan.id = scope.id AND EXISTS (SELECT 1 FROM updated)
+  RETURNING plan.progress AS items
+), ${MIRROR_VIEWER_PROGRESS_SQL}
+SELECT COUNT(*)::int AS changed FROM mirror`;
 
-export async function removeUnifiedItem(query: (sql:string,params:unknown[])=>Promise<{rows:Record<string,unknown>[]}>, sessionId: string, input: z.infer<typeof removeUnifiedItemSchema>): Promise<boolean> {
-  const result = await query(REMOVE_UNIFIED_ITEM_SQL,[sessionId,input.key,JSON.stringify(input.sources)]);
+export async function removeUnifiedItem(query: RouteQuery, sessionId: string, input: z.infer<typeof removeUnifiedItemSchema>, accountId: string | null = null): Promise<boolean> {
+  const result = await query(REMOVE_UNIFIED_ITEM_SQL, [sessionId, input.key, JSON.stringify(input.sources), accountId]);
   return Number(result.rows[0]?.changed ?? 0) > 0;
 }
 
 export const UPDATE_UNIFIED_PROGRESS_SQL = `${LOCK_UNIFIED_SOURCES_SQL}, updated AS (
   UPDATE education_routes r SET version=r.version+1, updated_at=now()
-  FROM locked l WHERE r.id=l.id AND EXISTS (SELECT 1 FROM actual a WHERE a.profession_key=l.profession_key)
+  FROM locked l WHERE r.id=l.id AND EXISTS (SELECT 1 FROM actual a WHERE a.route_id=l.id)
     AND NOT EXISTS (SELECT 1 FROM difference)
   RETURNING r.id
 ), progress AS (
-  UPDATE sessions s SET education_route_progress = jsonb_set(s.education_route_progress, ARRAY[$2::text], jsonb_build_object(
-    'status',$4::text,'reflection',$5::text,
-    'completedAt', CASE WHEN $4::text='done' THEN
-      COALESCE(s.education_route_progress -> $2::text ->> 'completedAt', to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ELSE NULL END,
+  UPDATE personal_route_plans plan SET progress = jsonb_set(plan.progress, ARRAY[$2::text], jsonb_build_object(
+    'status',$5::text,'reflection',$6::text,
+    'completedAt', CASE WHEN $5::text='done' THEN
+      COALESCE(plan.progress -> $2::text ->> 'completedAt', to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ELSE NULL END,
     'updatedAt',to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
   ), true)
-  WHERE s.id=$1 AND EXISTS (SELECT 1 FROM updated)
-  RETURNING s.id
-)
-SELECT COUNT(*)::int AS changed FROM progress`;
+  FROM scope WHERE plan.id = scope.id AND EXISTS (SELECT 1 FROM updated)
+  RETURNING plan.progress AS items
+), ${MIRROR_VIEWER_PROGRESS_SQL}
+SELECT COUNT(*)::int AS changed FROM mirror`;
 
-export async function updateUnifiedProgress(query: (sql:string,params:unknown[])=>Promise<{rows:Record<string,unknown>[]}>, sessionId: string, input: z.infer<typeof updateUnifiedProgressSchema>): Promise<boolean> {
-  const result = await query(UPDATE_UNIFIED_PROGRESS_SQL,[sessionId,input.key,JSON.stringify(input.sources),input.progress.status,input.progress.reflection]);
+export async function updateUnifiedProgress(query: RouteQuery, sessionId: string, input: z.infer<typeof updateUnifiedProgressSchema>, accountId: string | null = null): Promise<boolean> {
+  const result = await query(UPDATE_UNIFIED_PROGRESS_SQL, [sessionId, input.key, JSON.stringify(input.sources), accountId, input.progress.status, input.progress.reflection]);
   return Number(result.rows[0]?.changed ?? 0)>0;
 }
 
@@ -164,12 +204,8 @@ export function progressFor(key:string, value:unknown):UnifiedProgress {
   return {...parsed.data,completedAt:parsed.data.status==="done"&&typeof row.completedAt==="string"?row.completedAt:null,updatedAt:typeof row.updatedAt==="string"?row.updatedAt:null};
 }
 
-export const READ_UNIFIED_WITH_PROGRESS_SQL = `SELECT r.id,r.profession_key,r.completed,r.saved_ids,r.version,r.updated_at,p.school_grade,s.education_route_progress
-FROM education_routes r JOIN sessions s ON s.id=r.session_id LEFT JOIN profiles p ON p.session_id=s.id
-WHERE r.session_id=$1 ORDER BY r.profession_key`;
-
-export async function readUnifiedWithProgress(query:(sql:string,params:unknown[])=>Promise<{rows:Record<string,unknown>[]}>,sessionId:string) {
-  const {rows}=await query(READ_UNIFIED_WITH_PROGRESS_SQL,[sessionId]);
+export async function readUnifiedWithProgress(query: RouteQuery, sessionId: string, accountId: string | null = null) {
+  const {rows}=await query(READ_UNIFIED_WITH_PROGRESS_SQL, [sessionId, accountId]);
   const grade=rows[0]?.school_grade;
   return decorateUnifiedRoute(projectUnifiedRoute(rows),grade==null?null:Number(grade)).map(item=>({...item,progress:progressFor(item.key,rows[0]?.education_route_progress)}));
 }

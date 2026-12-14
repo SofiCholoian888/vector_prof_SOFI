@@ -6,11 +6,12 @@ const waiting = "/assets/mascots/snegurochka/snegurochka_wait.webp";
 const queued = "/assets/mascots/leshii/leshii_wait.webp";
 const recovery = "/assets/mascots/snegurochka/snegurochka_recover.webp";
 
-export default function GenerationStatus({ busy, queue, error, onRetry }: {
+export default function GenerationStatus({ busy, queue, error, onRetry, onEdit }: {
   busy: boolean;
   queue: GenerationQueueUpdate | null;
   error: string;
   onRetry: () => void;
+  onEdit?: () => void;
 }) {
   const phase = queue?.jobStatus === "pending" ? "Ожидание в очереди" : queue?.jobStatus === "running" ? "Подбор рекомендаций" : "Подготовка запроса";
   const art = busy ? (queue?.jobStatus === "pending" ? queued : waiting) : recovery;
@@ -36,6 +37,7 @@ export default function GenerationStatus({ busy, queue, error, onRetry }: {
         ) : (
           <>
             <p role="alert" className="error">{error || "Не удалось получить результат"}</p>
+            {onEdit && <button type="button" className="pill" onClick={onEdit}>Уточнить ответы</button>}
             <button type="button" className="pill primary" onClick={onRetry}>Повторить анализ</button>
           </>
         )}

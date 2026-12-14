@@ -1,5 +1,7 @@
 # Реестр переменных развёртывания
 
+**Актуальный публичный адрес Railway (с 14.12.2026):** https://vector-app.up.railway.app/ Публичный origin Frontend; не подставлять его вместо приватного `BACKEND_INTERNAL_URL` или `DATABASE_URL`.
+
 FE — Frontend, BE — Backend, W — Worker, DB — PostgreSQL. Код читает переменные ниже. В графе Railway секреты и параметры провайдера поступают из утверждённого окружения. Пустое значение в примере означает отсутствие настройки.
 
 ## Сеть, база и версии
@@ -50,9 +52,20 @@ Origin, cookie и CSRF используют штатные правила Backen
 
 ## Шлюз и поиск
 
+Для корпоративного LiteLLM базовый URL — `https://litellmru.ds-hub-cf.ru` **без `/v1`** и без суффикса endpoint. Backend и Worker используют этот же адрес. Клиент `gatewayEndpoint` добавляет `/chat/completions` для GigaChat-3-Lightning или `/embeddings` для EmbeddingsGigaR; итоговые URL не содержат `/v1`. `LLM_BASE_URL`, если задан, имеет приоритет над `AI_API_BASE_URL`: не оставляйте там старый адрес. Ключ передаётся только через серверный секрет.
+
+```dotenv
+AI_API_BASE_URL=https://litellmru.ds-hub-cf.ru
+AI_MODEL=GigaChat-3-Lightning
+LLM_EMBEDDINGS_MODEL=EmbeddingsGigaR
+# AI_API_KEY задаётся отдельно из защищённого хранилища.
+```
+
+Защита совместимости: для этого конкретного корпоративного HTTPS-хоста клиент удаляет устаревший суффикс `/v1`, если он остался в окружении. Для других провайдеров их собственные пути сохраняются. Исследовательский benchmark и диагностический proxy также используют корневой адрес. Фактические запросы: `POST https://litellmru.ds-hub-cf.ru/chat/completions` и `POST https://litellmru.ds-hub-cf.ru/embeddings`. Проверять оба маршрута авторизованным синтетическим запросом из целевой сети; наличие переменных или HTTP 200 без валидного результата не является приёмкой.
+
 | Name | Service | Required | Secret | Назначение | Default / validation | Source | Environment / migration |
 |---|---|---|---|---|---|---|---|
-| `AI_API_BASE_URL`, `LLM_BASE_URL` | BE, W | Один URL | Нет | OpenAI-совместимый шлюз | HTTPS, LLM-имя имеет приоритет | Корпоративный шлюз | Проверить TLS, сетевой маршрут и доступ |
+| `AI_API_BASE_URL`, `LLM_BASE_URL` | BE, W | Один URL | Нет | OpenAI-совместимый шлюз | `https://litellmru.ds-hub-cf.ru` (без `/v1`), LLM-имя имеет приоритет | Корпоративный шлюз | Проверить TLS, сетевой маршрут и доступ |
 | `AI_API_KEY`, `LLM_API_KEY` | BE, W | Один ключ | Да | Авторизация шлюза | LLM-имя имеет приоритет | Хранилище | Требуется разрешение выдавшего ключа |
 | `AI_MODEL`, `LLM_MODEL` | BE, W | Для живого AI | Нет | Chat model | GigaChat-3-Lightning в текущем контракте, LLM-имя имеет приоритет | Gateway | Перенести точное имя |
 | `LLM_EMBEDDINGS_MODEL` | BE, W | Для semantic | Нет | Модель эмбеддингов | EmbeddingsGigaR, размерность 2560 | Gateway и индекс | Перенести имя и проверенный индекс |
@@ -76,6 +89,9 @@ Origin, cookie и CSRF используют штатные правила Backen
 | `GENERATION_GATEWAY_CAPACITY_VERIFIED`, `GENERATION_GATEWAY_BUDGET_VERIFIED` | BE, W | По релизу | Нет | Разрешение увеличенных лимитов | false до приёмки | Владелец Gateway | Сохранить gates |
 | `RATE_LIMIT_GENERATION`, `RATE_LIMIT_READS`, `RATE_LIMIT_WRITES`, `RATE_LIMIT_TRACK_IP` | BE | Нет | Нет | Прикладные лимиты | Положительные значения, defaults в `abuse-guard.ts` | Политика безопасности | Сверить |
 | `RATE_LIMIT_DISABLED` | BE | Dev | Нет | Тестовое отключение ограничений | В целевой сборке запрещено | Тесты | Не переносить |
+| `VECTOR_INGRESS_TOKEN` | BE и reverse proxy | Для доверенного ingress | Да | Проверяет происхождение IP, выставленного на входе | 64 строчных hex-символа. Прокси перезаписывает `X-Vector-Proxy-Token` и `X-Vector-Client-IP` | Хранилище | Не передавать браузеру и не записывать в журналы |
+| `VECTOR_PILOT_NAT_IPS` | BE | Для школьного пилота | Нет | Утверждённые внешние адреса школ | Индивидуальные IPv4/IPv6 через запятую | Сетевой администратор школы | Проверить фактический NAT |
+| `VECTOR_PILOT_TRACK_LIMIT` | BE | Нет | Нет | Запросы начала диагностики с утверждённого NAT за минуту | 50–60, по умолчанию 60. Остальные получают 30. Общий предел 120 сохранён | Контракт пилота | Проверить 50 холодных сессий на целевом входе |
 | `PERF_METRICS_TOKEN`, `ASSISTANT_MONITOR_TOKEN` | BE | Для внутреннего мониторинга | Да | Read-only мониторинг | Отдельные токены | Оператор | Перенести через хранилище |
 | `ASSISTANT_ENABLED` | BE | По релизу | Нет | Допуск примерочной | true только по условиям выпуска | Владелец продукта | Перенести разрешённый режим |
 | `ASSISTANT_DAILY_LIMIT` | BE | Нет | Нет | Квота на аккаунт в сутки | 60, допустимо 1–60 | Политика | Перенести |
@@ -104,3 +120,8 @@ Origin, cookie и CSRF используют штатные правила Backen
 | `GENERATION_STAND`, `GENERATION_STAND_DATABASE_URL`, `DR_CONFIRM_SYNTHETIC`, `DR_PG_CONTAINER` | Изолированный PostgreSQL | Для drill | Тестовые | Запуск локальной приёмки | Локальные имена и изолированная сеть | Workflow | Использовать только синтетику |
 | `CONFIRM_CATALOG_SYNC`, `CONFIRM_FREEZE_SYNC`, `CONFIRM_FREEZE_SYNC_DATABASE`, `CATALOG_AUDIT_ALLOW_DB`, `SESSION_CLEANUP_APPLY` | Операторские скрипты | По операции | Нет | Подтверждения и гейты | Сверяются с активным Data Freeze и разрешённой целью | Оператор | Задаются только для выбранного действия |
 | `E2E_BASE_URL`, `E2E_CLARIFICATIONS_FILE`, `E2E_CONFIRM_REMOTE_WRITES`, `PERF_TEST_TARGET`, `PERF_CONFIRM_ISOLATED`, `PROBE_CONCURRENCY`, `PROBE_REQUESTS_PER_CLIENT`, `PROXY_MODE`, `PROXY_TARGET` | Тесты и probes | По сценарию | Нет | Изолированный тест, измерение или тестовый адаптер | Только разрешённые цели и fixture | Workflow/QA | Настроить в тестовом окружении |
+
+
+### Workshop release scope and retention
+- `ASSISTANT_RETENTION_DAYS=30` on Backend and Worker (reference variable recommended). Worker runs cleanup on startup and hourly, including 30-day aggregate metrics. Never enable without verifying runtime cleanup.
+- Production requires explicit `ASSISTANT_ACCESS_SCOPE`. For restricted demonstrations: `demo`, `ASSISTANT_DEMO_ACCOUNT_IDS` (comma-separated verified account UUIDs), `ASSISTANT_OOD_MODE=rules`, `ASSISTANT_EXTERNAL_SEARCH=false`, and `ASSISTANT_GUARD_APPROVED=true` only after documented approval of the extra verifier call. No anonymous access in demo scope. Public scope requires explicit operator release and guard approval; do not treat demo approval as school-pilot approval. Keep `ASSISTANT_ENABLED=false` until gates are met. Never log the account allowlist or credentials.

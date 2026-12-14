@@ -24,7 +24,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 const base = (process.env.TEST_BASE_URL || 'http://127.0.0.1:3001').replace(/\/$/, '');
 const accountPath = process.env.TEST_ACCOUNT_PATH || '/account';
 const viewports = [
-  [320, 568], [375, 667], [390, 844], [430, 932], [768, 1024],
+  [320, 568], [360, 800], [375, 667], [390, 844], [430, 932], [768, 1024],
   [1024, 768], [1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440],
 ].map(([width, height]) => ({ width, height }));
 const sizes = viewports.map(v => v.width);
@@ -141,6 +141,13 @@ for (const viewport of viewports) {
     await check(page, width, 'кабинет', { buttons: false });
     const forms = await page.locator('.account-shell input:visible').count();
     if (forms === 0) failures.push(`${width}: в кабинете нет видимых полей формы`);
+
+    for (const [path, title] of [['/how-it-works','как это работает'], ['/about','о проекте']]) {
+      const response = await page.goto(base + path, { waitUntil: 'networkidle', timeout: 30000 });
+      if (!response?.ok()) failures.push(`${width}: ${title} HTTP ${response?.status()}`);
+      await page.screenshot({ path: `test-results/responsive/${path.slice(1)}-${width}.png`, fullPage: true });
+      await check(page, width, title);
+    }
 
     if (errors.length) failures.push(`${width}: JS-ошибки ${errors.join(' | ')}`);
   } catch (error) {

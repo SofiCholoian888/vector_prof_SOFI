@@ -14,17 +14,17 @@
     "images:measure": "node scripts/measure-images.mjs"
   },
   "dependencies": {
-    "next": "^15.5.28",
+    "next": "15.5.29",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "typescript": "^5.9.2"
+  },
+  "overrides": {
+    "postcss": "8.5.35"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
     "@types/node": "^22.18.6",
     "@types/react": "^19.1.13"
-  },
-  "overrides": {
-    "postcss": "8.5.34"
   }
 }

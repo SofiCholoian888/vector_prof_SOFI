@@ -1,22 +1,36 @@
 :root {
-  --vx-ink: #172b43;
-  --vx-muted: #526579;
-  --vx-paper: #f5f8fa;
+  --vx-ink: #101943;
+  --vx-muted: #4a587a;
+  --vx-paper: #f3f7ff;
   --vx-surface: #fff;
-  --vx-line: #d7e1e9;
-  --vx-accent: #006d68;
-  --vx-accent-hover: #00544f;
+  --vx-line: #dce6f8;
+  --vx-accent: #007d79;
+  --vx-accent-hover: #005c57;
   --vx-accent-soft: #e7f5ef;
   --vx-focus: #215a9b;
   --vx-error: #91262d;
   --vx-radius-small: 10px;
   --vx-radius: 20px;
-  --vx-shadow: 0 8px 26px rgb(23 43 67 / 7%);
+  --vx-shadow: 0 12px 35px #4974aa16;
+  /* Historical source: 3de97d913856cab06ee4b482a01aea46291ec725, app/globals.css. */
+  --vx-brand-violet: #6631e2;
+  --vx-brand-blue: #082f9e;
+  --vx-brand-mint: #0adca1;
+  --vx-brand-mint-ink: #00765f;
+  --vx-brand-original: linear-gradient(110deg, var(--vx-brand-violet) 0%, var(--vx-brand-blue) 48%, var(--vx-brand-mint) 100%);
+  /* White text needs >=4.5:1 contrast; the historical mint stop is decorative only. */
+  --vx-brand-cta: linear-gradient(110deg, var(--vx-brand-violet) 0%, var(--vx-brand-blue) 48%, var(--vx-brand-mint-ink) 100%);
+  --vx-brand-hero: linear-gradient(100deg,#f4fbff 0%,#e5f0ff 55%,#d5e8ff 100%);
+  --vx-brand-panel: linear-gradient(145deg,#eaf5ff,#f0eeff 56%,#e9f8ff);
+  --vx-brand-surface: linear-gradient(135deg,#fffdfef0,#f5faffed);
+  --vx-brand-shadow: 0 7px 17px #3436a830;
+  --vx-brand-logo: #0873ce;
+  --vx-pill-radius: 999px;
   --vx-space: clamp(16px, 2.7vw, 40px);
   --vx-control: 44px;
   --vx-content: 86rem;
   --vx-gutter: clamp(16px, 3.2vw, 48px);
-  --vx-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --vx-font: Arial, "Helvetica Neue", sans-serif;
 }
 
 :root {

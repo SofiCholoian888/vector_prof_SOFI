@@ -81,6 +81,8 @@ jobs:
             timeout --kill-after=5s 90s node --experimental-strip-types --import ./tests/register-app-alias.mjs --test --test-timeout=75000 "tests/${name}.integration.test.ts" 2>&1 | tee "/tmp/vector-pg-results/${name}.txt" || failed=1
             grep -q '^# skipped 0$' "/tmp/vector-pg-results/${name}.txt" || failed=1
           done
+          timeout --kill-after=5s 90s npm run test:generation-stand 2>&1 | tee /tmp/vector-pg-results/generation-stand.txt || failed=1
+          grep -q '^# skipped 0$' /tmp/vector-pg-results/generation-stand.txt || failed=1
           exit "$failed"
       - uses: actions/upload-artifact@v6
         if: always()

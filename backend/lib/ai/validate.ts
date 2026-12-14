@@ -170,6 +170,9 @@ export function validateResponse(rawText: string, ctx: ValidationContext): Valid
   checkText(data.next_step, "next_step");
   data.warnings.forEach((warning, index) => checkText(warning, `warnings[${index}]`));
 
+  if (data.status === "low_signal" && ctx.answerRefs.size >= agePolicy.min_signal_answers) {
+    errors.push("status: low_signal противоречит количеству переданных значимых ответов");
+  }
   if (data.status !== "ok") {
     const hasSuggestions = "hypotheses" in data
       ? data.hypotheses.length > 0

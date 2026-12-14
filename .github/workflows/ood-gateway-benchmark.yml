@@ -17,6 +17,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r ml/ood/research/requirements.txt
+      - name: Check corporate gateway route contract (offline)
+        working-directory: ml/ood/research
+        run: python -c 'from gateway_benchmark import BASE, gateway_endpoint; assert BASE == "https://litellmru.ds-hub-cf.ru"; assert all(gateway_endpoint(r) == BASE + "/" + r for r in ("models", "embeddings", "chat/completions"))'
       - name: Bounded comparison on known development examples
         env:
           OOD_BENCHMARK_KEY: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && secrets.OOD_BENCHMARK_KEY || '' }}

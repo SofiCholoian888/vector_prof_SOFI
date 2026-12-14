@@ -90,3 +90,47 @@ export function createGenerationCounters() {
     },
   };
 }
+
+// Only fixed categories and normalized schema paths are returned; model text,
+// unknown keys, values, evidence IDs and provider error fragments never leave the process.
+export function safeValidationReasons(errors: unknown): string[] {
+  if (!Array.isArray(errors)) return [];
+  const codes = new Set<string>();
+  const rules: [RegExp,string][] = [
+    [/^empty_hypotheses$/,"empty_hypotheses"], [/^no_json:/,"no_json"], [/^invalid_json:/,"invalid_json"],
+    [/^schema_version:/,"schema_version"],
+    [/^status: ok требует минимум/,"too_few_hypotheses"],
+    [/^status: превышен возрастной лимит/,"too_many_hypotheses"],
+    [/^status: low_signal противоречит/,"false_low_signal"],
+    [/^(?:low_signal|no_match): списки рекомендаций/,"status_inconsistent"],
+  ];
+  for (const error of errors) {
+    if(typeof error!=="string") continue;
+    const direct=rules.find(([re])=>re.test(error));
+    if(direct){codes.add(direct[1]);continue;}
+    const field=/^(summary|next_step|path_note|warnings|industries|hypotheses|interest_tags|activity_ids)(?:\[\d+\]|\.\d+)?(?:\.(why|what_to_try|watch_out|evidence_refs|industry_id|profession_id|trial_ids|program_ids|match_strength|activity_links|tag)(?:\[\d+\]|\.\d+)?(?:\.(type|evidence_refs)(?:\[\d+\]|\.\d+)?)?)?:\s*([^\n]*)/.exec(error);
+    if(!field){codes.add("schema_other");continue;}
+    const path=[field[1],field[2],field[3]].filter(Boolean).join(".");
+    const msg=field[4];
+    const reason =
+      /^запрещенное слово/.test(msg)?"forbidden_term":
+      /^содержит цифры/.test(msg)?"digits":
+      /^предложение превышает/.test(msg)?"sentence_length":
+      /^выдуманный ref/.test(msg)?"unknown_evidence":
+      /^укажи хотя бы одну ссылку/.test(msg)?"profession_evidence":
+      /^evidence_refs не подтверждают/.test(msg)?"industry_evidence":
+      /^повторяющийся profession_id/.test(msg)?"duplicate_profession":
+      /^повторяющийся industry_id/.test(msg)?"duplicate_industry":
+      /^профессии .* нет среди кандидатов$/.test(msg)?"not_candidate":
+      /^профессии .* нет в каталоге$/.test(msg)?"unknown_profession":
+      /^отрасль не соответствует/.test(msg)?"industry_mismatch":
+      /^отрасли .* нет в реестре$/.test(msg)?"unknown_industry":
+      /^неподтверждённое утверждение/.test(msg)?"unsupported_student_claim":
+      /^объяснение пустое/.test(msg)?"empty_explanation":
+      /^(?:проба|программа) .* отсутствует в каталоге профессии$/.test(msg)?"invalid_catalog_link":
+      /^(?:вид деятельности|активность) .* отсутствует в каталоге$/.test(msg)?"invalid_activity":
+      "schema_field";
+    codes.add(path+":"+reason);
+  }
+  return [...codes].sort().slice(0,40);
+}

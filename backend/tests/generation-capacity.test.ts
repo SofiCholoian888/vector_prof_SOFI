@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generationCapacity, approximateQueueWait } from "../lib/generation-capacity.ts";
 
-test("базовая ёмкость: 20 выполняются и 180 ожидают; бюджет не увеличен", () => {
+test("базовая ёмкость составляет 20 выполняющихся и 180 ожидающих задач", () => {
   const cfg = generationCapacity({});
   assert.equal(cfg.concurrency, 20);
   assert.equal(cfg.queueLimit, 180);

@@ -140,7 +140,7 @@ function sendFile(plan: Extract<EmailPlan, { transport: "file" }>, message: Emai
 }
 
 function safeAttachmentName(filename: string) {
-  return filename === "vector-route.pdf" ? filename : "vector-route.pdf";
+  return /^Вектор_маршрут(?:_класс(?:[1-9]|10|11))?_\d{4}-\d{2}-\d{2}\.pdf$/.test(filename) ? filename : "vector-route.pdf";
 }
 
 function wrapBase64(bytes: Uint8Array) {
@@ -165,7 +165,7 @@ export function reportDataPayload(message: EmailMessage) {
     text,
     `--${boundary}`,
     `Content-Type: application/pdf`,
-    `Content-Disposition: attachment; filename="${filename}"`,
+    `Content-Disposition: attachment; filename="vector-route.pdf"${filename!=="vector-route.pdf"?`; filename*=UTF-8\x27\x27${encodeURIComponent(filename)}`:""}`,
     `Content-Transfer-Encoding: base64`,
     ``,
     wrapBase64(attachment.bytes),

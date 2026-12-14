@@ -5,7 +5,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 export function assertAuthorizedTestTarget(base, env = process.env) {
   const url = new URL(base);
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid E2E target");
-  if (["vector-app.ai4edu.ru", "vector-app.up.railway.app"].includes(url.hostname)) throw new Error("Old stand is forbidden");
+  if (["vector-app.ai4edu.ru", "vector-app.up.railway.app", "vectorprof-production.up.railway.app"].includes(url.hostname)) {
+    throw new Error("Old stand is forbidden");
+  }
   if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
       (url.protocol !== "https:" || env.E2E_CONFIRM_REMOTE_WRITES !== "true")) {
     throw new Error("Remote test writes require HTTPS and E2E_CONFIRM_REMOTE_WRITES=true");

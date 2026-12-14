@@ -1,13 +1,18 @@
 import { test, expect } from "@playwright/test";
 
-for (const width of [320,375,390,430,768,1024,1280,1440,1920]) {
+for (const width of [320,360,375,390,414,430,768,1024,1280,1440,1920]) {
   test("Главная: адаптивность и переход, ширина " + width, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const hero = page.locator("main > .hero");
-    await expect(hero.getByRole("heading", { level: 1 })).toHaveText(/Твоё будущее/);
-    const start = hero.getByRole("button", { name: "Начать исследование →" });
+    await expect(hero.getByRole("heading", { level: 1 })).toHaveText(/Один сервис.*несколько путей.*к твоему будущему/);
+    const start = hero.getByRole("button", { name: "Начать маршрут →" });
     await expect(start).toBeEnabled();
+    await expect(start).toHaveCSS("background-image", /linear-gradient/);
+    await expect(hero).toHaveCSS("background-image", /linear-gradient/);
+    await expect(start).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(page.locator(".feature-row li")).toHaveCount(4);
+    await expect(page.locator(".logo b").first()).toHaveCSS("color", "rgb(8, 115, 206)");
     await expect(hero.getByRole("button", { name: /Демо-версия/ })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     if (width === 390 || width === 1440) {
@@ -37,4 +42,18 @@ test("Справка меняет карту пути по классу с кл�
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   await page.getByRole("link", { name: "Выбрать свой класс →" }).click();
   await expect(page).toHaveURL(/#ages$/);
+});
+
+test("Фирменная авторизация сохраняет доступность и отдельную вторичную навигацию", async ({ page }, testInfo) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/account");
+    const shell = page.locator(".account-shell");
+    await expect(shell).toBeVisible();
+    const cta = shell.locator(".pill.primary").first();
+    await expect(cta).toBeVisible();
+    await expect(cta).toHaveCSS("background-image", /linear-gradient/);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path:testInfo.outputPath("brand-account-"+width+".png"),fullPage:true,animations:"disabled"});
+  }
 });

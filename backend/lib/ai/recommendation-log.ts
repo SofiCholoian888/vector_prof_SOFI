@@ -8,7 +8,14 @@ import type { ChatResponse } from "./llm/client";
 // different city or imported document must keep the raw response private.
 export function syntheticProfileId(prepared: PreparedSofiInput): number | undefined {
   if (process.env.SOFI_LOG_SYNTHETIC_RESPONSES !== "true") return;
-  return getMockStudents().find(student => {
+  let students;
+  try {
+    students = getMockStudents();
+  } catch {
+    // Diagnostic fixtures are optional on the worker. Fail closed without logging content.
+    return;
+  }
+  return students.find(student => {
     if (student.grade !== prepared.student.school_grade) return false;
     const canonical = prepareSofiInput({
       profile: { schoolGrade: student.grade, municipality: student.city },
@@ -30,9 +37,13 @@ function safeContent(text: string) {
   return text.slice(0, 12000);
 }
 
-export function recommendationLogger(promptVersion: string, requestId?: string, syntheticId?: number) {
-  const request_id = requestId && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(requestId)
+export function diagnosticRequestId(requestId?: string) {
+  return requestId && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(requestId)
     ? requestId : randomUUID();
+}
+
+export function recommendationLogger(promptVersion: string, requestId?: string, syntheticId?: number) {
+  const request_id = diagnosticRequestId(requestId);
   return (response: ChatResponse, attempt: number) => {
     const usage = response.usage as Record<string, unknown> | undefined;
     const tokens = (key: string) => Number.isSafeInteger(usage?.[key]) ? usage?.[key] : null;

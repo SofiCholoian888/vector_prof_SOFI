@@ -24,7 +24,7 @@ pending=$(mktemp -d "$destination/.vector-backup.XXXXXXXX")
 trap 'rm -rf -- "$pending"' EXIT
 
 # Keep connection details, database errors and all unencrypted rows out of stdout and stderr.
-if ! pg_dump --dbname="$(pg_connection)" -w --format=custom --lock-wait-timeout=5s 2>/dev/null |
+if ! pg_client pg_dump --dbname="$(pg_connection)" -w --format=custom --lock-wait-timeout=5s 2>/dev/null |
   age --encrypt --recipients-file "$recipients" -o "$pending/database.dump.age"; then
   die 'Backup failed; check PostgreSQL access and the encryption recipient in the approved environment.'
 fi

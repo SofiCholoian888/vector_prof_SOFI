@@ -1,4 +1,5 @@
-const base=(process.env.LLM_BASE_URL||process.env.AI_API_BASE_URL||"").trim().replace(/\/+$/,"");
+import { normalizeGatewayBase } from "../lib/ai/gateway-env.ts";
+const base=normalizeGatewayBase(process.env.LLM_BASE_URL?.trim()||process.env.AI_API_BASE_URL||"");
 const key=process.env.LLM_API_KEY||process.env.AI_API_KEY;
 if(!base||!key){console.log("[RAG probe] Gateway configuration unavailable; skipped");process.exit(0);}
 try{

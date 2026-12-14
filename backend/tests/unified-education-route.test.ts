@@ -7,15 +7,16 @@ function row(profession_key:string,saved_ids:string[],version=1) {
   return {profession_key,saved_ids,version,completed:[],updated_at:"2026-12-08T09:00:00.000Z"};
 }
 
-test("unified route reads all existing profession rows and deduplicates program aliases while preserving sources", async () => {
+test("the canonical plan deduplicates program aliases while preserving sources", async () => {
   const data = [
     row("prof_001",["program:prog_001"],2),
     row("prof_002",["trial_002","prog_001","step_001"],3),
     row("prof_003",["trial_9999"],4),
   ];
   const result = await readUnifiedRoute(async (sql,params)=>{
-    assert.match(sql,/WHERE session_id = \$1/);
-    assert.deepEqual(params,[SESSION]);
+    assert.match(sql,/JOIN personal_routes member ON member\.plan_id = plan\.id/);
+    assert.match(sql,/viewer\.account_id IS NOT DISTINCT FROM \$2::uuid/);
+    assert.deepEqual(params,[SESSION,null]);
     return {rows:data};
   },SESSION);
   assert.equal(result.length,4);
@@ -52,4 +53,17 @@ test("progress accepts only the SA-04 statuses and reflection codes",()=>{
   const stored={status:"done",reflection:"useful",completedAt:"2026-12-08T09:00:00Z",updatedAt:"2026-12-08T09:00:00Z"};
   assert.deepEqual(progressFor(item.key,{[item.key]:stored}),stored);
   assert.equal(progressFor("other", {[item.key]:stored}).status,"planned");
+});
+
+test("junior plans recover saved catalog activities without revealing older-tier content",()=>{
+  const items=projectUnifiedRoute([
+    row("none",["trial_005","trial_102","trial_9999"]),
+    row("prof_005",["trial_001"]),
+  ]);
+  const grade2=decorateUnifiedRoute(items,2);
+  assert.match(grade2.find(item=>item.id==="trial_005")?.title??"",/Человек и природа/);
+  assert.match(grade2.find(item=>item.id==="trial_102")?.title??"",/Замечательные животные/);
+  assert.equal(grade2.find(item=>item.id==="trial_001")?.title,null);
+  assert.equal(grade2.find(item=>item.id==="trial_9999")?.title,null);
+  assert.equal(decorateUnifiedRoute(items,5).find(item=>item.id==="trial_102")?.title,null);
 });

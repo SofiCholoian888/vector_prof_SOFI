@@ -11,7 +11,7 @@ export { sessionProofConfigured, sessionProofEnforced };
 
 export const sessionIdSchema = z.string().uuid();
 
-export function readSessionId(request: NextRequest) {
+export function readSessionId(request: NextRequest): { error: ReturnType<typeof jsonError> } | { sessionId: string } {
   const sessionId = request.headers.get("X-Session-ID");
 
   if (!sessionId) {
@@ -93,7 +93,7 @@ export async function loadLiveSession(sessionId: string, request?: NextRequest) 
   const state = interpretSessionRow(session.rowCount ?? 0, row?.account_id != null ? { ...row, expired: false } : row);
   if (state === "missing") return { error: jsonError("Session not found", 404) };
   if (state === "expired") return { error: jsonError("Session expired. Start a new session.", 410) };
-  return { sessionId };
+  return { sessionId, accountId: typeof row?.account_id === "string" ? row.account_id : null };
 }
 
 export async function requireExistingSession(request: NextRequest) {

@@ -13,7 +13,7 @@
 
 export const ASSISTANT_PATH = "/api/profession-assistant/message";
 export const ASSISTANT_CONVERSATIONS_PATH = "/api/profession-assistant/conversations";
-export const WORKSHOP_CLOSED_MESSAGE = "Примерочная пока закрыта. Можно продолжить изучать профессию и выбрать пробу.";
+export const WORKSHOP_CLOSED_MESSAGE = "Мастерская профессий пока недоступна. Можно продолжить изучать профессию и выбрать пробу.";
 
 export type AssistantStatus = "success" | "out_of_domain" | "needs_clarification" | "insufficient_data" | "safety_support";
 

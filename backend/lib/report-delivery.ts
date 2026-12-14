@@ -46,17 +46,34 @@ export const REPORT_DELIVERY_FAILED_SQL = `UPDATE report_email_deliveries
 SET status = 'failed', updated_at = now()
 WHERE id = $1 AND status = 'sending'`;
 
-const OWNED_ROUTE_SQL = `SELECT r.*, p.school_grade, p.municipality,
-  pr.title AS profession_title
+export const OWNED_ROUTE_SQL = `SELECT r.*, p.school_grade, p.municipality,
+  pr.title AS profession_title, selected.unified_saved_ids,
+  snapshot.snapshot_version, snapshot.snapshot_updated_at,
+  plan.progress AS education_route_progress
 FROM education_routes r
 JOIN sessions s ON s.id = r.session_id
+JOIN personal_routes membership ON membership.session_id = s.id
+JOIN personal_route_plans plan ON plan.id = membership.plan_id AND plan.account_id = s.account_id
 LEFT JOIN profiles p ON p.session_id = s.id
 LEFT JOIN professions pr ON pr.id::text = r.profession_key
+LEFT JOIN LATERAL (
+  SELECT COALESCE(array_agg(item.saved_id ORDER BY er.created_at, er.id, item.position), ARRAY[]::text[]) AS unified_saved_ids
+  FROM personal_routes member
+  JOIN personal_route_selections item ON item.session_id = member.session_id
+  JOIN education_routes er ON er.id = item.source_route_id
+  WHERE member.plan_id = plan.id
+) selected ON true
+LEFT JOIN LATERAL (
+  SELECT SUM(er.version)::bigint AS snapshot_version, MAX(er.updated_at) AS snapshot_updated_at
+  FROM personal_routes member JOIN education_routes er ON er.session_id = member.session_id
+  WHERE member.plan_id = plan.id
+) snapshot ON true
 WHERE r.id = $1 AND s.account_id = $2`;
 
 const sendBody = z.object({
   route_id: z.string().uuid(),
   version: z.number().int().positive().optional(),
+  unified_version: z.number().int().positive().max(2147483647).optional(),
   request_id: z.string().uuid(),
 }).strict();
 
@@ -135,6 +152,18 @@ async function ownedRoute(query: DbQuery, routeId: string, accountId: string) {
   return result.rows[0] ?? null;
 }
 
+function unifiedVersion(route: Record<string,unknown>) {
+  const version=Number(route.snapshot_version??route.version);
+  if(!Number.isSafeInteger(version)||version<1||version>2147483647)throw new Error("invalid_unified_version");
+  return version;
+}
+
+function reportFilename(route: Record<string,unknown>) {
+  const grade=Number(route.school_grade);
+  const suffix=Number.isInteger(grade)&&grade>=1&&grade<=11?`_класс${grade}`:"";
+  return `Вектор_маршрут${suffix}_${new Date().toISOString().slice(0,10)}.pdf`;
+}
+
 function versionConflict(requested: number | undefined, actual: number) {
   return requested !== undefined && requested !== actual;
 }
@@ -154,15 +183,20 @@ export async function exportRoutePdf(request: NextRequest, deps: ReportDeps = de
     if (!id.success) return jsonError("invalid_route_id", 400);
     const requestedVersion = request.nextUrl.searchParams.get("version");
     if (requestedVersion !== null && !/^[1-9]\d*$/.test(requestedVersion)) return jsonError("invalid_route_version", 400);
+    const requestedUnifiedVersion=request.nextUrl.searchParams.get("unified_version");
+    if(requestedUnifiedVersion!==null&&!/^[1-9]\d*$/.test(requestedUnifiedVersion))return jsonError("invalid_route_version",400);
     await consumeLimit(deps.query, `pdf:${auth.accountId}`, 60, 5);
     const route = await ownedRoute(deps.query, id.data, auth.accountId);
     if (!route) return jsonError("route_not_found", 404);
     if (requestedVersion !== null && Number(requestedVersion) !== Number(route.version)) return jsonError("route_version_conflict", 409);
+    const snapshotVersion=unifiedVersion(route);
+    if(requestedUnifiedVersion!==null&&Number(requestedUnifiedVersion)!==snapshotVersion)return jsonError("route_version_conflict",409);
+    if(request.nextUrl.searchParams.get("metadata")==="1")return NextResponse.json({version:Number(route.version),unifiedVersion:snapshotVersion,filename:reportFilename(route)},{headers:{"Cache-Control":"private, no-store"}});
     const bytes = await pdfForRoute(deps.query, route);
     return new NextResponse(bytes, {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": "attachment; filename=\"vector-route.pdf\"",
+        "Content-Disposition": `attachment; filename="vector-route.pdf"; filename*=UTF-8\x27\x27${encodeURIComponent(reportFilename(route))}`,
         "Cache-Control": "private, no-store",
       },
     });
@@ -180,7 +214,7 @@ export async function sendRoutePdf(request: NextRequest, deps: ReportDeps = defa
     const existingResult = await deps.query(REPORT_DELIVERY_SELECT_SQL, [auth.accountId, body.request_id]);
     const existing = existingResult.rows[0] as DeliveryRow | undefined;
     if (existing && existing.route_id !== body.route_id) return jsonError("request_id_conflict", 409);
-    if (existing && body.version !== undefined && Number(existing.route_version) !== body.version) return jsonError("request_id_conflict", 409);
+    if (existing && body.unified_version !== undefined && Number(existing.route_version) !== body.unified_version) return jsonError("request_id_conflict", 409);
     if (existing?.status === "sent") return NextResponse.json({ status: "sent", replayed: true });
     if (existing?.status === "sending") {
       const updated = new Date(String(existing.updated_at ?? "")).getTime();
@@ -189,8 +223,8 @@ export async function sendRoutePdf(request: NextRequest, deps: ReportDeps = defa
 
     const route = await ownedRoute(deps.query, body.route_id, auth.accountId);
     if (!route) return jsonError("route_not_found", 404);
-    const version = Number(route.version);
-    if (versionConflict(body.version, version)) return jsonError("route_version_conflict", 409);
+    const version = unifiedVersion(route);
+    if (versionConflict(body.version, Number(route.version))||versionConflict(body.unified_version,version)) return jsonError("route_version_conflict", 409);
     if (existing && Number(existing.route_version) !== version) return jsonError("request_id_conflict", 409);
     await consumeLimit(deps.query, `pdf-email:${auth.accountId}`, REPORT_WINDOW_SECONDS, REPORT_LIMIT);
 
@@ -227,7 +261,7 @@ export async function sendRoutePdf(request: NextRequest, deps: ReportDeps = defa
       code: "",
       subject: "Вектор — индивидуальный маршрут",
       text: "Во вложении персональный PDF-маршрут Вектора. Письмо отправлено на подтверждённую почту владельца аккаунта. Если ты не запрашивал отчёт, вложение можно не открывать.",
-      attachment: { filename: "vector-route.pdf", contentType: "application/pdf", bytes },
+      attachment: { filename: reportFilename(route), contentType: "application/pdf", bytes },
     });
     await deps.query(REPORT_DELIVERY_SENT_SQL, [claimedId]);
     return NextResponse.json({ status: "sent", replayed: false });

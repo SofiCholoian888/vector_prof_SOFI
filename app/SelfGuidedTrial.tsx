@@ -113,7 +113,7 @@ function SelfGuidedCard({ step, saved, onlySaved, onOpenTrial, onOpenRoute, onTo
       <div className="self-guided-intro"><div><h2 id={headingId}>{step.title}</h2></div><Image src="/assets/vector-stories/self-guided-project.webp" {...imageSize("/assets/vector-stories/self-guided-project.webp")} alt="" sizes="(max-width: 600px) 140px, 220px"/></div>
       {step.safetyRule && <div className="self-guided-safety"><strong>Сначала безопасность</strong><p>{step.safetyRule}</p></div>}
       <h3 className="self-guided-section-title">Что нужно сделать</h3>
-      {numberedTask ? <ol className="self-guided-task self-guided-task-list">{taskLines.map((line,index)=><li key={index}>{line.replace(/^\d+\.\s+/, "")}</li>)}</ol> : <p className="self-guided-task">{step.task || "Описание задания уточняется."}</p>}
+      {numberedTask ? <ol className="self-guided-task self-guided-task-list">{taskLines.map((line,index)=><li key={index}>{line.replace(/^\d+\.\s+/, "")}</li>)}</ol> : <p className="self-guided-task">{step.task}</p>}
 
       <dl className="self-guided-facts">
         {step.resultArtifact && (

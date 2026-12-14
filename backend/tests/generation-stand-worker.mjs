@@ -3,7 +3,7 @@ import pg from "pg";
 import { completeGenerationJob } from "../lib/generation-jobs.ts";
 import { runGenerationOnce } from "../lib/generation-worker.ts";
 import { KEYED_RECOMMENDATION_INSERT_SQL } from "../lib/sofi-generate.ts";
-import { assertStandInvocation } from "../scripts/generation-stand-lib.mjs";
+import { assertStandInvocation, STAND_USER } from "../scripts/generation-stand-lib.mjs";
 
 if (process.env.DATABASE_URL) {
   console.error("worker refuses DATABASE_URL");
@@ -17,9 +17,10 @@ for (const key of Object.keys(process.env)) {
 }
 
 const standUrl = assertStandInvocation(process.env);
+const expectedDatabase = new URL(standUrl).pathname.slice(1);
 const pool = new pg.Pool({ connectionString: standUrl, max: 2 });
 const identity = await pool.query("SELECT current_database() AS db, current_user AS usr");
-if (identity.rows[0].db !== "vector_prof_generation_stand" || identity.rows[0].usr !== "generation_stand") {
+if (identity.rows[0].db !== expectedDatabase || identity.rows[0].usr !== STAND_USER) {
   console.error("worker refuses a non-stand database");
   process.exit(2);
 }

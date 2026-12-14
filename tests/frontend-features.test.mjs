@@ -363,17 +363,16 @@ test("FE-08: внутренние экраны подписаны и связа�
   assert.match(page, /sessionStorage\.getItem\("vector-active-context"/);
 });
 
-test("FE-10: форма отзыва совпадает с BE-14 и не создаёт дубль при повторе", () => {
-  const actions = readFileSync(new URL("../app/RouteActions.tsx", import.meta.url), "utf8");
+test("FE-10: шкала отзыва совпадает с BE-14 и повтор использует ID сессии", () => {
+  const feedback = readFileSync(new URL("../app/RouteFeedback.tsx", import.meta.url), "utf8");
   for (const field of ["clarity", "recommendations", "navigation", "usefulness"]) {
-    assert.ok(actions.includes(`['${field}',`), `нет оценки ${field}`);
+    assert.ok(feedback.includes(`['${field}',`) || feedback.includes(`["${field}",`), `нет оценки ${field}`);
   }
-  assert.match(actions, /comment/);
-  assert.match(actions, /request_id/);
-  // Один и тот же request_id при повторе: сервер отвечает ON CONFLICT DO NOTHING.
-  assert.match(actions, /pending\.current\.fingerprint !== fingerprint/);
-  assert.match(actions, /status !== 'saved'/);
-  assert.match(actions, /Спасибо! Твой отзыв сохранён/);
+  assert.match(feedback, /type="radio"/);
+  assert.match(feedback, /comment/);
+  assert.match(feedback, /request_id: headers\["X-Session-ID"\]/);
+  assert.match(feedback, /result\?\.status !== "saved"/);
+  assert.match(feedback, /Спасибо! Твой отзыв сохранён/);
 });
 
 // ---- FE-08 / FE-09 -------------------------------------------------------
@@ -415,10 +414,10 @@ test("FE-09: картинки идут через next/image, оптимизат
 test("Профпробы сохраняются в маршруте, а не только в состоянии компонента", () => {
   const opportunities = readFileSync(new URL("../app/OpportunityBrowser.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(page, /setPlannedTrials/);
-  assert.match(page, /saved=\{routeSaved\} onSave=\{routeSessionId\?toggleRouteSaved:undefined\}/);
+  assert.match(page, /saved=\{visibleRouteSaved\} onSave=\{routeSessionId\?toggleRouteSaved:undefined\}/);
   assert.match(opportunities, /const id = String\(trial\.id\);\s*const selected = saved\.includes\(id\)/);
   assert.match(opportunities, /onClick=\{\(\) => onSave\?\.\(id\)\}/);
   assert.match(page, /toggleRouteSaved\(String\(selectedTrial\.id\)\)/);
-  assert.match(page, /routeSaved\.includes\(String\(selectedTrial\.id\)\)/);
-  assert.match(page, /function toggleRouteSaved\(id:string\)[^\n]*writeLocalRoute[^\n]*rememberRoute\(\)/);
+  assert.match(page, /visibleRouteSaved\.includes\(String\(selectedTrial\.id\)\)/);
+  assert.match(page, /function toggleRouteSaved\(id: string\)[\s\S]*?writeLocalRoute[\s\S]*?rememberRoute\(\)/);
 });

@@ -70,7 +70,7 @@ export function presentGeneration(
   }
   if (status === 201) {
     const tier = (body.generation as { tier?: unknown } | undefined)?.tier;
-    if ((tier === "6-8" || tier === "9-11") && Array.isArray(body.hypotheses) && !body.hypotheses.length) {
+    if ((tier === "6-8" || tier === "9-11") && (!Array.isArray(body.hypotheses) || !body.hypotheses.length)) {
       return { ok: false, message: "В этом результате нет рекомендаций. Уточни ответы и повтори подбор." };
     }
     const fallback = generationMode(body) === "retrieval_only";

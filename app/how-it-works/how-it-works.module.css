@@ -1,6 +1,6 @@
 .page { max-width: 76rem; margin-inline: auto; padding: var(--vx-space-4) var(--vx-gutter) 64px; }
 .back { display: inline-flex; align-items: center; min-height: var(--vx-control); color: var(--vx-accent-hover); font-weight: var(--vx-weight-label); }
-.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: var(--vx-space); padding: var(--vx-space); border-radius: var(--vx-radius); background: var(--vx-accent-soft); }
+.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: var(--vx-space); padding: var(--vx-space); border-radius: var(--vx-radius); background: var(--vx-brand-hero); }
 .hero h1 { margin: 0; font-size: clamp(2rem, 5vw, 4rem); line-height: 1.08; letter-spacing: -.045em; }
 .hero p { margin: var(--vx-space-4) 0 var(--vx-space-6); max-width: 47ch; font-size: var(--vx-type-body); }
 .hero img { display: block; width: 100%; height: auto; aspect-ratio: 1.65; object-fit: cover; border-radius: var(--vx-radius-small); }

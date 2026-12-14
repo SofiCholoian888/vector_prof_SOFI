@@ -4,6 +4,7 @@ const concurrent = [50, 100, 200, 500, 1000];
 const bursts = [20, 30, 50, 100, 200];
 const profiles = [
   { id: "pilot_20_180", concurrent: 20, queue: 180, verified: false },
+  { id: "baseline_20_30", concurrent: 20, queue: 30, verified: false },
   { id: "stage_30_170", concurrent: 30, queue: 170, verified: false },
   { id: "target_50_150", concurrent: 50, queue: 150, verified: false },
   { id: "stress_100_400", concurrent: 100, queue: 400, verified: false },
@@ -33,5 +34,7 @@ const result = {
       aiAdmission: burst(ai, profiles[0]), requiresRealGatewayAndOodShadow: true };
   }),
 };
-assert.deepEqual(burst(200, profiles[0]), { requests:200, running:20, pending:180, rejected:0, lastCompletionEstimateSeconds:250 });
+assert.deepEqual(burst(50, profiles[1]), { requests: 50, running: 20, pending: 30, rejected: 0, lastCompletionEstimateSeconds: 75 });
+assert.deepEqual(burst(51, profiles[1]), { requests: 51, running: 20, pending: 30, rejected: 1, lastCompletionEstimateSeconds: 75 });
+assert.deepEqual(burst(200, profiles[0]), { requests: 200, running: 20, pending: 180, rejected: 0, lastCompletionEstimateSeconds: 250 });
 console.log(JSON.stringify(result, null, 2));

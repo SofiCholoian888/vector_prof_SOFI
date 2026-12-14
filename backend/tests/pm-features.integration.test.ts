@@ -87,7 +87,28 @@ test('PM features: migrations, owner isolation, retries, quotas, provider errors
   assert.equal((await assistantPost(req(body))).status,403);
   assert.equal(calls,0,'grade restriction must run before provider');
   await q('UPDATE profiles SET school_grade=9 WHERE session_id=$1',[session]);
+  // The restricted release scope uses the authenticated account, not a caller header.
+  const scopeKeys=['ASSISTANT_ACCESS_SCOPE','ASSISTANT_DEMO_ACCOUNT_IDS','ASSISTANT_OOD_MODE','ASSISTANT_EXTERNAL_SEARCH','ASSISTANT_GUARD_APPROVED'] as const;
+  const oldScope=Object.fromEntries(scopeKeys.map(k=>[k,process.env[k]]));
+  const quotaDemo=req(undefined,{method:'GET',url:`http://localhost/api/profession-assistant/conversations?profession_id=${profession}`});
+  try {
+   Object.assign(process.env,{ASSISTANT_ACCESS_SCOPE:'demo',ASSISTANT_DEMO_ACCOUNT_IDS:other,ASSISTANT_OOD_MODE:'rules',ASSISTANT_EXTERNAL_SEARCH:'false',ASSISTANT_GUARD_APPROVED:'true'});
+   assert.equal((await assistantHistory(quotaDemo)).status,503);
+   assert.equal((await assistantPost(req(body))).status,503);
+   process.env.ASSISTANT_DEMO_ACCOUNT_IDS=account;
+   assert.equal((await assistantHistory(quotaDemo)).status,200);
+   process.env.ASSISTANT_GUARD_APPROVED='false';
+   assert.equal((await assistantPost(req(body))).status,503);
+   assert.equal(calls,0);
+  } finally {for(const k of scopeKeys){if(oldScope[k]===undefined)delete process.env[k];else process.env[k]=oldScope[k];}}
   await q('INSERT INTO assistant_conversations(id,account_id,profession_id,session_id) VALUES($1,$2,$3,$4)',[requestId,account,profession,session]);
+  const expiredId=randomUUID();
+  await q("INSERT INTO assistant_messages(conversation_id,request_id,question,answer,status,created_at) VALUES($1,$2,'expired synthetic','expired synthetic','success',now()-interval '31 days')",[requestId,expiredId]);
+  const expiredReplay=await assistantPost(req({...body,conversation_id:requestId,request_id:expiredId,question:'expired synthetic'}));
+  assert.equal(expiredReplay.status,410);
+  const oldHistory=await assistantHistory(req(undefined,{method:'GET',url:`http://localhost/api/profession-assistant/conversations?conversation_id=${requestId}`}));
+  assert.equal(oldHistory.status,200);assert.deepEqual((await oldHistory.json()).data,[]);
+  await q('DELETE FROM assistant_messages WHERE request_id=$1',[expiredId]);
   for (let turn=1;turn<=4;turn++) {
    await q(`INSERT INTO assistant_messages(conversation_id,request_id,question,answer,status,created_at)
     VALUES($1,$2,$3,$4,'success',now()-(5-$5::int)*interval '1 minute')`,[requestId,randomUUID(),`Вопрос ${turn}`,`Ответ ${turn}`,turn]);

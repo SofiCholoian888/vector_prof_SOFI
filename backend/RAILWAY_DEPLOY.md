@@ -1,5 +1,7 @@
 # Развёртывание в Railway
 
+**Актуальный публичный адрес Railway (с 14.12.2026):** https://vector-app.up.railway.app/ Публичный домен Frontend, порт 3001, окружение `vector-production / production`.
+
 [Существующий процесс переноса и возврата](../docs/MIGRATION.md) · [Переменные](../docs/deployment-variables.md) · [Резервирование и сверка](../docs/DISASTER_RECOVERY.md)
 
 ## Существующий и новый контуры
@@ -47,6 +49,12 @@ railway config plan
 CLI должен быть связан с утверждённым проектом и окружением. Значения `VECTOR_TARGET_PROJECT_ID`, `VECTOR_TARGET_ENVIRONMENT_ID`, `VECTOR_RAILWAY_PHASE` и `VECTOR_RELEASE_SHA` передаются через операторский env. Фазы `prepare`, `api`, `release` описаны в регламенте переноса. Проверьте план на отсутствие удаления, пересоздания тома, лишних подключений и смены переменных. Для исходного проекта используйте состояние и SHA активных деплоев из Railway, не переносите автоматически staged patch.
 
 После запуска сравните deployment ID, source SHA и статус `SUCCESS`. Публичный workflow **Navigation regression and deployment smoke** принимает HTTPS-origin и SHA текущего запуска. Для периодического read-only smoke переменная GitHub Actions `VECTOR_PRODUCTION_URL` указывает на согласованное публичное окружение. Пока она не задана, CI прогоняет изолированное E2E без привязки к домену старого аккаунта.
+
+## Корпоративный AI Gateway
+
+Для корпоративного LiteLLM базовый URL — `https://litellmru.ds-hub-cf.ru` **без `/v1`** и без суффикса endpoint. Backend и Worker используют этот же адрес. Клиент `gatewayEndpoint` добавляет `/chat/completions` для GigaChat-3-Lightning или `/embeddings` для EmbeddingsGigaR; итоговые URL не содержат `/v1`. `LLM_BASE_URL`, если задан, имеет приоритет над `AI_API_BASE_URL`: не оставляйте там старый адрес. Ключ передаётся только через серверный секрет.
+
+В Railway проверьте `AI_API_BASE_URL` и возможный `LLM_BASE_URL` отдельно в Backend и Worker. Секреты не помещайте в Git; проверяйте живые chat и embeddings отдельно от healthcheck. См. [реестр переменных](../docs/deployment-variables.md#шлюз-и-поиск).
 
 ## Синхронизация каталога
 

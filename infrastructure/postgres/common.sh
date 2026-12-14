@@ -5,18 +5,48 @@ umask 077
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
+local_compose_target() {
+  [[ ${PGSERVICE:-} == vector_compose_target && -n ${VECTOR_PG_TARGET_CONTAINER:-} ]]
+}
+
+pg_client() {
+  local client=$1
+  shift
+  if local_compose_target; then
+    [[ $VECTOR_PG_TARGET_CONTAINER =~ ^[a-f0-9]{64}$ && ${VECTOR_PG_TARGET_DATABASE:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]] ||
+      die 'Use the explicit Compose container and dedicated database.'
+    [[ -z ${DOCKER_HOST:-} && $(docker context inspect --format '{{.Endpoints.docker.Host}}') == unix://* ]] ||
+      die 'The Compose target requires a local Docker socket.'
+    docker exec -i --user postgres "$VECTOR_PG_TARGET_CONTAINER" "$client" "$@"
+  else
+    "$client" "$@"
+  fi
+}
+
 pg_connection() {
-  printf 'service=%s' "$PGSERVICE"
-  if [[ $VECTOR_BACKUP_SCOPE == production ]]; then
-    printf ' sslmode=verify-full'
+  if local_compose_target; then
+    printf 'dbname=%s user=vector host=/var/run/postgresql' "$VECTOR_PG_TARGET_DATABASE"
+  else
+    printf 'service=%s' "$PGSERVICE"
+    if [[ $VECTOR_BACKUP_SCOPE == production ]]; then
+      printf ' sslmode=verify-full'
+    fi
   fi
 }
 
 pg_query() {
-  psql --dbname="$(pg_connection)" -X -w -qAt -v ON_ERROR_STOP=1 "$@"
+  pg_client psql --dbname="$(pg_connection)" -X -w -qAt -v ON_ERROR_STOP=1 "$@"
 }
 
 require_pg_service() {
+  if local_compose_target; then
+    [[ $(pg_query -c 'SELECT inet_server_addr() IS NULL') == t ]] ||
+      die 'The selected target did not use a local PostgreSQL socket.'
+    if [[ $VECTOR_BACKUP_SCOPE == synthetic ]]; then
+      [[ $VECTOR_PG_TARGET_DATABASE =~ ^vector_dr_[a-z0-9_]+$ ]] || die 'Synthetic restore requires vector_dr_*.'
+    fi
+    return
+  fi
   [[ ${PGSERVICE:-} =~ ^[a-zA-Z0-9_-]+$ && -f ${PGSERVICEFILE:-} ]] || die 'Set PGSERVICE and PGSERVICEFILE for the selected database.'
   [[ -z ${PGPASSWORD:-} ]] || die 'Use a private passfile, not PGPASSWORD.'
   if [[ $VECTOR_BACKUP_SCOPE == synthetic ]]; then
@@ -38,6 +68,6 @@ pg_major() {
 
 require_client_major() {
   local client=$1 major=$2 version
-  version=$("$client" --version)
+  version=$(pg_client "$client" --version)
   [[ $version =~ \)\ $major(\.|\ ) ]] || die "$client must match PostgreSQL major $major."
 }

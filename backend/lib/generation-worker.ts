@@ -74,6 +74,9 @@ SET status = 'running',
     locked_by = $2,
     locked_until = now() + interval '${JOB_LOCK}',
     attempt_count = attempt_count + 1,
+    stage_timings = stage_timings || jsonb_build_object('queue', jsonb_build_object(
+      'durationMs', GREATEST(0, floor(extract(epoch FROM (clock_timestamp() - created_at)) * 1000))
+    )),
     updated_at = now()
 WHERE id = $1
 RETURNING ${JOB_COLUMNS}`;

@@ -86,7 +86,7 @@ WHERE id = $1 AND session_id = $2 AND status IN ('pending', 'running')`;
 export const COMPLETE_OWNED_SQL = `UPDATE generation_jobs
 SET status = 'completed',
     recommendation_id = $3,
-    stage_timings = $4::jsonb,
+    stage_timings = stage_timings || $4::jsonb,
     completed_at = now(),
     updated_at = now(),
     error_code = NULL,

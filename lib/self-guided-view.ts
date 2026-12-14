@@ -55,19 +55,20 @@ export function normalizeSelfGuidedStep(value: unknown): SelfGuidedStep | null {
   if (!stepId || !title) return null;
 
   const band = body.grade_band === "5-8" || body.grade_band === "9-11" ? body.grade_band : null;
-  const task = text(body.task);
   const gradeTasks: SelfGuidedStep["gradeTasks"] = [];
   const task58 = text(body.grade_5_8_task);
   const task911 = text(body.grade_9_11_task);
   if (task58) gradeTasks.push({ band: "5-8", task: task58 });
   if (task911) gradeTasks.push({ band: "9-11", task: task911 });
+  const task = text(body.task) || (band === "9-11" ? task911 : band === "5-8" ? task58 : task58 || task911);
+  if (!task) return null;
 
   return {
     stepId,
     title,
     professionId: text(body.profession_id),
     professionName: text(body.profession_name),
-    task: task || (band === "9-11" ? task911 : task58),
+    task,
     gradeBand: band,
     gradeTasks,
     resultArtifact: text(body.result_artifact),

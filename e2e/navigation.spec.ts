@@ -56,6 +56,8 @@ test("NAV-03: saved trial and route progress stay isolated when switching hypoth
   await expect.poll(()=>routes.get("prof_001")?.saved).toEqual(["trial_001"]);
   await page.getByRole("button",{name:"Мой профессиональный маршрут"}).click();
   await page.getByRole("button",{name:"Открыть этап"}).first().click();
+  await expect(page.locator("#route-stage-0").getByRole("button",{name:first.title,exact:true})).toBeVisible();
+  await expect(page.locator("#route-stage-0").getByRole("button",{name:second.title,exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Отметить как пройденный"}).click();
   await expect.poll(()=>routes.get("prof_001")?.completed).toEqual([0]);
   await page.locator(".vector-alternatives-list").getByRole("button",{name:new RegExp(second.title)}).click();

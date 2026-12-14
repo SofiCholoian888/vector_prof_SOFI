@@ -31,7 +31,7 @@
 
 ## Воспроизведение
 
-Запускать из `backend/` после `npm ci`. Для сборки и живой проверки задать в окружении `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_EMBEDDINGS_MODEL=EmbeddingsGigaR` и выключить `USE_MOCK_EMBEDDINGS`.
+Запускать из `backend/` после `npm ci`. Для сборки и живой проверки задать в окружении `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_EMBEDDINGS_MODEL=EmbeddingsGigaR` и выключить `USE_MOCK_EMBEDDINGS`. Для корпоративного шлюза `LLM_BASE_URL=https://litellmru.ds-hub-cf.ru` (без `/v1`); клиент формирует `POST https://litellmru.ds-hub-cf.ru/embeddings`.
 
 ```sh
 node --experimental-strip-types scripts/build-embedding-index.mjs --dry-run

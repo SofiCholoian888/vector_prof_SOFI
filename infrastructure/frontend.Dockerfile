@@ -1,4 +1,4 @@
-FROM node:22.22.3-bookworm-slim AS build
+FROM node:22.22.3-bookworm-slim@sha256:e21fc383b50d5347dc7a9f1cae45b8f4e2f0d39f7ade28e4eef7d2934522b752 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -10,10 +10,12 @@ ARG BACKEND_INTERNAL_URL
 ENV BACKEND_INTERNAL_URL=$BACKEND_INTERNAL_URL NEXT_TELEMETRY_DISABLED=1
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund && rm -rf .next/cache
 
-FROM node:22.22.3-bookworm-slim AS runtime
+FROM node:22.22.3-bookworm-slim@sha256:e21fc383b50d5347dc7a9f1cae45b8f4e2f0d39f7ade28e4eef7d2934522b752 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3001
 ARG BACKEND_INTERNAL_URL
+ARG VECTOR_BUILD_REVISION
+LABEL org.opencontainers.image.revision=$VECTOR_BUILD_REVISION
 ENV BACKEND_INTERNAL_URL=$BACKEND_INTERNAL_URL
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build /app/node_modules ./node_modules

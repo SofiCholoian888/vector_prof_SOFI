@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   gatewayEndpoint,
+  normalizeGatewayBase,
   readChatGateway,
   readEmbeddingsGateway,
 } from "../lib/ai/gateway-env.ts";
@@ -104,4 +105,16 @@ test("embeddings require LLM_EMBEDDINGS_MODEL and ignore chat models", () => {
     AI_API_KEY: "ai-key",
     AI_MODEL: "ai-model",
   }), null);
+});
+
+test("corporate gateway uses root routes even with legacy configuration", () => {
+  const root = "https://litellmru.ds-hub-cf.ru";
+  for (const input of [root, root + "/", root + "/v1", root + "/v1/v1/"]) {
+    assert.equal(normalizeGatewayBase(input), root);
+    assert.equal(gatewayEndpoint(input, "chat/completions"), root + "/chat/completions");
+    assert.equal(gatewayEndpoint(input, "embeddings"), root + "/embeddings");
+  }
+  const env = { LLM_BASE_URL: root + "/v1", AI_API_BASE_URL: root, AI_API_KEY: "test-key", AI_MODEL: "GigaChat-3-Lightning", LLM_EMBEDDINGS_MODEL: "EmbeddingsGigaR" };
+  assert.equal(readChatGateway(env)?.baseUrl, root);
+  assert.equal(readEmbeddingsGateway(env)?.baseUrl, root);
 });

@@ -2,7 +2,8 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--vx-surface);
+  background: #f8faffed;
+  backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--vx-line);
 }
 .nav-inner {
@@ -29,7 +30,7 @@
 }
 .brand small { color: var(--vx-muted); font-size: .72rem; line-height: 1.3; }
 .logo { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
-.logo b { font-size: 1.45rem; letter-spacing: -.04em; }
+.logo b { color: var(--vx-brand-logo); font-size: 1.65rem; letter-spacing: -.045em; }
 .vector-logo-icon { width: 30px; height: 30px; flex: 0 0 30px; }
 .nav-inner nav, .nav-actions { display: flex; align-items: center; gap: 16px; }
 .nav-inner nav a, .nav-actions a, .demo-pill {
@@ -42,7 +43,23 @@
   text-decoration: none;
 }
 .nav-inner a:hover, .demo-pill:hover { color: var(--vx-accent); text-decoration: underline; }
-.account-entry { white-space: nowrap; }
+.account-entry, .nav-about { white-space: nowrap; }
+
+.project-demo-return {
+  display: flex;
+  justify-content: flex-end;
+  max-width: var(--vx-content);
+  margin-inline: auto;
+  padding-inline: var(--vx-gutter);
+}
+.project-demo-return a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--vx-control);
+  color: var(--vx-accent-hover);
+  font-weight: 650;
+  text-underline-offset: .2em;
+}
 
 main > :is(.hero, .how, .ages) {
   max-width: var(--vx-content);
@@ -54,22 +71,23 @@ main > :is(.hero, .how, .ages) {
   grid-template-columns: minmax(0, .92fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(20px, 4vw, 60px);
-  background: #e6f4ee;
+  background: var(--vx-brand-hero);
 }
 .hero h1 {
   margin: 15px 0 16px;
-  font-size: clamp(2.4rem, 5vw, 5rem);
+  font-size: clamp(2.3rem, 4.4vw, 3.85rem);
+  font-weight: 850;
   line-height: 1.03;
   letter-spacing: -.06em;
 }
 .hero h1 em { font-style: normal; color: var(--vx-accent); }
 .hero p { max-width: 44ch; color: #355368; font-size: clamp(1rem, 1.4vw, 1.22rem); line-height: 1.55; }
-.region { color: var(--vx-accent-hover); font-size: .88rem; font-weight: 750; }
+.region { display: inline-block; color: #1450ab; background: #fff; padding: 9px 13px; border-radius: var(--vx-pill-radius); box-shadow: 0 6px 24px #b7cde533; font-size: .88rem; font-weight: 750; }
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; }
 .hero-actions .pill { font-size: .94rem; }
 .play { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; color: var(--vx-accent-hover); font-weight: 700; }
 .play-icon { font-size: .8rem; }
-.hero-image { overflow: hidden; border-radius: var(--vx-radius); background: #cfebe2; }
+.hero-image { overflow: hidden; border-radius: var(--vx-radius); background: #d5e8ff; }
 .hero-image img { display: block; width: 100%; height: auto; }
 
 .how.panel { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
@@ -78,13 +96,13 @@ main > :is(.hero, .how, .ages) {
 .how h2 em { font-style: normal; color: var(--vx-accent); }
 .home-how-link { color: var(--vx-accent-hover); font-weight: 700; min-height: 32px; display: inline-flex; align-items: center; }
 .home-journey { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(14px, 2vw, 28px); padding: 0; margin: 24px 0 0; }
-.home-journey li { border-top: 2px solid #a9c9c4; padding: 15px 0 0; }
+.home-journey li { min-width: 0; border: 1px solid #fff; border-radius: var(--vx-radius); background: var(--vx-brand-surface); box-shadow: var(--vx-shadow); padding: 15px; }
 .home-journey img { display: block; width: 100%; height: clamp(88px, 11vw, 135px); object-fit: contain; object-position: left center; }
 .home-journey h3 { font-size: 1.12rem; margin: 10px 0 5px; }
 .home-journey p { color: var(--vx-muted); line-height: 1.5; margin: 0; max-width: 28ch; }
 .home-journey-number { color: var(--vx-accent); font-size: .85rem; font-weight: 700; }
 
-.ages { background: var(--vx-surface); }
+.ages { background: var(--vx-brand-panel); }
 .age-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
 .age-card {
   --age-paper: #e4f4e3;
@@ -102,6 +120,7 @@ main > :is(.hero, .how, .ages) {
   background: var(--age-paper);
   border: 1px solid transparent;
   border-radius: var(--vx-radius);
+  box-shadow: var(--vx-shadow);
 }
 .age-card:nth-child(2) { --age-paper: #edeafb; }
 .age-card:nth-child(3) { --age-paper: #e4f0f8; }
@@ -119,6 +138,9 @@ main > :is(.hero, .how, .ages) {
 }
 @media (max-width: 760px) {
   .nav-inner nav { display: none; }
+  .home-nav-inner { flex-wrap: wrap; row-gap: 0; }
+  .home-nav-inner nav { display: flex; order: 2; margin-inline-start: auto; }
+  .home-nav-inner nav a:not(.nav-about) { display: none; }
   .nav-actions { gap: 10px; }
   .hero { grid-template-columns: 1fr; }
   .hero h1 { font-size: clamp(2.25rem, 8.5vw, 4.25rem); }
@@ -133,4 +155,23 @@ main > :is(.hero, .how, .ages) {
   .nav-actions { gap: 6px; }
   .nav-actions .pill { padding-inline: 12px; }
   .logo b { font-size: 1.2rem; }
+}
+
+.hero-copy { min-width: 0; }
+.hero-actions .pill { min-width: 0; }
+.hero-actions .play { gap: 8px; justify-content: center; color: var(--vx-ink); }
+.hero-actions .play > span:last-child { display: flex; flex-direction: column; }
+.hero-actions .play small { font-size: .75rem; font-weight: 600; }
+.feature-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 0; margin: 20px 0 0; list-style: none; }
+.feature-row li { min-width: 0; display: flex; gap: 7px; align-items: center; justify-content: center; text-align: center; padding: 10px 8px; min-height: 42px; border-radius: var(--vx-pill-radius); background: #ffffffad; color: var(--vx-ink); font-size: .78rem; font-weight: 700; box-shadow: 0 4px 18px #a7c6e422; }
+@media (max-width:760px) {
+  .hero { gap: 20px; }
+  .hero h1 { font-size: clamp(1.95rem, 8.3vw, 4rem); letter-spacing: -.045em; }
+  .hero-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .hero-actions > .pill { width: 100%; padding-inline: 8px; white-space: normal; }
+  .hero-actions > .play { grid-column: 1 / -1; text-align: center; }
+}
+@media (max-width:360px) {
+  .hero-actions > .pill { font-size: .82rem; }
+  .feature-row li { font-size: .72rem; }
 }

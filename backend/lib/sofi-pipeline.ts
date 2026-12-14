@@ -11,13 +11,13 @@ import { buildDossier, careerAnswers, retrievalAnswers, type Dossier } from "@/l
 import { fitsBvbRoute } from "@/lib/ai/bvb-route-policy";
 import { interpretBvbProfile } from "@/lib/ai/bvb-interpretation";
 import type { PreparedBvbProfile } from "@/lib/ai/bvb-profile-adapter";
-import { recommendationLogger, syntheticProfileId } from "@/lib/ai/recommendation-log";
+import { diagnosticRequestId, recommendationLogger, syntheticProfileId } from "@/lib/ai/recommendation-log";
 import { buildFallbackResponse, groundedRefs } from "@/lib/ai/fallback";
 import { buildElementaryTargets } from "@/lib/ai/elementary";
 import { EmbeddingQueryConfigError, embeddingQueryVersion, readEmbeddingQueryMode } from "@/lib/ai/embedding-query";
 import { AiConfigError, assertNoMockEmbeddingsInProduction } from "@/lib/ai/runtime-guards";
 import { generateValidatedResponse } from "@/lib/ai/generate";
-import { classifyFallback, createGenerationCounters, safeRetrievalCodes, type FallbackReason } from "@/lib/ai/generation-diagnostics";
+import { classifyFallback, createGenerationCounters, safeRetrievalCodes, safeValidationReasons, type FallbackReason } from "@/lib/ai/generation-diagnostics";
 import { OpenAICompatibleClient } from "@/lib/ai/llm/openaiCompatible";
 import { postprocess, type PostprocessContext } from "@/lib/ai/postprocess";
 import { buildPrompt } from "@/lib/ai/prompts";
@@ -183,7 +183,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
     configVersion
   );
   const cached = getFromCache(cacheKey);
-  if (!audit && isSofiResult(cached)) {
+  if (!audit && isSofiResult(cached) && (tier === "1-5" || (cached.hypotheses?.length ?? 0) > 0)) {
     const diagnostics=cached.generation?.diagnostics;
     return diagnostics && cached.generation ? {...cached, generation:{...cached.generation, diagnostics:{...diagnostics,cacheHit:true,requests:0,responses:0,validationErrors:0,lastRequestError:null,reportedTokens:null,usageComplete:false,reportedCostUsd:null,costComplete:false,embeddingDurationMs:retrieval.embeddingDurationMs??null,pipelineDurationMs:Date.now()-pipelineStartedAt}}} : cached;
   }
@@ -317,6 +317,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
         digitWhitelist: extractDigitWhitelist(tierCandidates),
         ...(external && { selfReportOnly: true }),
       };
+      const logId = diagnosticRequestId(requestId);
       const generated = await generateValidatedResponse(
         audit?.client ?? new OpenAICompatibleClient(),
         [
@@ -343,7 +344,6 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
               industries: industryCandidateIds.map((industryId) => ({
                 industry_id: industryId,
                 name: industriesMap[industryId] ?? industryId,
-                ...(elementary && { evidence_refs: elementary.targets.find((target) => target.industry_id === industryId)?.evidence_refs }),
                 hit_strength: retrieval.industryScores[industryId] ?? 0,
                 ...(elementary ? { evidence_refs: elementary.targets.find(target => target.industry_id === industryId)?.evidence_refs ?? [] } : {}),
               })),
@@ -372,10 +372,14 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
         (event) => {
           if (typeof event.attempt === "number") attempts = event.attempt;
           counters.observe(event);
+          if(event.status==="response" && Array.isArray(event.errors) && event.errors.length) {
+            const finish=typeof event.finishReason==="string" && ["stop","length","content_filter","tool_calls"].includes(event.finishReason)?event.finishReason:"other";
+            console.warn("[AI] validation diagnostics", {request_id:logId,tier,attempt:event.attempt,finish,rawHypotheses:typeof event.rawHypothesisCount==="number"?event.rawHypothesisCount:null,reasonCodes:safeValidationReasons(event.errors)});
+          }
           audit?.onGeneration?.(event);
         },
         audit?.maxTokens,
-        recommendationLogger(promptVersion, requestId, syntheticId)
+        recommendationLogger(promptVersion, logId, syntheticId)
       );
       attempts = generated.attempts;
       const { data, warnings: validationWarnings } = generated.validation;
@@ -524,7 +528,7 @@ export async function runRecommendationPipeline(dossier: Dossier, audit?: SofiAu
   };
   // Do not cache degraded retrieval-only responses: a transient gateway outage
   // must not keep masking a recovered LLM or semantic retrieval service.
-  if (!audit && shouldCachePipelineResult({ generationMode: mode, retrievalMode: retrieval.mode, warnings: result.warnings })) {
+  if (!audit && shouldCachePipelineResult({ generationMode: mode, retrievalMode: retrieval.mode, warnings: result.warnings, hasContent: tier === "1-5" || !!result.hypotheses?.length })) {
     setCache(cacheKey, result);
   }
   return result;

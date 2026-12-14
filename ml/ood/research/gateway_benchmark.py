@@ -12,8 +12,11 @@ from train import text, evaluate, ALPHABETICAL_LABELS
 from context_v3 import authored
 
 LIMIT=40
-BASE="https://litellmru.ds-hub-cf.ru/v1/"
+BASE="https://litellmru.ds-hub-cf.ru"
 MODELS=("EmbeddingsGigaR","GigaChat-3-Lightning")
+def gateway_endpoint(route):
+    return BASE + "/" + route
+
 def development():
     base=read_rows(HERE/"corpus.jsonl.gz")
     external=read_rows(HERE/"mixed/external.jsonl.gz")
@@ -70,7 +73,7 @@ def run(output,artifact):
         nonlocal cost,cost_count
         if sum(calls.values())>=LIMIT:raise RuntimeError("request_budget")
         calls[route]+=1;start=time.monotonic()
-        request=urllib.request.Request(BASE+route,data=None if body is None else json.dumps(body,ensure_ascii=False).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+key})
+        request=urllib.request.Request(gateway_endpoint(route),data=None if body is None else json.dumps(body,ensure_ascii=False).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+key})
         try:
             with urllib.request.build_opener(NoRedirect()).open(request,timeout=20) as response:
                 raw=response.read(4_000_001)

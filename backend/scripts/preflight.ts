@@ -1,6 +1,7 @@
 import { readChatGateway, readEmbeddingsGateway } from "../lib/ai/gateway-env.ts";
 import { emailTransportPlan } from "../lib/auth/email-delivery.ts";
 import { embeddedGenerationWorkerEnabled } from "../lib/generation-capacity.ts";
+import { sessionIngressConfig } from "../lib/request-limits.ts";
 import { sessionProofConfigured } from "../lib/session-proof.ts";
 
 const role = process.argv[2];
@@ -25,6 +26,8 @@ if (env.PGSSL_REJECT_UNAUTHORIZED === "false") issues.push("PGSSL_REJECT_UNAUTHO
 if (env.USE_MOCK_EMBEDDINGS === "true") issues.push("USE_MOCK_EMBEDDINGS");
 if (env.RATE_LIMIT_DISABLED === "true") issues.push("RATE_LIMIT_DISABLED");
 if (role === "backend") {
+  try { sessionIngressConfig(env); }
+  catch { issues.push("VECTOR_INGRESS_TOKEN/VECTOR_PILOT_NAT_IPS/VECTOR_PILOT_TRACK_LIMIT"); }
   if (!sessionProofConfigured(env) || env.SESSION_PROOF_SECRET?.startsWith("replace-with-")) {
     issues.push("SESSION_PROOF_SECRET");
   }

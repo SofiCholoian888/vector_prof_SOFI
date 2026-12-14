@@ -58,7 +58,7 @@
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 0;
-  background: var(--vx-surface);
+  background: var(--vx-brand-surface);
   border: 1px solid var(--vx-line);
   border-radius: var(--vx-radius);
   box-shadow: var(--vx-shadow);
@@ -68,7 +68,7 @@
 .account-auth-art {
   position: relative;
   min-height: 100%;
-  background: var(--vx-accent-soft);
+  background: var(--vx-brand-panel);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -670,3 +670,6 @@
 .account-auth-body .account-field, .account-auth-body .account-legal { font-size: var(--vx-type-label); line-height: var(--vx-line-body); }
 .account-auth-body .account-field small { font-size: var(--vx-type-caption); }
 .account-auth-body :is(input, .account-field-row button, .account-tabs button) { min-height: var(--vx-control); }
+
+.account-card { background: var(--vx-brand-surface); }
+.account-home-link .logo b { color: var(--vx-brand-logo); }

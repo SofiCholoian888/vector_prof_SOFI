@@ -1,5 +1,6 @@
 import type { PdfLine } from "./route-pdf.ts";
 import { findSelfGuidedStep } from "./self-guided-steps.ts";
+import { unifiedItemIdentity, progressFor, type UnifiedProgress } from "./unified-education-route.ts";
 import type { NormalizedCatalog } from "./ai/catalog.ts";
 import type { DbQuery } from "./recommendation-view.ts";
 import { ROUTE_BOUND_RECOMMENDATION_SQL } from "./recommendation-view.ts";
@@ -15,6 +16,7 @@ export type SavedOpportunity = {
   kind: "program" | "trial" | "step" | "club" | "profession" | "other";
   detail?: string;
   unpublished?: boolean;
+  progress?: UnifiedProgress;
 };
 
 export type ReportHypothesis = {
@@ -256,8 +258,9 @@ function iso(value: unknown): string {
 }
 
 function allows(tier: ReportTier, kind: SavedOpportunity["kind"]): boolean {
-  if (kind === "program") return tier === "senior" || tier === "unknown";
-  if (kind === "trial") return tier !== "junior";
+  if(tier==="unknown")return false;
+  if(tier==="junior")return kind==="club";
+  if(kind==="program")return tier==="senior";
   return true;
 }
 
@@ -328,6 +331,11 @@ export function buildPersonalReportLines(model: PersonalReportModel): PdfLine[] 
   if (!visible.length) push(lines, "Возможности ещё не выбраны.");
   for (const item of visible) {
     push(lines, item.label, item.url);
+    if(item.progress){
+      const status={planned:"Запланировано",in_progress:"В процессе",done:"Выполнено",skipped:"Пропущено"}[item.progress.status];
+      const reflection=item.progress.reflection?{useful:"Полезно",unsure:"Пока не уверен",not_useful:"Не пригодилось"}[item.progress.reflection]:null;
+      push(lines,`Статус: ${status}${item.progress.completedAt?`. Дата: ${item.progress.completedAt.slice(0,10)}`:""}${reflection?`. Рефлексия: ${reflection}`:""}.`);
+    }
     if (item.detail) push(lines, item.detail);
   }
   if (hiddenPrograms) push(lines, "Образовательные программы колледжей и вузов для этого класса в отчёт не входят.");
@@ -403,10 +411,10 @@ export async function resolveSavedRouteItems(query: DbQuery, savedIds: string[],
   for (const id of savedIds) {
     if (id.startsWith("profession:")) {
       const profession = catalog.professions.find((item) => item.profession_id === id.slice(11));
-      saved.push({ id, kind: "profession", label: profession?.name ?? `Сохранённая гипотеза (${id.slice(11)})` });
+      saved.push({ id, kind: "profession", label: profession?.name ?? "Сохранённая гипотеза пока недоступна" });
       continue;
     }
-    const key = id.replace(/^program:/, "");
+    const key = unifiedItemIdentity(id).id;
     const program = catalog.education_programs.find((item) => item.program_id === key);
     const trial = catalog.trials.find((item) => item.trial_id === key);
     const step = findSelfGuidedStep(id);
@@ -417,7 +425,7 @@ export async function resolveSavedRouteItems(query: DbQuery, savedIds: string[],
     const legacy = program || trial || step ? {} : await legacySaved(query, id);
     if (program || id.startsWith("program:")) {
       const url = httpUrl(program?.organization?.website ?? legacy.url);
-      saved.push({ id, kind: "program", label: program?.name ?? legacy.title ?? `Сохранённая программа: ${id}`, url });
+      saved.push({ id, kind: "program", label: program?.name ?? legacy.title ?? "Сохранённая программа пока недоступна", url });
       continue;
     }
     if (trial) {
@@ -435,10 +443,10 @@ export async function resolveSavedRouteItems(query: DbQuery, savedIds: string[],
       continue;
     }
     if (/^trial_\d{3,4}$/i.test(key)) {
-      saved.push({ id, kind: "trial", label: legacy.title ?? `Сохранённая проба: ${id}`, url: httpUrl(legacy.url) });
+      saved.push({ id, kind: "trial", label: legacy.title ?? "Сохранённая проба пока недоступна", url: httpUrl(legacy.url) });
       continue;
     }
-    saved.push({ id, kind: "other", label: legacy.title ?? `Сохранённая возможность: ${id}`, url: httpUrl(legacy.url) });
+    saved.push({ id, kind: "other", label: legacy.title ?? "Сохранённая возможность пока недоступна", url: httpUrl(legacy.url) });
   }
   return saved;
 }
@@ -482,19 +490,24 @@ export async function loadPersonalReportModel(
   const grade = gradeOf(route.school_grade);
   const tier = reportTier(grade);
   const profession = catalog.professions.find((item) => item.profession_id === route.profession_key);
-  const savedIds = Array.isArray(route.saved_ids) ? route.saved_ids.map(String) : [];
-  const saved = (await resolveSavedRouteItems(query, savedIds, catalog, tier)).map(({ id: _id, ...item }) => item);
+  const rawIds=Array.isArray(route.unified_saved_ids)?route.unified_saved_ids:Array.isArray(route.saved_ids)?route.saved_ids:[];
+  const savedIds=[...new Map(rawIds.map(String).map(id=>[unifiedItemIdentity(id).key,id])).values()];
+  const saved = (await resolveSavedRouteItems(query, savedIds, catalog, tier)).map(({ id, ...item }) => ({
+    ...item,
+    ...(route.education_route_progress != null
+      ? { progress: progressFor(unifiedItemIdentity(id).key, route.education_route_progress) } : {}),
+  }));
   const routeSkills = tier === "middle" || tier === "senior"
     ? (profession?.skills ?? []).map((skill) => skill.name).filter((name) => name.trim()).slice(0, 3)
     : [];
   return {
-    version: Number(route.version),
-    updatedAt: iso(route.updated_at),
+    version: Number(route.snapshot_version??route.version),
+    updatedAt: iso(route.snapshot_updated_at??route.updated_at),
     schoolGrade: grade,
     municipality: typeof route.municipality === "string" && route.municipality.trim() ? route.municipality : null,
     professionTitle: typeof route.profession_title === "string" && route.profession_title
       ? route.profession_title
-      : profession?.name ?? (typeof route.profession_key === "string" && route.profession_key !== "none" ? route.profession_key : null),
+      : profession?.name ?? null,
     completed: Array.isArray(route.completed) ? route.completed.map(Number).filter((step) => Number.isInteger(step)) : [],
     saved,
     diagnostic: diagnosticRow

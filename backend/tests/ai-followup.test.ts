@@ -349,7 +349,7 @@ test("a second empty answer falls back to five distinct grounded catalog hypothe
     const result = await runSofiPipeline({ prepared, professions: [] }, {
       client: { async chat() {
         calls++;
-        return { text: JSON.stringify({ ...emptySenior, path_note: grade === 7 ? undefined : "" }), latencyMs: 1 };
+        return { text: JSON.stringify({ ...emptySenior, status: "no_match", path_note: grade === 7 ? undefined : "" }), latencyMs: 1 };
       } },
     });
     assert.equal(calls, 2);
@@ -359,4 +359,93 @@ test("a second empty answer falls back to five distinct grounded catalog hypothe
     assert.equal(new Set(result.hypotheses?.map(item => item.profession_id)).size, 5);
     assert.ok(result.hypotheses?.every(item => item.evidence_refs?.length && (grade === 9 || !item.program_ids?.length)));
   }
+
+});
+test("supported full dossier retries honest no_match and corrects inconsistent low_signal without fabricating evidence",async()=>{
+ const ids=["prof_001","prof_002","prof_003","prof_004","prof_005"];
+ const ctx:ValidationContext={...context,answerRefs:new Set(["A1","A2"]),catalogProfessionIds:new Set(ids),candidateProfessionIds:new Set(ids),candidateEvidenceRefs:Object.fromEntries(ids.map(id=>[id,new Set(["A1"])])),professionIndustryById:Object.fromEntries(ids.map(id=>[id,"ind_001"]))};
+ const full={...payload,path_note:"",industries:[],hypotheses:ids.map(profession_id=>({...payload.hypotheses[0],profession_id,activity_links:[],trial_ids:[],program_ids:[]}))};
+ for(const status of ["no_match","low_signal"]){
+  const empty={...full,status,hypotheses:[]};
+  let calls=0;
+  const result=await generateValidatedResponse({async chat(){calls++;return {text:JSON.stringify(calls===1?empty:full),latencyMs:1};}},[],ctx,Date.now()+10000);
+  assert.equal(calls,2);assert.equal(result.validation.data.status,"ok");
+  assert.ok("hypotheses" in result.validation.data);assert.equal(result.validation.data.hypotheses.length,5);
+ }
+ const noMatch={...full,status:"no_match",hypotheses:[]};
+ let calls=0;
+ const none=await generateValidatedResponse({async chat(){calls++;return {text:JSON.stringify(noMatch),latencyMs:1};}},[],{...ctx,candidateEvidenceRefs:{}},Date.now()+10000);
+ assert.equal(calls,1);assert.equal(none.validation.data.status,"no_match");
+ calls=0;
+ const confirmed=await generateValidatedResponse({async chat(){calls++;return {text:JSON.stringify(noMatch),latencyMs:1};}},[],ctx,Date.now()+10000);
+ assert.equal(calls,2);assert.equal(confirmed.validation.data.status,"no_match");
+});
+
+test("live false_low_signal metadata is reconciled only after correction and full validation",async()=>{
+ const ctx:ValidationContext={...context,answerRefs:new Set(["A1","A2"])};
+ const answer={...payload,industries:[],path_note:"",status:"low_signal",hypotheses:[{...payload.hypotheses[0],activity_links:[],trial_ids:[],program_ids:[]}]};
+ let calls=0;
+ const result=await generateValidatedResponse({async chat(messages){calls++;assert.ok(messages.some(m=>m.role==="system"&&m.content.includes("status low_signal запрещён")));return {text:JSON.stringify(answer),latencyMs:1};}},[],ctx,Date.now()+10000);
+ assert.equal(calls,2);assert.equal(result.validation.data.status,"ok");assert.equal(result.sanitized,true);
+ assert.ok("hypotheses" in result.validation.data);assert.deepEqual(result.validation.data.hypotheses,answer.hypotheses);
+ for(const invalid of [{...answer,hypotheses:[{...answer.hypotheses[0],evidence_refs:["A99"]}]},{...answer,summary:"Недостаточно данных для рекомендаций."},{...answer,hypotheses:[]}]){
+  await assert.rejects(generateValidatedResponse({async chat(){return {text:JSON.stringify(invalid),latencyMs:1};}},[],ctx,Date.now()+10000),/LLM_VALIDATION_FAILED/);
+ }
+});
+test("junior runtime contract treats industries rather than empty profession candidates as the target",async()=>{
+ const ctx:ValidationContext={...context,tier:"1-5",answerRefs:new Set(["A1","A2"]),candidateProfessionIds:new Set(),industryEvidenceRefs:{ind_001:new Set(["A1"])}};
+ const answer={schema_version:"1.0.0",status:"low_signal",summary:"Тебе интересно изучать природу.",interest_tags:[{industry_id:"ind_001",tag:"Природа",why:"Тебе нравится наблюдать за растениями.",evidence_refs:["A1"]}],activity_ids:[],next_step:"Рассмотри растения рядом с домом.",warnings:[]};
+ const result=await generateValidatedResponse({async chat(messages){assert.ok(messages.some(m=>m.role==="system"&&m.content.includes("Пустой candidates для младших — норма")));return {text:JSON.stringify(answer),latencyMs:1};}},[],ctx,Date.now()+10000);
+ assert.equal(result.validation.data.status,"ok");assert.equal(result.sanitized,true);
+ assert.ok("interest_tags" in result.validation.data);assert.deepEqual(result.validation.data.interest_tags,answer.interest_tags);
+ await assert.rejects(generateValidatedResponse({async chat(){return {text:JSON.stringify({...answer,interest_tags:[{...answer.interest_tags[0],evidence_refs:["A2"]}]}),latencyMs:1};}},[],ctx,Date.now()+10000),/LLM_VALIDATION_FAILED/);
+});
+
+test("duplicate model recommendations are not accepted as five; only validated distinct items survive the final correction", async()=>{
+ const ids=["prof_001","prof_002","prof_003","prof_004","prof_005"];
+ const ctx:ValidationContext={...context,answerRefs:new Set(["A1","A2"]),catalogProfessionIds:new Set(ids),candidateProfessionIds:new Set(ids),candidateEvidenceRefs:Object.fromEntries(ids.map(id=>[id,new Set(["A1"])])),professionIndustryById:Object.fromEntries(ids.map(id=>[id,"ind_001"]))};
+ const unique=ids.map(profession_id=>({...payload.hypotheses[0],profession_id,activity_links:[],trial_ids:[],program_ids:[]}));
+ const repeated={...payload,industries:[],path_note:"",hypotheses:[...unique.slice(0,4),unique[0]]};
+ let calls=0;
+ const accepted=await generateValidatedResponse({async chat(messages){calls++;assert.ok(messages.some(m=>m.role==="system"&&m.content.includes("должен быть уникальным")));return {text:JSON.stringify(repeated),latencyMs:1};}},[],ctx,Date.now()+10000);
+ assert.equal(calls,2);assert.equal(accepted.sanitized,true);
+ assert.ok("hypotheses" in accepted.validation.data);
+ assert.deepEqual(accepted.validation.data.hypotheses.map(h=>h.profession_id),ids.slice(0,4));
+ for(const invalid of [{...unique[0],evidence_refs:["A99"]},{...unique[0],why:"У тебя талант. Ты точно станешь инженером."}]){
+  await assert.rejects(generateValidatedResponse({async chat(){return {text:JSON.stringify({...repeated,hypotheses:[...unique.slice(0,4),invalid]}),latencyMs:1};}},[],ctx,Date.now()+10000),/LLM_VALIDATION_FAILED/);
+ }
+});
+
+
+test("one supported candidate still triggers reconsideration of an empty senior result", async () => {
+  const ctx = { ...context, answerRefs: new Set(["A1", "A2"]) };
+  const full = { ...payload, path_note: "", industries: [], hypotheses: [{ ...payload.hypotheses[0], activity_links: [], trial_ids: [], program_ids: [] }] };
+  let calls = 0;
+  const result = await generateValidatedResponse({ async chat() {
+    calls++; return { text: JSON.stringify(calls === 1 ? { ...full, status: "no_match", hypotheses: [] } : full), latencyMs: 1 };
+  } }, [], ctx, Date.now() + 10000);
+  assert.equal(calls, 2);
+  assert.ok("hypotheses" in result.validation.data);
+  assert.equal(result.validation.data.hypotheses.length, 1);
+});
+
+test("persistent empty senior model result falls back to actual evidence-backed candidates", async () => {
+  const prepared = prepareSofiInput({
+    profile: { schoolGrade: 9, municipality: "Екатеринбург" },
+    diagnosticAnswers: [
+      { questionId: "future_direction", answer: "Хочу проектировать механизмы, ремонтировать станки и разбираться в оборудовании" },
+      { questionId: "tasks", answer: "Хочу попробовать реальную задачу и обсудить, что получилось" },
+    ],
+  });
+  const expected = await runSofiPipeline({ prepared, professions: [] }, { retrievalOnly: true });
+  assert.ok((expected.hypotheses?.length ?? 0) > 0, "fixture must have catalog-backed matches");
+  let calls = 0;
+  const empty = { ...payload, path_note: "", industries: [], status: "no_match", hypotheses: [] };
+  const result = await runSofiPipeline({ prepared, professions: [] }, { client: { async chat() {
+    calls++; return { text: JSON.stringify(empty), latencyMs: 1 };
+  } } });
+  assert.equal(calls, 2);
+  assert.equal(result.generation?.mode, "retrieval_only");
+  assert.equal(result.generation?.diagnostics?.fallbackReason, "empty_hypotheses");
+  assert.deepEqual(result.hypotheses, expected.hypotheses);
 });

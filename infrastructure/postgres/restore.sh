@@ -36,7 +36,7 @@ age --decrypt --identity "$identity" "$backup/database.dump.age" > /dev/null || 
        + (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace)
        + (SELECT count(*) FROM pg_type WHERE typnamespace = 'public'::regnamespace)") == 0 ]] || die 'Target public schema is not empty.'
 if ! age --decrypt --identity "$identity" "$backup/database.dump.age" |
-  pg_restore -w --dbname="$(pg_connection)" --exit-on-error --single-transaction --no-owner --no-acl --no-tablespaces 2>/dev/null; then
+  pg_client pg_restore -w --dbname="$(pg_connection)" --exit-on-error --single-transaction --no-owner --no-acl --no-tablespaces 2>/dev/null; then
   die 'Restore failed. Check extensions, permissions and PostgreSQL logs on the protected target.'
 fi
 printf 'Restored encrypted archive %s into the selected empty database. Reapply approved role grants before application startup.\n' "$expected"

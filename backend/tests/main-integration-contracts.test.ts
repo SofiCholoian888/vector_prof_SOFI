@@ -69,7 +69,9 @@ test("generate and track use database budgets without stacking the in-process gu
   assert.match(generate, /consumeLimit\(query, "generate:session:"/);
   assert.match(generate, /pipeline: limitedPipeline/);
   assert.doesNotMatch(generate, /abuseGuard/);
-  assert.match(track, /consumeLimit\(query, "sessions:global", 60, 120\)/);
+  assert.match(track, /consumeLimit\(query, "sessions:global", 60, SESSION_GLOBAL_LIMIT\)/);
+  assert.match(track, /const clientBudget = sessionClientBudget\(request\.headers\)/);
+  assert.match(track, /consumeLimit\(query, clientBudget\.key, 60, clientBudget\.limit\)/);
   assert.match(track, /sessionProofEnforced\(\)/);
   assert.match(track, /Session ownership is not configured/);
   assert.match(generate, /requireExistingSession\(request\)/);

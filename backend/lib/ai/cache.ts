@@ -19,8 +19,9 @@ export function shouldCachePipelineResult(input: {
   generationMode: string;
   retrievalMode: string;
   warnings?: string[];
+  hasContent?: boolean;
 }): boolean {
-  return input.generationMode === "llm" && input.retrievalMode === "semantic" &&
+  return input.hasContent !== false && input.generationMode === "llm" && input.retrievalMode === "semantic" &&
     !input.warnings?.includes("catalog_supplemented");
 }
 

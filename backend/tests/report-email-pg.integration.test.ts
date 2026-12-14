@@ -138,6 +138,7 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
       const owner = randomUUID();
       const other = randomUUID();
       const ownerSession = randomUUID();
+      const ownerSibling = randomUUID();
       const otherSession = randomUUID();
       const token = `pdf-token-${stamp}`;
       const csrf = `pdf-csrf-${stamp}`;
@@ -153,8 +154,8 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
         [owner, createHash("sha256").update(token).digest("base64url"), csrf, other, createHash("sha256").update(otherToken).digest("base64url"), "other-csrf"],
       );
       await setup.query(
-        "INSERT INTO sessions (id, track_type, account_id) VALUES ($1, 'explore', $2), ($3, 'explore', $4)",
-        [ownerSession, owner, otherSession, other],
+        "INSERT INTO sessions (id, track_type, account_id) VALUES ($1, 'explore', $2), ($3, 'explore', $2), ($4, 'explore', $5)",
+        [ownerSession, owner, ownerSibling, otherSession, other],
       );
       await setup.query("INSERT INTO profiles (session_id, school_grade, municipality) VALUES ($1, 10, 'Екатеринбург')", [ownerSession]);
       await setup.query(
@@ -184,10 +185,14 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
         [ownerSession, step.profession_id, [step.step_id]],
       );
       const foreign = await setup.query(
-        "INSERT INTO education_routes (session_id, profession_key) VALUES ($1, $2) RETURNING id::text AS id",
+        "INSERT INTO education_routes (session_id, profession_key, saved_ids) VALUES ($1, $2, ARRAY['prog_019']) RETURNING id::text AS id",
         [otherSession, step.profession_id],
       );
       const routeId = String(route.rows[0].id);
+      await setup.query("INSERT INTO education_routes(session_id,profession_key,saved_ids) VALUES($1,'prof_998',ARRAY['program:prog_024','trial_011'])",[ownerSession]);
+      await setup.query("INSERT INTO diagnostics(session_id,submitted_at) VALUES($1,now()+interval '1 second')",[ownerSession]);
+      await setup.query("INSERT INTO education_routes(session_id,profession_key,saved_ids,created_at) VALUES($1,'prof_999',ARRAY['trial_9999'],now()+interval '2 seconds')",[ownerSession]);
+      await setup.query("INSERT INTO education_routes(session_id,profession_key,saved_ids) VALUES($1,'prof_998',ARRAY['prog_023'])",[ownerSibling]);
       const foreignId = String(foreign.rows[0].id);
       await setup.query(
         `INSERT INTO bvb_imports (session_id, confirmed_grade, grade_provenance, extraction_status, profile)
@@ -201,7 +206,7 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
       process.env.DATABASE_POOL_MAX = "4";
       delete (globalThis as { pgPool?: unknown }).pgPool;
       const { query, getPool } = await import("../lib/db.ts");
-      const { claimReportSend, exportRoutePdf, sendRoutePdf } = await import("../lib/report-delivery.ts");
+      const { claimReportSend, exportRoutePdf, sendRoutePdf, OWNED_ROUTE_SQL } = await import("../lib/report-delivery.ts");
       const { deliverReportEmail } = await import("../lib/auth/email-delivery.ts");
       appPool = getPool();
       // Disconnect only the exact idle backend owned by this isolated test.
@@ -238,6 +243,13 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
       assert.equal(unverified.status, 401);
       assert.equal(JSON.stringify(await unverified.json()).includes(otherEmail), false);
 
+      const snapshot=(await query(OWNED_ROUTE_SQL,[routeId,owner])).rows[0];
+      assert.deepEqual(new Set(snapshot.unified_saved_ids as string[]),new Set([step.step_id,"program:prog_024","trial_011","trial_9999","prog_023"]));
+      assert.equal(Number(snapshot.snapshot_version),4);
+      assert.equal((await query(OWNED_ROUTE_SQL,[routeId,other])).rowCount,0);
+      const metadata=await exportRoutePdf(new NextRequest(`http://127.0.0.1/api/route/export/pdf?route_id=${routeId}&metadata=1`,{headers:{cookie}}),{query,deliver:async()=>undefined,env:fileEnv});
+      assert.equal(metadata.status,200);
+      assert.equal((await metadata.json()).unifiedVersion,4);
       const downloaded = await exportRoutePdf(new NextRequest(`http://127.0.0.1/api/route/export/pdf?route_id=${routeId}`, {
         headers: { cookie },
       }), { query, deliver: async () => undefined, env: fileEnv });
@@ -250,7 +262,9 @@ test("report email uses a temporary database on the isolated stand", { skip: lis
       assert.equal(pdf.includes(Buffer.from("https://bvb.example/stored-import")), false);
 
       const requestId = randomUUID();
-      const sent = await post({ route_id: routeId, version: 1, request_id: requestId });
+      const stale=await post({route_id:routeId,version:1,unified_version:3,request_id:randomUUID()});
+      assert.equal(stale.status,409);
+      const sent = await post({ route_id: routeId, version: 1, unified_version:4, request_id: requestId });
       assert.equal(sent.status, 200);
       assert.deepEqual(await sent.json(), { status: "sent", replayed: false });
       assert.equal(fs.readdirSync(directory).length, 1);

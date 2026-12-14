@@ -1,5 +1,7 @@
 # Профессиональный навигатор — backend
 
+**Актуальный публичный адрес Railway (с 14.12.2026):** https://vector-app.up.railway.app/ Публичный адрес используется для доступа к Frontend и проксируемому `/api`; приватный адрес Backend не изменяется.
+
 Пользовательские сценарии, проверки возраста и границы браузерной приёмки описаны в [документации интерфейса](../docs/frontend/README.md). Клиент показывает состояние очереди из полей API и восстанавливает принятые задания по диагностической сессии.
 
 Backend платформы школьной профориентации «Вектор» (Свердловская область). Стек: Next.js 15 Route Handlers, TypeScript, PostgreSQL (локальный Docker — 16), Zod, GigaChat через OpenAI-совместимый API.
@@ -135,6 +137,9 @@ curl -X POST http://localhost:3000/api/clarification/submit \
 ### Рекомендации
 
 Нужны `AI_API_BASE_URL`, `AI_API_KEY`, `AI_MODEL` в `.env.local` и сохранённая диагностика.
+
+Для корпоративного LiteLLM базовый URL — `https://litellmru.ds-hub-cf.ru` **без `/v1`** и без суффикса endpoint. Backend и Worker используют этот же адрес. Клиент `gatewayEndpoint` добавляет `/chat/completions` для GigaChat-3-Lightning или `/embeddings` для EmbeddingsGigaR; итоговые URL не содержат `/v1`. `LLM_BASE_URL`, если задан, имеет приоритет над `AI_API_BASE_URL`: не оставляйте там старый адрес. Ключ передаётся только через серверный секрет.
+
 
 ```bash
 curl -X POST http://localhost:3000/api/recommendations/generate \

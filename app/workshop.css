@@ -8,7 +8,7 @@
 .workshop-chip { min-height: var(--vx-control); padding: 8px 14px; border: 1px solid #bdcec9; border-radius: 100px; background: var(--vx-accent-soft); color: var(--vx-accent-hover); font: inherit; font-size: var(--vx-type-label); font-weight: var(--vx-weight-label); text-align: left; cursor: pointer; }
 .workshop-chip:hover:not(:disabled) { border-color: var(--vx-accent); }
 .workshop-dialog, .workshop-form { width: 100%; }
-.workshop-dialog { display: flex; flex-direction: column; gap: var(--vx-space-3); max-height: min(52vh, 27rem); overflow-y: auto; overscroll-behavior: contain; padding: var(--vx-space-3); border-radius: var(--vx-radius-small); background: var(--vx-paper); }
+.workshop-dialog { display: flex; flex-direction: column; gap: var(--vx-space-3); max-height: min(52vh, 27rem); overflow-y: auto; overscroll-behavior: contain; padding: var(--vx-space-3); border-radius: var(--vx-radius-small); background: var(--vx-brand-panel); }
 .workshop-message { display: grid; gap: 4px; max-width: min(44rem, 90%); min-width: 0; align-self: flex-start; }
 .workshop-message-user { align-self: flex-end; justify-items: end; }
 .workshop-message time, .workshop-note { font-size: var(--vx-type-caption); color: var(--vx-muted); }

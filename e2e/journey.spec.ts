@@ -60,7 +60,30 @@ test("grades 1–5 save a catalog result, reflection and cookie without a second
   await expect(page.getByRole("heading", { name: "Мои профессиональные гипотезы" })).toHaveCount(0);
   const steps = page.locator(".primary-world-steps");
   await steps.getByRole("button", { name: "Что попробовать" }).click();
+  const activity = page.locator(".primary-activity-card").filter({has:page.getByRole("link",{name:/Условия у организатора/})}).first();
+  const activityTitle = await activity.getByRole("heading").innerText();
+  await activity.getByRole("button",{name:/Добавить в маршрут/}).click();
   await steps.getByRole("button", { name: "Мой маршрут" }).click();
+  const saved = page.locator(".primary-route-item").filter({hasText:activityTitle});
+  await saved.getByRole("checkbox",{name:"Выполнено"}).click();
+  await expect(saved.getByRole("checkbox",{name:"Выполнено"})).toBeChecked();
+  const fromServer = async () => {
+    const id = await page.evaluate(()=>localStorage.getItem("X-Session-ID"));
+    const response = await page.request.get("/api/education-route/unified",{headers:{"X-Session-ID":id??""}});
+    if (!response.ok()) return [];
+    return (await response.json()).items.filter((item:{title:string;progress:{status:string}})=>item.title===activityTitle)
+      .map((item:{progress:{status:string}})=>item.progress.status);
+  };
+  await expect.poll(fromServer).toEqual(["done"]);
+  await page.evaluate(()=>{
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("vector:primary:journey:") || key.startsWith("vector-route-v3-")) localStorage.removeItem(key);
+    }
+  });
+  await page.reload();
+  await expectResult(page,2);
+  await steps.getByRole("button",{name:"Мой маршрут"}).click();
+  await expect(saved.getByRole("checkbox",{name:"Выполнено"})).toBeChecked();
   await steps.getByRole("button", { name: "Дневник открытий" }).click();
   await page.getByRole("button", { name: "Завершить путешествие" }).click();
   await expect(page.getByText("Рефлексия сохранена на сервере.")).toBeVisible();
@@ -439,4 +462,50 @@ test("an unfinished questionnaire returns to the saved question and answers afte
   await expect(panel).toBeVisible();
   await expect(answer).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByRole("button", { name: /Далее/ })).toBeEnabled();
+});
+
+test("route feedback uses radio scales and restores a saved submission after reload", async ({ page }) => {
+  await answerOwnJourney(page, 10);
+  await expectResult(page, 10);
+  async function openRoute() {
+    await page.getByRole("button", { name: "Посмотреть профессиональные гипотезы" }).click();
+    await page.getByRole("button", { name: "Изучить профессию" }).first().click();
+    await page.getByRole("button", { name: "Образовательные программы" }).click();
+    await page.getByRole("button", { name: "Мой профессиональный маршрут" }).click();
+  }
+  await openRoute();
+  await expect(page.getByRole("heading", { name: "Сохрани свой маршрут" })).toBeVisible();
+  const feedback = page.getByRole("region", { name: "Как тебе Вектор?" });
+  for (const [question, low, high] of [
+    ["Насколько понятна диагностика?", "Совсем непонятна", "Очень понятна"],
+    ["Насколько подходят рекомендации?", "Совсем не подходят", "Полностью подходят"],
+    ["Насколько удобно пользоваться сайтом?", "Очень неудобно", "Очень удобно"],
+    ["Насколько полезен маршрут?", "Совсем не полезен", "Очень полезен"],
+  ]) {
+    const group = feedback.getByRole("group", { name: question, exact: true });
+    await expect(group.getByText("1 — " + low, { exact: true })).toBeVisible();
+    await expect(group.getByText("5 — " + high, { exact: true })).toBeVisible();
+    await expect(group.getByRole("radio")).toHaveCount(5);
+  }
+  const ratings = feedback.getByRole("radio", { name: "4", exact: true });
+  await expect(ratings).toHaveCount(4);
+  for (const rating of await ratings.all()) {
+    await rating.focus();
+    await page.keyboard.press("Space");
+    await expect(rating).toBeChecked();
+  }
+  const submit = page.waitForResponse(response => response.url().endsWith("/api/feedback") && response.request().method() === "POST");
+  await feedback.getByRole("button", { name: "Отправить отзыв" }).click();
+  const response = await submit;
+  expect(response.status()).toBe(201);
+  const original = response.request();
+  const headers = await original.allHeaders();
+  const repeat = await page.request.post("/api/feedback", { data: original.postDataJSON(),
+    headers: { "X-Session-ID": headers["x-session-id"] } });
+  expect(repeat.status()).toBe(200);
+  expect(await repeat.json()).toMatchObject({ status: "saved", replayed: true });
+  await expect(feedback.getByText("Спасибо! Твой отзыв сохранён.")).toBeVisible();
+  await page.reload();
+  await openRoute();
+  await expect(feedback.getByText("Спасибо! Твой отзыв сохранён.")).toBeVisible();
 });
